@@ -518,7 +518,6 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
 .p-id { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .p-head h1 { font-size: 28px; line-height: 1.25; margin: 0 0 0 -6px; padding: 0 6px; border-radius: 6px; outline: none; }
 .p-head h1:hover, .p-head h1:focus { background: var(--seg); }
-.p-meta { font-size: 12px; color: var(--sub); }
 /* One pair of columns for the whole page: every heading, switch and box starts on their lines. */
 .p-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 48px; row-gap: 48px; align-items: start; }
 .p-sec { min-width: 0; }
@@ -533,6 +532,24 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
 .words-open:hover { color: var(--fg); }
 .words-open .ic { width: 14px; height: 14px; transition: transform .15s; }
 .words-open.open .ic { transform: rotate(90deg); }
+/* The voice in use, in a place of its own above the ways to have another. */
+.voice-now { display: flex; align-items: center; gap: 12px; height: 40px; margin-bottom: 16px; }
+.voice-now .cand { width: 168px; flex-shrink: 0; }
+.voice-now .note { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Two ways: the tab in front is one surface with all that it changes. */
+.tabs { display: flex; }
+.tabs button { height: 36px; padding: 0 16px; border-radius: 10px 10px 0 0; font-size: 13px; color: var(--sub); white-space: nowrap; }
+.tabs button:hover { color: var(--fg); }
+.tabs button.on { background: var(--seg); color: var(--fg); font-weight: 600; }
+.way:not([hidden]) { display: flex; flex-direction: column; min-height: 244px; padding: 12px; background: var(--seg); border-radius: 0 12px 12px 12px; }
+.way .from { background: var(--page); }
+#p-by-audio { border-radius: 12px; }
+#p-by-audio .from { flex: 1; }
+.way .cand { background: var(--page); }
+.way .cand:not(.none):not(.sel):hover { background: var(--side); }
+.way .cand.none { background: none; }
+.way .pk-inline { background: var(--page); }
+.way .pk-inline .pk-head { background: var(--page); }
 /* What the voice is had from, the button that has it in the same box: words, or a recording. */
 .from { display: flex; flex-direction: column; height: 132px; border-radius: 12px; background: var(--seg); transition: background .15s; }
 .from.over { background: var(--fill); }
@@ -546,7 +563,7 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
 .from .make.again { background: var(--mark); }
 .from .make.quiet { background: none; color: var(--sub); }
 .from .make.quiet:hover { color: var(--fg); }
-.p-end:not([hidden]) { display: flex; align-items: center; justify-content: flex-end; gap: 12px; margin-top: 8px; height: 32px; }
+.p-end { display: flex; align-items: center; justify-content: flex-end; gap: 12px; margin-top: 8px; height: 32px; }
 .p-changes { font-size: 12px; color: var(--sub); }
 .p-end .make:not([hidden]) { height: 32px; padding: 0 14px; }
 .p-sec .err:not(:empty) { font-size: 12px; }
