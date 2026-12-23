@@ -223,48 +223,45 @@
           <div class="p-meta" id="p-meta"></div>
         </div>
       </div>
-      <div class="p-voice">
-        <div class="p-say" id="p-say">
-          <textarea id="p-caption" aria-label="どんな声か" placeholder="どんな声か、ふつうの文で。例：二十代の女性、やや高めで澄んだ声、少し息まじり"></textarea>
-          <button id="p-words-open" class="words-open"><svg class="ic"><use href="#i-chev"/></svg>言葉の例</button>
-          <div class="asking pk-inline" id="p-words" hidden></div>
-          <div class="row-actions"><button id="p-make" class="make"></button><button id="p-own-swap" class="make quiet" data-tip="一人の声だけ、雑音の少ないもの、120秒まで。ここへドロップもできる"><svg class="ic"><use href="#i-upload"/></svg>音声から</button><input type="file" id="p-audio-file" accept="audio/*,video/*" hidden></div>
-          <div class="own" id="p-own" hidden>
-            <button class="pb" id="p-own-play" aria-label="いまの声を聞く"><svg class="ic"><use href="#i-play"/></svg></button>
-            <span class="own-name" id="p-own-name"></span><span class="own-len" id="p-own-len"></span>
-            <button class="tb" id="p-own-drop" data-tip="この音声をやめる" aria-label="この音声をやめる"><svg class="ic"><use href="#i-x"/></svg></button>
+      <div class="p-cols">
+        <section class="p-sec">
+          <h2>声</h2>
+          <div class="seg" id="p-how"><button data-how="words">言葉から</button><button data-how="audio">録音から</button></div>
+          <div id="p-by-words">
+            <div class="from">
+              <textarea id="p-caption" aria-label="どんな声か" placeholder="どんな声か、ふつうの文で。例：二十代の女性、やや高めで澄んだ声、少し息まじり"></textarea>
+              <div class="from-foot"><button id="p-words-open" class="words-open"><svg class="ic"><use href="#i-chev"/></svg>言葉の例</button><button id="p-make" class="make"></button></div>
+            </div>
+            <div class="asking pk-inline" id="p-words" hidden></div>
+            <div class="cands" id="p-cands"></div>
+            <div class="p-end"><span class="err" id="p-error"></span><button id="p-decide" class="make">この声にする</button></div>
           </div>
-          <div class="err" id="p-error"></div>
-          <div class="err" id="p-audio-error"></div>
+          <div id="p-by-audio" hidden>
+            <div class="from" id="p-drop">
+              <div class="from-say" id="p-own-name"></div>
+              <div class="from-foot"><span class="note">一人の声だけ、120秒まで</span><button id="p-own-drop" class="make quiet">やめる</button><button id="p-own-swap" class="make"></button><input type="file" id="p-audio-file" accept="audio/*,video/*" hidden></div>
+            </div>
+            <div class="cands" id="p-own"></div>
+            <div class="err" id="p-audio-error"></div>
+          </div>
           <div class="err" id="p-refused"></div>
           <div class="note" id="p-ref-note"></div>
           <div class="prep" id="p-prep" hidden></div>
-        </div>
-        <div class="p-hear">
-          <div class="cands" id="p-cands"></div>
-          <button id="p-decide" class="make">この声にする</button>
-        </div>
-      </div>
-      <div class="p-cols">
-        <div class="p-left">
-          <section class="p-sec">
-            <h2>モデルと調整</h2>
-            <div class="param"><span>モデル</span><button id="p-model" class="pick" aria-haspopup="menu"></button></div>
-            <div class="note" id="p-model-state"></div>
-            <div id="p-params"></div>
-          </section>
-        </div>
-        <div class="p-right">
-          <section class="p-sec">
-            <h2>試し読み <span class="dim">いまの声で読む</span></h2>
-            <div class="seg" id="p-sets"></div>
-            <div class="trial" id="p-trial"></div>
-          </section>
-          <section class="p-sec">
-            <h2>使っている台本 <span class="dim" id="p-used-n"></span></h2>
-            <div id="p-used"></div>
-          </section>
-        </div>
+        </section>
+        <section class="p-sec">
+          <h2>試し読み</h2>
+          <div class="seg" id="p-sets"></div>
+          <div class="trial" id="p-trial"></div>
+        </section>
+        <section class="p-sec">
+          <h2>モデルと調整</h2>
+          <div class="param"><span>モデル</span><button id="p-model" class="pick" aria-haspopup="menu"></button><span class="note" id="p-model-state"></span></div>
+          <div id="p-params"></div>
+        </section>
+        <section class="p-sec">
+          <h2>使っている台本 <span class="dim" id="p-used-n"></span></h2>
+          <div id="p-used"></div>
+        </section>
       </div>
     </div>
   </section>
