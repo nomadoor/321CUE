@@ -524,38 +524,28 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
 .trow .prog { position: absolute; left: 0; bottom: 0; height: 2px; width: 0; background: var(--fg); transform-origin: left; }
 #p-caption { width: 100%; background: var(--seg); border: 0; border-radius: 10px; padding: 12px 14px; font-size: 14px; line-height: 1.7; resize: vertical; outline: none; min-height: 72px; }
 #p-caption:disabled { color: var(--dim); }
-/* The voice: made from words, or taken from a recording. */
-/* Two ways in one track, like the other segmented switches but wide: the chosen one is lifted out
-   of the track; the one the voice now comes from says so. */
-.how { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding: 3px; border-radius: 12px; background: var(--seg); margin-bottom: 16px; }
-.how button { position: relative; display: grid; grid-template-columns: 20px 1fr; column-gap: 10px; align-items: center; text-align: left; padding: 9px 12px; border-radius: 9px; color: var(--ghost); transition: background 140ms ease, color 140ms ease, box-shadow 140ms ease; }
-.how button:hover:not(.on) { color: var(--sub); }
-.how button .ic { grid-row: span 2; width: 18px; height: 18px; }
-.how-t { font-size: 14px; font-weight: 600; }
-.how-s { font-size: 12px; grid-column: 2; }
-/* Not chosen: faded into the track, words and all. Chosen: lifted, in full ink. */
-.how button.on { background: #fff; color: var(--fg); box-shadow: 0 1px 4px rgba(0,0,0,.10); }
-.how button.on .how-s { color: var(--sub); }
-:root[data-theme="dark"] .how button.on { background: #3a3a3a; box-shadow: none; }
-.how button[aria-disabled] { opacity: .45; cursor: default; }
-.how-now { position: absolute; top: 9px; right: 12px; font-size: 11px; font-weight: 600; display: none; }
-.how button.now .how-now { display: block; }
 .words-open { display: inline-flex; align-items: center; gap: 4px; margin-top: 8px; font-size: 13px; color: var(--sub); padding: 4px 6px 4px 2px; border-radius: 6px; }
 .words-open:hover { color: var(--fg); }
 .words-open .ic { width: 14px; height: 14px; transition: transform .15s; }
 .words-open.open .ic { transform: rotate(90deg); }
-.drop { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; height: 168px; border-radius: 12px; background: var(--side); color: var(--sub); cursor: pointer; transition: background .15s, color .15s; text-align: center; padding: 0 20px; }
-.drop:hover, .drop.over { background: var(--fill); color: var(--fg); }
-.drop .ic { width: 24px; height: 24px; margin-bottom: 4px; }
-.drop-say { font-size: 14px; }
-.drop-note { font-size: 12px; color: var(--ghost); }
-.drop.busy { pointer-events: none; }
-.drop.busy .drop-say { animation: pulse 1.2s ease-in-out infinite; }
-.own { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 12px; background: var(--side); margin-bottom: 10px; }
+.own { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 12px; background: var(--side); transition: background .15s; }
+.own.over { background: var(--fill); }
+.own.busy .own-name, .own.busy #p-own-swap { animation: pulse 1.2s ease-in-out infinite; }
+/* No voice yet: only the two ways to have one. */
+.own.none:not(.over) { padding: 0; background: none; }
+.own.none :is(.pb, .own-id) { display: none; }
+.own [aria-disabled] { opacity: .35; cursor: default; }
+/* Its voice being made: a page with nothing else on it. */
+.p-make { display: none; }
+.making .person { max-width: 720px; }
+.making :is(.p-head, .p-cols, #p-dup, #p-delete) { display: none; }
+.making .p-make { display: block; }
+.p-make h1 { font-size: 22px; margin: 14px 0 20px; }
+#p-decide { margin-left: auto; flex-shrink: 0; }
 .own-id { flex: 1; min-width: 0; }
-.own-name { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.own .swap { font-size: 13px; color: var(--sub); padding: 5px 8px; border-radius: 6px; }
-.own .swap:hover { color: var(--fg); background: var(--fill); }
+.own-name { font-size: 14px; line-height: 1.5; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+.own .swap { flex-shrink: 0; font-size: 13px; padding: 7px 12px; border-radius: 8px; background: var(--fill); }
+.own .swap:hover:not([aria-disabled]) { background: var(--mark); }
 .own-len { font-size: 12px; color: var(--sub); margin-top: 2px; }
 /* Under the description, the words to build it from: the acting window's picker, laid in the page. */
 .pk-inline { margin-top: 10px; background: var(--side); border-radius: 12px; padding: 10px 0 6px; font-feature-settings: "palt"; letter-spacing: .02em; }
@@ -576,11 +566,10 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
 .make.again:hover:not(:disabled) { background: var(--fill); }
 .make:disabled { opacity: .35; }
 .row-actions .err { font-size: 12px; color: var(--orange); }
-/* Four places always, so nothing below moves when candidates arrive. */
-.cands { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+/* Four places from the first press on, so nothing below moves when candidates arrive. */
+.cands:not([hidden]) { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 16px; }
 .cand { position: relative; height: 44px; border-radius: 10px; background: var(--side); }
-.cand.none { display: flex; align-items: center; padding: 0 14px; font-size: 13px; color: var(--dim); }
-.cand.busy { color: var(--sub); }
+.cand.none { display: flex; align-items: center; padding: 0 14px; font-size: 13px; color: var(--sub); }
 .cand .hear { width: 100%; height: 100%; display: flex; align-items: center; gap: 10px; padding: 0 14px; border-radius: inherit; font-size: 13px; color: var(--sub); font-variant-numeric: tabular-nums; }
 .cand .hear:hover { background: var(--seg); color: var(--fg); }
 .cand .hear.sounding { color: var(--blue); }
@@ -589,8 +578,11 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
 .cand .hold:hover { color: var(--fg); }
 .cand .hold.on { color: var(--fg); }
 .cand .hold.on .ic { fill: currentColor; }
-.cand.chosen .hear, .cand.chosen .hear:hover { background: var(--fill); color: var(--fg); font-weight: 700; }
-.cand.chosen .hear span { margin-left: auto; font-size: 12px; }
+.cand .hear span { margin-left: auto; font-size: 12px; }
+.cand.sel, .cand.sel .hear, .cand.sel .hear:hover { background: var(--fg); color: var(--page); }
+.cand.sel .hear { font-weight: 700; }
+.cand.sel .hold { color: var(--mute); }
+.cand.sel .hold:hover, .cand.sel .hold.on { color: var(--page); }
 .param { display: grid; grid-template-columns: 128px auto auto 1fr; align-items: center; column-gap: 4px; margin-bottom: 6px; font-size: 13px; min-height: 36px; }
 .param > span:first-child { color: var(--sub); }
 .param .pick { grid-column: 2 / -1; justify-self: start; display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 10px 0 12px; border-radius: 8px; background: var(--seg); font-size: 13px; font-weight: 600; color: var(--fg); max-width: 100%; }
