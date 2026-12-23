@@ -82,8 +82,8 @@ pub fn irodori_params(checkpoint: &str) -> Vec<Param> {
     if !few {
         v.extend([
             Param { key: "cfg_scale_speaker", label: "声の再現度", min: 1.0, max: 10.0, step: 0.5, default: 5.0 },
-            Param { key: "cfg_scale_tag", label: "演技タグの効き", min: 1.0, max: 10.0, step: 0.5, default: 5.0 },
-            Param { key: "cfg_scale_text", label: "文の読みの確かさ", min: 1.0, max: 10.0, step: 0.5, default: 3.0 },
+            Param { key: "cfg_scale_tag", label: "演技タグの強さ", min: 1.0, max: 10.0, step: 0.5, default: 5.0 },
+            Param { key: "cfg_scale_text", label: "読みの正確さ", min: 1.0, max: 10.0, step: 0.5, default: 3.0 },
             Param { key: "num_steps", label: "生成のステップ数", min: 10.0, max: 80.0, step: 1.0, default: 40.0 },
         ]);
     }

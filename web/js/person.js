@@ -229,7 +229,7 @@ let personName = null;
 let person = null;
 // The candidate pressed, not decided on yet: only then does it become the persona's voice.
 let pick = null;
-// Why the last press on 声を生成 made nothing; it stays until something is written or pressed.
+// Why the last press on 声を作る made nothing; it stays until something is written or pressed.
 let makeError = "";
 async function openPerson(name) {
   personName = name;
@@ -297,7 +297,7 @@ function paintPerson(fillInputs) {
   const by = groups && (groups.find(([, ms]) => ms.includes(chosen)) || [])[0];
   sel.innerHTML = `<span>${esc(opts.length ? (can(chosen) ? chosen : chosen + missing) : "音声エンジンに未接続")}</span>${by ? `<span class="by">${esc(by)}</span>` : ""}${svg("chev")}`;
   sel.disabled = !opts.length;
-  $("p-meta").textContent = p.voice_url ? "" : "声が未設定です";
+  $("p-meta").textContent = p.voice_url ? "" : "声はまだありません";
   // reference voice
   const why = INPUT_WHY(info);
   // The voice is heard in the trial lines; here only why none can be made, if so.
@@ -313,7 +313,7 @@ function paintPerson(fillInputs) {
     b.setAttribute("aria-pressed", b.dataset.how === how);
     const off = b.dataset.how === "words" && capOff;
     b.toggleAttribute("aria-disabled", off);
-    if (off) b.dataset.tip = "このモデルは、文章からの声の生成に対応していません"; else delete b.dataset.tip;
+    if (off) b.dataset.tip = "このモデルでは、説明から声を作れません"; else delete b.dataset.tip;
   }
   $("p-by-words").hidden = how !== "words";
   $("p-by-audio").hidden = how !== "audio";
@@ -344,10 +344,10 @@ function paintPerson(fillInputs) {
   $("p-cands").hidden = !p.candidates.length && !p.generating;
   $("p-end").hidden = $("p-cands").hidden;
   $("p-decide").hidden = !other;
-  $("p-decide").textContent = p.voice_url ? "この声に変更" : "この声に決定";
+  $("p-decide").textContent = p.voice_url ? "この声に変更する" : "この声にする";
   $("p-changes").textContent = other && lines ? `台本${p.used.length}本の${lines}行が、この声に変更されます` : "";
   paintPrep($("p-prep"), h);
-  $("p-model-state").textContent = !h || h.preparing || !can(chosen) ? "" : h.loaded === chosen ? "読み込み済み" : "生成時に読み込みます";
+  $("p-model-state").textContent = !h || h.preparing || !can(chosen) ? "" : h.loaded === chosen ? "読み込み済み" : "声を作るときに読み込みます";
   const refused = (persona(p.name) || {}).refused;
   $("p-error").textContent = p.error || makeError;
   $("p-refused").textContent = refused ? `このモデルでは、この声を使えませんでした（${refused}）` : "";
@@ -430,7 +430,7 @@ function paintWave(box, url) {
 function paintMake() {
   const p = person;
   const again = p.candidates.length > 0 && !p.error && (p.drawn_from === null || p.drawn_from.trim() === $("p-caption").value.trim());
-  $("p-make").innerHTML = again ? `${svg("shuffle")}シャッフル` : `${svg("sparkles")}声を生成`;
+  $("p-make").innerHTML = again ? `${svg("shuffle")}シャッフル` : `${svg("sparkles")}声を作る`;
   $("p-make").classList.toggle("again", again);
   $("p-make").disabled = p.generating > 0 || p.candidates.filter(c => c.held || c.seed === p.chosen || c.seed === picked(p)).length === 4;
 }
