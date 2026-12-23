@@ -117,7 +117,7 @@ function pickKind(i, from) {
     const item = (grid, label, fn, o = {}) => {
       const b = el("button", "pk-item" + (o.cur ? " cur" : ""));
       if (o.avatar) b.appendChild(avatar(o.avatar));
-      else if (o.mark) b.appendChild(el("span", "pk-mark", o.mark));
+      else if (o.mark !== undefined) b.appendChild(el("span", "pk-mark", o.mark));
       b.appendChild(el("span", "pk-label", label));
       if (o.play !== undefined) b.appendChild(hearMark("pk-play", o.play));
       b.onmousedown = e => e.preventDefault();
@@ -172,7 +172,7 @@ function pickKind(i, from) {
             if (!has) { await make(p.speaker); }
             hidePop();
             location.hash = personPage(p.speaker);
-          });
+          }, { mark: "" });
           f.classList.add("pk-free");
         }
       }

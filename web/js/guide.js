@@ -21,7 +21,7 @@ const GUIDE = [
     say: () => scene ? "読みあげています。" : "まず、全部を聴いてみましょう。ここを押してください。",
     done: () => { if (scene) guideHeard = true; return guideHeard && !scene; } },
   { at: () => guideRow.el.querySelector(".side"), pass: () => !guideTakes(),
-    say: () => "1行だけ聴くこともできます。黒い数字に、カーソルをのせてください。",
+    say: () => "1行だけ聴くこともできます。太い数字に、カーソルをのせてください。",
     done: () => { const on = !scene && current && !audio.paused; if (on) guideHeard = true; return guideHeard && !on; } },
   { typed: true, at: () => guideRow.el.querySelector(".text"),
     say: () => rewritten() && !state.auto ? `声を作りましょう。${state.health.loaded ? "" : "最初の1回だけ、約2GBをダウンロードします。"}` : "このセリフを押して、好きな言葉に書きかえてください。",
@@ -58,11 +58,11 @@ function paintGuide() {
   const foot = el("div", "g-foot"), last = guideAt === GUIDE.length - 1;
   const button = (cls, label, fn) => { const b = el("button", cls, label); b.onclick = fn; foot.appendChild(b); };
   foot.append(el("span", "g-n", last ? "" : `${guideAt + 1} / ${GUIDE.length - 1}`));
-  if (last) button("primary", "閉じる", endGuide);
+  if (last) button("btn small main", "閉じる", endGuide);
   else {
     button("g-skip", "やめる", endGuide);
-    button("ghost", "とばす", () => stepGuide(guideAt + 1));
-    if (act) button("primary", act[0], act[1]);
+    button("btn small", "とばす", () => stepGuide(guideAt + 1));
+    if (act) button("btn small main", act[0], act[1]);
   }
   box.appendChild(foot);
 }

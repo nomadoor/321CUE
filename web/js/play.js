@@ -49,7 +49,7 @@ function showDropPlace(e) {
   if (!e) { dropGhost.remove(); return; }
   const p = dropPlace(e);
   dropGhost.style.left = `${p.start * PPS}px`;
-  dropGhost.style.top = `${soundLaneY(p.lane) + 6}px`;
+  dropGhost.style.top = `${soundLaneY(p.lane) + CLIP_IN}px`;
   dropGhost.textContent = p.lane >= tlLanes.filter(l => l.sound != null).length ? "新しいトラック" : `音${p.lane + 1}`;
   if (!dropGhost.isConnected) $("tl-canvas").appendChild(dropGhost);
 }

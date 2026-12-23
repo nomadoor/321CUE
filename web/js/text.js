@@ -133,8 +133,9 @@ function paintPlainSide() {
     const p = parseRaw(row.raw);
     if (p.kind !== "dialogue" || !plainWords(p.body)) return;
     const box = el("div", "ps");
-    box.style.top = `${top0 + ln.offsetTop}px`;
-    paintTakes(i, box);
+    // The line's own height is 30px, its letters' box less.
+    box.style.top = `${top0 + ln.offsetTop - (30 - ln.getClientRects()[0].height) / 2}px`;
+    paintSide1(i, box);
     for (const b of box.querySelectorAll("button, [tabindex]")) b.tabIndex = -1;
     plainSide.appendChild(box);
   });
@@ -361,6 +362,7 @@ function lineInSight() {
 }
 async function setView(v) {
   if (v === view && (v === "rich" ? plainWrap.hidden : !plainWrap.hidden)) { paintView(); return; }
+  hideEdges();
   const line = v === "text" ? lineInSight() : plain.value.slice(0, plain.selectionStart).split("\n").length - 1;
   if (v === "text") {
     for (const r of rows) commitRow(r);

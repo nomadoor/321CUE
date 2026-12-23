@@ -36,8 +36,6 @@ async function refresh(forceRebuild, given) {
   } else if (s.auto) {
     if (s.lines_generating || s.lines_waiting) st.appendChild(el("span", "busy", `生成中 ${s.lines_generating + s.lines_waiting}行`));
   } else if (s.lines_generating) st.appendChild(el("span", "busy", `生成中 ${s.lines_generating}行`));
-  // Nothing to make: the voice software that would make it, by the model it holds.
-  if (!st.childElementCount && s.health && s.health.ok) st.appendChild(el("span", "idle", s.health.loaded ? `${s.health.loaded} 読み込み済み` : ""));
   // The voice software set to wait for "生成": manual, and 自動 cannot be chosen.
   paintChoice($("set-mode"), "auto", yesNo(s.auto));
   $("set-mode").querySelector('[data-auto="1"]').disabled = s.always_manual;

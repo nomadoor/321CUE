@@ -20,8 +20,9 @@ function paintZoomBar() {
   const sc = $("tl-scroll"), bar = $("tl-bar"), th = $("tl-thumb");
   if (!sc.clientWidth) return;
   const tr = $("timeline").getBoundingClientRect(), sr = sc.getBoundingClientRect();
-  bar.style.marginLeft = `${sr.left - tr.left - 18}px`;
-  bar.style.marginRight = `${tr.right - sr.right - 18}px`;
+  const pad = parseFloat(getComputedStyle($("timeline")).paddingLeft), lead = parseFloat(getComputedStyle($("tl-canvas")).marginLeft);
+  bar.style.marginLeft = `${sr.left - tr.left - pad + lead}px`;   // from where 0s stands
+  bar.style.marginRight = `${tr.right - sr.right - pad}px`;
   const cw = $("tl-canvas").offsetWidth, vis = sc.clientWidth, bw = bar.clientWidth;
   const w = Math.min(bw, Math.max(28, vis / cw * bw));
   const room = cw - vis;
@@ -319,7 +320,7 @@ const mediaUrl = f => `/media?f=${encodeURIComponent(f)}`;
 // Chosen on the timeline: "l<row>" for a line, "s<id>" for a sound, "L<lane key>" for a lane.
 let tlSel = new Set();
 let tlLanes = [];             // [{key, name, speaker?, sound?}], top to bottom
-const LANE_TOP = 40, LANE_H = 40;
+const LANE_TOP = 40, LANE_H = 44, CLIP_H = 36, CLIP_IN = (LANE_H - CLIP_H) / 2;
 
 // ---------- waveforms: drawn inside the clips, from the sound itself ----------
 const peakCache = new Map();  // url → Promise<{rate, p}>: the loudest sample of each 1/200 s
@@ -350,8 +351,8 @@ function drawWave(c, url, from, len, gain = 0) {
   c.prepend(cvs);
   peaksOf(url).then(pk => {
     if (!pk || !cvs.isConnected) return;
-    const w = c.offsetWidth, h = c.offsetHeight, r = devicePixelRatio || 1;
-    if (!w || !h) return;
+    const w = c.offsetWidth, h = cvs.offsetHeight, r = devicePixelRatio || 1;
+    if (!w || !h) { timelineKey = ""; return; }   // another page is shown: drawn when this one is back
     cvs.width = Math.round(w * r);
     cvs.height = Math.round(h * r);
     const g = cvs.getContext("2d");
@@ -362,7 +363,7 @@ function drawWave(c, url, from, len, gain = 0) {
       const a = Math.floor((from + x * per) * pk.rate), b = Math.max(a + 1, Math.floor((from + (x + 1) * per) * pk.rate));
       let m = 0;
       for (let k = a; k < b && k < pk.p.length; k++) if (pk.p[k] > m) m = pk.p[k];
-      const y = Math.max(0.5, Math.min(1, m * k0) * (h - 6) / 2);
+      const y = Math.max(0.5, Math.min(1, m * k0) * h / 2);
       g.fillRect(x, h / 2 - y, 1, y * 2);
     }
   });
@@ -416,7 +417,6 @@ function paintTimeline() {
       lab.style.left = `${it.start * PPS}px`;
       lab.dataset.i = it.i;
       cv.appendChild(lab);
-      if (it.start > 0) { const ln = el("span", "tl-scene-line"); ln.style.left = `${it.start * PPS}px`; ln.dataset.i = it.i; cv.appendChild(ln); }
       lastHeading = null;
     }
   });
@@ -428,7 +428,7 @@ function paintTimeline() {
     c.style.background = bg;
     c.style.color = fg;
     c.style.left = `${it.start * PPS}px`;
-    c.style.top = `${laneY(`@${it.speaker}`) + 6}px`;
+    c.style.top = `${laneY(`@${it.speaker}`) + CLIP_IN}px`;
     c.style.width = `${Math.max(14, it.dur * PPS - 2)}px`;
     // Said only when something is off.
     c.title = it.overlap ? "前のセリフと重なっています" : it.url ? "" : "音声がまだないため、長さは目安です";
@@ -456,7 +456,7 @@ function paintTimeline() {
   const hint = el("div", "tl-drop-hint");
   hint.id = "tl-drop-hint";
   hint.append(icon("vol"), el("span", "", "音声ファイルをここにドロップ"));
-  hint.style.top = `${LANE_TOP + tlLanes.length * LANE_H + 6}px`;
+  hint.style.top = `${LANE_TOP + tlLanes.length * LANE_H + CLIP_IN}px`;
   cv.appendChild(hint);
   keepDropHint();
   const ph = el("div", "playhead");
@@ -477,7 +477,7 @@ $("tl-scroll").addEventListener("scroll", keepDropHint);
 function placeSound(c, s, top) {
   c.style.left = `${s.start * PPS}px`;
   c.style.width = `${Math.max(8, s.len * PPS)}px`;
-  if (top != null) c.style.top = `${top + 6}px`;
+  if (top != null) c.style.top = `${top + CLIP_IN}px`;
   c.querySelector(".fade.in").style.width = `${s.fade_in * PPS}px`;
   c.querySelector(".fade.out").style.width = `${s.fade_out * PPS}px`;
   c.querySelector(".fh.in").style.left = `${s.fade_in * PPS}px`;
@@ -489,6 +489,7 @@ function laneName(ln) {
   const l = laneOf(ln.key);
   const d = el("div", "lane");
   if (ln.speaker) d.appendChild(avatar(ln.speaker));
+  else { const av = el("span", "av"); av.appendChild(icon("vol")); d.appendChild(av); }
   d.appendChild(el("span", "lane-n", ln.name));
   d.appendChild(laneLevelField(ln.key));
   for (const [k, label, title] of [["mute", "M", "消音"], ["solo", "S", "このトラックだけ再生"]]) {

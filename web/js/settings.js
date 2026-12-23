@@ -51,6 +51,8 @@ async function paintSettings() {
     paintChoice($("set-manual"), "on", yesNo(cfg.always_manual && cfg.always_manual[be.kind]));
     onChoice($("set-manual"), "on", async on => { await api("PATCH", "/api/settings", { always_manual: { kind: be.kind, on: on === "1" } }); paintSettings(); });
     const out = (be.parts || [be]).find(p => p.kind === "irodori");
+    // For a server that costs something each time: nothing to say while there is none.
+    $("set-manual").closest(".f").hidden = !out && !(state && state.always_manual);
     if (document.activeElement !== $("set-url")) $("set-url").value = out ? out.url : "";
     // The fake voice is only for trying the screens without a GPU: chosen when starting, never here.
     $("set-url-off").hidden = !out;
@@ -75,8 +77,9 @@ async function paintSettings() {
         // Another folder of scripts: the sidebar and the open script are all new.
         if (which === "root") location.reload(); else paintSettings();
       };
-      const row = el("div", "path");
-      row.append(el("span", "pn", name), field);
+      const row = el("div", "f"), fv = el("div", "fv");
+      fv.append(field);
+      row.append(el("div", "fl", name), fv);
       return row;
     }));
   }
@@ -183,17 +186,15 @@ const wholeOf = items => items.map(x => `${x.url}@${x.start.toFixed(1)}`).join()
 const waitsTake = i => { const l = lineState(i); return !!l && !!l.key && !l.generating && l.takes.filter(t => !t).length > (l.failed || 0); };
 function nextStep(items) {
   if (!items.length) return "";
-  if (view !== "text" && items.some(x => personaMissing(x.speaker))) return "voice";
+  if (items.some(x => personaMissing(x.speaker))) return "voice";
   if (state.lines_waiting || state.lines_generating) return state.auto || !state.lines_waiting ? "" : "gen";
   return !items.some(x => x.url) ? "" : heardWhole === wholeOf(items) ? "export" : "hear";
 }
 function paintNext() {
   const items = layoutTimeline(), next = nextStep(items), some = items.some(x => x.url);
-  for (const id of ["gen", "hear", "export"]) $(id).classList.toggle("next", next === id);
-  $("hear").disabled = !some;
+  for (const [id, step] of [["gen-go", "gen"], ["gen-mode", "gen"], ["tl-play", "hear"], ["export", "export"]]) $(id).classList.toggle("main", next === step);
   $("export").disabled = !some && !(state.timeline && state.timeline.sounds.length);
 }
-$("hear").onclick = () => { stopAll(); tlTime = areaIn() ?? 0; playFrom(null); };
 // Resting on a button lights the lines it is about, before it is pressed; the others go faint.
 let aimWait = 0;
 function aimRows(b, about) {
@@ -213,7 +214,6 @@ function aimRows(b, about) {
 }
 const hasTake = i => !!durOf(lineState(i), "").url;
 aimRows($("gen-go"), waitsTake);
-aimRows($("hear"), hasTake);
 aimRows($("export"), hasTake);
 $("gen-mode").onclick = () => {
   if (floating()) { hidePop(); return; }
@@ -239,12 +239,7 @@ function paintExport() {
   const [field, inp] = folderField(exportWin.dir);
   inp.id = "ex-dir";
   inp.oninput = () => { exportWin.dir = inp.value; $("ex-msg").textContent = ""; };
-  const row = el("div", "path");
-  row.appendChild(field);
-  const box = el("div", "paths");
-  box.style.gridTemplateColumns = "minmax(0, 480px)";
-  box.appendChild(row);
-  dest.appendChild(box);
+  dest.appendChild(field);
   // What goes in: the spoken lines with a voice, those left out, and the sounds.
   const spoken = state ? state.lines.filter(l => l.kind === "dialogue" && plainWords(parseRaw(l.raw).body).trim()) : [];
   const none = spoken.filter(l => !l.adopted && !(l.takes || []).some(Boolean)).length;
