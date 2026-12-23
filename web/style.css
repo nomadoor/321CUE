@@ -585,7 +585,7 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
 .cand.sel .wave i:not(.past) { opacity: .5; }
 .cand.sel .hold { color: var(--mute); }
 .cand.sel .hold:hover, .cand.sel .hold.on { color: var(--page); }
-.param { display: grid; grid-template-columns: 128px auto auto 1fr; align-items: center; column-gap: 4px; margin-bottom: 6px; font-size: 13px; min-height: 36px; }
+.param { display: grid; grid-template-columns: 144px auto auto 1fr; align-items: center; column-gap: 4px; margin-bottom: 6px; font-size: 13px; min-height: 36px; }
 .param > span:first-child { color: var(--sub); }
 .param .pick { grid-column: 2 / -1; justify-self: start; display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 10px 0 12px; border-radius: 8px; background: var(--seg); font-size: 13px; font-weight: 600; color: var(--fg); max-width: 100%; }
 .param .pick .ic { width: 14px; height: 14px; transform: rotate(90deg); color: var(--sub); }
