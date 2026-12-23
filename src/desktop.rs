@@ -87,10 +87,14 @@ pub fn pick_folder(start: &std::path::Path) -> windows::core::Result<Option<std:
     }
 }
 
+/// The folder may not be made yet: the nearest one that is there.
+#[cfg(target_os = "macos")]
+pub fn nearest(start: &std::path::Path) -> std::path::PathBuf {
+    start.ancestors().find_map(|p| p.canonicalize().ok().filter(|p| p.is_dir())).unwrap_or("/".into())
+}
 #[cfg(target_os = "macos")]
 pub fn pick_folder(start: &std::path::Path) -> std::io::Result<Option<std::path::PathBuf>> {
-    // The folder may not be made yet: the nearest one that is there.
-    let at = start.ancestors().find_map(|p| p.canonicalize().ok().filter(|p| p.is_dir())).unwrap_or("/".into());
+    let at = nearest(start);
     let o = osascript(&["on run a", "activate", "POSIX path of (choose folder default location (POSIX file (item 1 of a)))", "end run"], at.as_os_str())?;
     let (out, err) = (String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr));
     match out.trim_end_matches('\n') {

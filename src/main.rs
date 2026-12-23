@@ -634,7 +634,19 @@ struct PickAsk {
 }
 
 /// Has the owner choose a folder in the system's own window. Only the path is told: nothing is changed.
-async fn pick_folder(Json(b): Json<PickAsk>) -> Response {
+async fn pick_folder(State(h): State<App>, Json(b): Json<PickAsk>) -> Response {
+    #[cfg(not(target_os = "macos"))]
+    let _ = h;
+    // On a Mac in 321CUE's own window; in a browser there is none, and the system is asked.
+    #[cfg(target_os = "macos")]
+    if let Some(w) = &h.window {
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        w.ask(window::Ask::Pick(desktop::nearest(&b.start), tx));
+        return match rx.await.ok().flatten() {
+            Some(p) => Json(p).into_response(),
+            None => StatusCode::NO_CONTENT.into_response(),
+        };
+    }
     #[cfg(any(windows, target_os = "macos"))]
     return match tokio::task::spawn_blocking(move || desktop::pick_folder(&b.start)).await.unwrap() {
         Ok(Some(p)) => Json(p).into_response(),

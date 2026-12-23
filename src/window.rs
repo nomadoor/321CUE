@@ -14,6 +14,9 @@ pub enum Ask {
     /// Close it, as its × does: 終了 on a Mac.
     #[cfg(target_os = "macos")]
     Close,
+    /// Have a folder chosen, in a panel of the window's; begun at the path. None when it is closed without choosing.
+    #[cfg(target_os = "macos")]
+    Pick(std::path::PathBuf, tokio::sync::oneshot::Sender<Option<std::path::PathBuf>>),
     Dark(bool),
     /// The × was pressed, and then thought better of.
     Stay,
@@ -154,6 +157,8 @@ mod view {
                             Ask::Stay => s.leaving = None,
                             #[cfg(target_os = "macos")]
                             Ask::Close => s.close(),
+                            #[cfg(target_os = "macos")]
+                            Ask::Pick(start, chosen) => system::pick(&s.frame, &start, chosen),
                             Ask::Open { .. } | Ask::End => {}
                         }
                     }
@@ -246,9 +251,9 @@ mod view {
             MainThreadMarker, MainThreadOnly, ffi::class_addMethod, msg_send, rc::Retained,
             runtime::{AnyClass, AnyObject, Bool, Imp, Sel}, sel,
         };
-        use objc2_app_kit::{NSAlert, NSAlertFirstButtonReturn, NSApplication, NSEventModifierFlags, NSMenu, NSMenuItem};
-        use objc2_foundation::{NSString, ns_string};
-        use std::{path::Path, sync::OnceLock};
+        use objc2_app_kit::{NSAlert, NSAlertFirstButtonReturn, NSApplication, NSEventModifierFlags, NSMenu, NSMenuItem, NSModalResponse, NSModalResponseOK, NSOpenPanel, NSWindow};
+        use objc2_foundation::{NSString, NSURL, ns_string};
+        use std::{cell::Cell, path::{Path, PathBuf}, sync::OnceLock};
         use tao::platform::macos::WindowExtMacOS;
         use wry::WebViewExtMacOS;
 
@@ -302,6 +307,22 @@ mod view {
 
         pub fn place(_: &Frame, dark: bool) -> serde_json::Value {
             serde_json::json!({ "dark": dark })
+        }
+
+        pub fn pick(frame: &Frame, start: &Path, chosen: tokio::sync::oneshot::Sender<Option<PathBuf>>) {
+            let panel = NSOpenPanel::openPanel(MainThreadMarker::new().expect("the first thread"));
+            panel.setCanChooseFiles(false);
+            panel.setCanChooseDirectories(true);
+            panel.setCanCreateDirectories(true);
+            panel.setPrompt(Some(ns_string!("このフォルダにする")));
+            panel.setDirectoryURL(Some(&NSURL::fileURLWithPath(&NSString::from_str(&start.to_string_lossy()))));
+            let (chosen, of) = (Cell::new(Some(chosen)), panel.clone());
+            let done = block2::RcBlock::new(move |r: NSModalResponse| {
+                let path = (r == NSModalResponseOK).then(|| of.URL()?.path()).flatten().map(|p| p.to_string().into());
+                if let Some(c) = chosen.take() { let _ = c.send(path); }
+            });
+            let window = unsafe { &*(frame.ns_window() as *const NSWindow) };
+            panel.beginSheetModalForWindow_completionHandler(window, &done);
         }
 
         /// ⌘C, ⌘V and the like reach the page only through a menu that has them.
