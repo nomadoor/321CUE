@@ -171,7 +171,7 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
 .seg button.on { background: var(--page); color: var(--fg); font-weight: 500; }
 .seg button .ic { width: 14px; height: 14px; }
 /* Its room is kept, whatever it says; in a narrow window it is the first to give way. */
-.status { width: 220px; min-width: 0; flex-shrink: 1000; overflow: hidden; font-size: 12px; color: var(--sub); white-space: nowrap; display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.status { width: 220px; min-width: 0; flex-shrink: 1000000; overflow: hidden; font-size: 12px; color: var(--sub); white-space: nowrap; display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
 .status b { color: var(--orange); }
 .status .busy { color: var(--blue); }
 .status .idle { overflow: hidden; text-overflow: ellipsis; }
