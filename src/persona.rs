@@ -171,7 +171,7 @@ impl Personas {
     /// Keep a picture among the shared ones. Returns its id.
     pub fn add_image(&self, ext: &str, bytes: &[u8]) -> Result<String> {
         if !IMAGE_EXTS.contains(&ext) {
-            bail!("画像は png、jpg、webp、gif のどれか");
+            bail!("使える画像は png、jpg、webp、gif です");
         }
         std::fs::create_dir_all(self.images_dir())?;
         let t = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
@@ -182,7 +182,7 @@ impl Personas {
 
     /// Take an added picture away (to `discarded/`); the personas that wore it go without.
     pub fn remove_image(&self, id: &str) -> Result<()> {
-        let Some(f) = id.strip_prefix("images/").filter(|f| plain_file(f)) else { bail!("付属の画像は消せない") };
+        let Some(f) = id.strip_prefix("images/").filter(|f| plain_file(f)) else { bail!("付属の画像は削除できません") };
         let from = self.images_dir().join(f);
         if from.is_file() {
             let to = self.dir.join("discarded").join("images");
@@ -200,7 +200,7 @@ impl Personas {
     /// Wear a picture by its id; "" for none.
     pub fn set_image(&self, name: &str, id: &str) -> Result<()> {
         if !id.is_empty() && self.image_url(id).is_none() {
-            bail!("その画像はない");
+            bail!("画像が見つかりません");
         }
         let p = self.file(name);
         let mut v = read_json(&p);
@@ -210,7 +210,7 @@ impl Personas {
 
     pub fn set_color(&self, name: &str, k: u8) -> Result<()> {
         if k >= COLORS {
-            bail!("その色はない");
+            bail!("その色は選べません");
         }
         let p = self.file(name);
         let mut v = read_json(&p);
@@ -319,7 +319,7 @@ impl Personas {
         let mut held: Vec<u64> = self.candidates(name, &v).iter().filter(|c| c.held && c.seed != seed).map(|c| c.seed).collect();
         if on {
             if !self.cand_dir(name).join(format!("{seed}.wav")).is_file() {
-                bail!("候補が見つからない");
+                bail!("候補が見つかりません");
             }
             held.push(seed);
         }
@@ -329,7 +329,7 @@ impl Personas {
 
     pub fn create(&self, name: &str) -> Result<()> {
         if !valid_name(name) {
-            bail!("その名前は使えない（空白や / などを含む）");
+            bail!("この名前は使えません（空白や / などの記号は使えません）");
         }
         if self.exists(name) {
             return Ok(());
@@ -384,7 +384,7 @@ impl Personas {
     pub fn fix(&self, name: &str, seed: u64) -> Result<()> {
         let src = self.cand_dir(name).join(format!("{seed}.wav"));
         let dst_name = format!("{name}.wav");
-        std::fs::copy(&src, self.dir.join(&dst_name)).context("候補が見つからない")?;
+        std::fs::copy(&src, self.dir.join(&dst_name)).context("候補が見つかりません")?;
         let p = self.file(name);
         let mut v = read_json(&p);
         v["ref_wav"] = json!(dst_name);
@@ -399,7 +399,7 @@ impl Personas {
     /// the browser can play into a wav first; `file` is the name it had, to be shown.
     pub fn set_voice(&self, name: &str, wav: &[u8], file: &str) -> Result<()> {
         if crate::backend::wav_seconds(wav).is_none() {
-            bail!("wav として読めない");
+            bail!("WAV ファイルとして読み込めません");
         }
         let dst_name = format!("{name}.wav");
         std::fs::write(self.dir.join(&dst_name), wav)?;
@@ -493,7 +493,7 @@ impl Personas {
     pub fn ask_candidates(&self, name: &str, keep: Option<u64>) -> Result<bool> {
         let mut v = read_json(&self.file(name));
         if v["voice_caption"].as_str().unwrap_or_default().trim().is_empty() {
-            bail!("先に声の説明を書く");
+            bail!("声の特徴を入力してください");
         }
         let mut b = self.busy.lock().unwrap();
         if b.get(name).is_some_and(|n| !n.is_empty()) {
@@ -503,7 +503,7 @@ impl Personas {
         let kept: Vec<u64> = self.candidates(name, &v).iter().filter(|c| c.held || [chosen, keep].contains(&Some(c.seed))).map(|c| c.seed % 10).collect();
         let places: Vec<u64> = (0..CANDIDATES).filter(|k| !kept.contains(k)).collect();
         if places.is_empty() {
-            bail!("4つとも残すようになっている。どれかの保留を外す");
+            bail!("4つとも保留中です。どれかの保留を解除してください");
         }
         v["drawn_from"] = v["voice_caption"].clone();
         write_json(&self.file(name), &v)?;
@@ -521,13 +521,13 @@ impl Personas {
     /// Rename the persona's files. The script lines are renamed by the engine.
     pub fn rename(&self, old: &str, new: &str) -> Result<()> {
         if !valid_name(new) {
-            bail!("その名前は使えない（空白や / などを含む）");
+            bail!("この名前は使えません（空白や / などの記号は使えません）");
         }
         if self.exists(new) {
-            bail!("「{new}」はもういる");
+            bail!("「{new}」という名前はすでに使われています");
         }
         if self.busy.lock().unwrap().get(old).is_some_and(|n| !n.is_empty()) {
-            bail!("候補を作っている途中なので、終わってから変える");
+            bail!("声の生成が終わってから変更してください");
         }
         let mut v = read_json(&self.file(old));
         if v["ref_wav"].as_str() == Some(&format!("{old}.wav")) {
@@ -546,14 +546,14 @@ impl Personas {
     /// Candidates are not copied: they belong to the voice being looked for.
     pub fn duplicate(&self, name: &str) -> Result<String> {
         if !self.exists(name) {
-            bail!("そのペルソナはいない");
+            bail!("ペルソナが見つかりません");
         }
         let new = (2..)
             .map(|k| format!("{name}{k}"))
             .find(|n| !self.exists(n))
             .expect("some name is free");
         if !valid_name(&new) {
-            bail!("名前が長すぎて複製できない");
+            bail!("名前が長すぎるため複製できません");
         }
         let mut v = read_json(&self.file(name));
         if let Some(r) = v["ref_wav"].as_str().map(String::from)
