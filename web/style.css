@@ -268,8 +268,8 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
 .row > * { grid-row: 1; }
 .row > .handle { grid-column: 1; height: 36px; display: flex; align-items: center; justify-content: flex-end; padding-right: 6px; }
 .row .handle button { position: relative; width: 20px; height: 28px; display: flex; align-items: center; justify-content: center; cursor: grab; color: var(--faint); visibility: hidden; }
-.row:hover .handle button, .row .handle button.held { visibility: visible; }
-.row .handle button:hover, .row .handle button.held { color: var(--fg); }
+.row:hover .handle button, .row.dragging .handle button, .row .handle button.held { visibility: visible; }
+.row .handle button:hover, .row.dragging .handle button, .row .handle button.held { color: var(--fg); }
 .row > .who { grid-column: 2; height: 36px; display: flex; align-items: center; padding-right: 8px; cursor: pointer; min-width: 0; }
 .row .who .nm { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; max-width: 100%; }
 .row .who .n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -330,6 +330,8 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
 
 /* What the hand or the playing is about, laid under the whole line. */
 .row.picked, .row.to-change, #editor.aimed .row.aim { background: linear-gradient(90deg, transparent calc(var(--pad) - 8px), var(--seg) 0); }
+/* On a lit line a grey range is a step deeper, or it would sink into the light. */
+:root[data-theme="light"] :is(.row.picked, .row.to-change, #editor.aimed .row.aim) .rg { filter: brightness(.93); }
 .row.playing { background: linear-gradient(90deg, transparent calc(var(--pad) - 8px), var(--side) 0); }
 #editor.aimed .row:not(.aim) { opacity: .3; }
 @property --lit { syntax: "<percentage>"; inherits: false; initial-value: 0%; }

@@ -151,10 +151,12 @@ const folderLook = tilesLook($("fp-look"), $("fp-grid"), "folder", [["side", "ã‚
 const filesIn = dir => sortedFiles(dir, scriptList.filter(f => dirOf(f) === dir));
 const dirsIn = dir => scriptDirs.filter(d => dirOf(d) === dir).sort((a, b) => byName(baseOf(a), baseOf(b)));
 function saveOpenDirs() { localStorage.setItem("cue.openDirs", JSON.stringify([...openDirs])); }
+// A persona asked for is the page already, though the script stays in sight until its data is in.
+const onScript = () => !$("view-script").hidden && $("view-settings").hidden && personName === null;
 function paintScripts() {
   const box = $("scripts");
   if (box.querySelector(".naming")) return;   // a name being typed in is not drawn over
-  const key = JSON.stringify([scriptList, scriptDirs, scriptOrder, currentRel, [...openDirs], [...sideSel], $("view-script").hidden, $("view-settings").hidden, folderPage]);
+  const key = JSON.stringify([scriptList, scriptDirs, scriptOrder, currentRel, [...openDirs], [...sideSel], onScript(), folderPage]);
   if (key === scriptsKey) return;
   scriptsKey = key;
   box.textContent = "";
@@ -171,7 +173,7 @@ function paintScripts() {
       if (open) draw(full, depth + 1);
     }
     for (const f of sortedFiles(dir, files.filter(x => dirOf(x) === dir))) {
-      const isCur = f === currentRel && !$("view-script").hidden && $("view-settings").hidden;
+      const isCur = f === currentRel && onScript();
       const a = el("a", "item file" + (isCur ? " current" : "") + (sideSel.has(`f:${f}`) ? " sel" : ""));
       a.dataset.rel = f;
       a.draggable = false;

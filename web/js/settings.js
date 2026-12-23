@@ -174,7 +174,9 @@ function paintGen() {
   $("gen-go").dataset.tip = state.auto ? "行を離れると生成します。クリックすると、入力中の行もすぐに生成します" : "クリックで生成";
 }
 $("gen-go").onclick = async () => {
-  if (state.auto && !rows.some(r => r.dirty)) { $("gen-mode").click(); return; }   // nothing to make now: 自動 or 手動
+  const open = floating();
+  hidePop();
+  if (state.auto && !rows.some(r => r.dirty)) { if (!open) $("gen-mode").click(); return; }   // nothing to make now: 自動 or 手動
   for (const r of rows) if (r.dirty) commitRow(r);
   await saving;
   if (!state.auto) await api("POST", "/api/generate", {});
