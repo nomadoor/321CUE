@@ -112,7 +112,7 @@ function paintBars() {
 // A take shows its number; under the pointer it shows what pressing will do. Size and place stay.
 function refreshHoverSymbols() {
   // The take that sounds is marked (blue), whether or not it is the adopted one.
-  document.querySelectorAll(".cell.ready").forEach(c => c.classList.toggle("sounding", !!current && current.url === c.dataset.url && !audio.paused));
+  document.querySelectorAll(".cell.ready, .cand .hear").forEach(c => c.classList.toggle("sounding", !!current && current.url === c.dataset.url && !audio.paused));
   document.querySelectorAll(".pb[data-url]").forEach(b => {
     const on = current && current.url === b.dataset.url && !audio.paused;
     b.classList.toggle("on", on);
