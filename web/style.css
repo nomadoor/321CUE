@@ -581,7 +581,13 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
 .cand .listen { display: flex; align-items: center; gap: 8px; font-weight: 600; }
 .cand .listen .ic { width: 11px; height: 11px; }
 .cand .listen:hover { background: var(--fill); }
-.cand .pick { margin-left: auto; color: var(--sub); }
+.cand .hold { display: flex; align-items: center; gap: 4px; margin-left: auto; padding: 0 8px; color: var(--sub); }
+.cand .hold .ic { width: 14px; height: 14px; }
+.cand .hold:hover { background: var(--page); color: var(--fg); }
+.cand .hold.on { color: var(--fg); font-weight: 700; }
+.cand .hold.on .ic { fill: currentColor; }
+.cand .pick { color: var(--sub); }
+.cand .listen + .pick { margin-left: auto; }
 .cand .pick:hover { background: var(--page); color: var(--fg); }
 .cand.chosen { background: var(--fill); }
 .cand.chosen .pick { color: var(--fg); font-weight: 700; }

@@ -330,10 +330,9 @@ function paintPerson(fillInputs) {
   // candidates
   const box = $("p-cands");
   box.textContent = "";
-  const shown = p.candidates.slice(-4);
-  let busy = p.generating;
   for (let k = 0; k < 4; k++) {
-    const c = shown[k];
+    const making = p.making.includes(k);
+    const c = making ? null : p.candidates.find(x => x.seed % 10 === k);
     const d = el("div");
     if (c) {
       d.className = "cand" + (p.chosen === c.seed ? " chosen" : "");
@@ -349,9 +348,17 @@ function paintPerson(fillInputs) {
         flash(`「${p.name}」の声を決めた。セリフは作り直される`);
         reloadPerson();
       };
-      d.append(l, pick, el("span", "prog"));
-    } else if (busy > 0) {
-      busy--;
+      d.append(l);
+      // The voice in use stays by itself; any other is kept by holding it.
+      if (p.chosen !== c.seed) {
+        const hold = el("button", "hold" + (c.held ? " on" : ""));
+        hold.innerHTML = `${svg("pin")}保留`;
+        hold.setAttribute("aria-pressed", c.held);
+        hold.onclick = async () => { await api("POST", personApi(p.name, "hold"), { seed: c.seed, on: !c.held }); reloadPerson(); };
+        d.append(hold);
+      }
+      d.append(pick, el("span", "prog"));
+    } else if (making) {
       d.className = "cand busy";
       d.textContent = h && h.preparing ? "準備中" : "生成中…";
     } else {
@@ -361,7 +368,9 @@ function paintPerson(fillInputs) {
     }
     box.appendChild(d);
   }
-  $("p-make").disabled = p.generating > 0 || capOff;
+  const again = p.candidates.length > 0;
+  $("p-make").innerHTML = `${svg(again ? "shuffle" : "sparkles")}${again ? "シャッフル" : "声を作る"}`;
+  $("p-make").disabled = p.generating > 0 || capOff || p.candidates.filter(c => c.held || c.seed === p.chosen).length === 4;
   paintPrep($("p-prep"), h);
   $("p-model-state").textContent = !h || h.preparing || !can(chosen) ? "" : h.loaded === chosen ? "読み込み済み" : "声を作るときに読み込む";
   const refused = (persona(p.name) || {}).refused;
