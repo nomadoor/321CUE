@@ -179,10 +179,10 @@ input, textarea { font: inherit; color: inherit; border: 0; outline: 0; backgrou
 .item.folder { cursor: pointer; }
 .item.folder .ic.dir { fill: var(--mark); stroke: var(--faint); }
 .item .name { overflow: hidden; text-overflow: ellipsis; }
-/* After the name, so a folder and a script begin at the same place. */
-.item .caret { display: flex; align-items: center; justify-content: center; width: 16px; height: 20px; margin-left: -6px; border-radius: 4px; color: var(--faint); flex-shrink: 0; }
+/* At the right end, under the marks of 台本: one place for every folder, however long its name. */
+.item .caret { display: flex; align-items: center; justify-content: center; width: 28px; height: 22px; margin: 0 -8px 0 auto; border-radius: 4px; color: var(--faint); flex-shrink: 0; }
 .item .caret:hover { background: var(--fill); color: var(--fg); }
-.item .caret .ic { width: 10px; height: 10px; transition: transform 120ms; }
+.item .caret .ic { width: 12px; height: 12px; transition: transform 120ms; }
 .item.open .caret .ic { transform: rotate(90deg); }
 .sec { display: flex; align-items: center; height: 32px; margin-top: 10px; padding: 0 2px 0 10px; border-radius: 6px; font-size: 12px; color: var(--sub); }
 .sec .add { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 6px; color: var(--faint); }
