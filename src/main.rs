@@ -954,14 +954,20 @@ async fn persona_update(State(h): State<App>, Path(name): Path<String>, Json(b):
     }
 }
 
-async fn persona_candidates(State(h): State<App>, Path(name): Path<String>) -> Response {
+#[derive(Deserialize)]
+struct KeepBody {
+    /// The candidate in hand, not decided on yet: it stays.
+    keep: Option<u64>,
+}
+
+async fn persona_candidates(State(h): State<App>, Path(name): Path<String>, b: Option<Json<KeepBody>>) -> Response {
     let e = h.cur();
     if let Err(r) = check_name(&name) { return r; }
     let model = match e.persona_model(&name) {
         Ok(m) => m,
         Err(why) => return fail(StatusCode::SERVICE_UNAVAILABLE, why),
     };
-    match e.personas.ask_candidates(&name) {
+    match e.personas.ask_candidates(&name, b.and_then(|b| b.keep)) {
         Ok(true) => {}
         Ok(false) => return StatusCode::NO_CONTENT.into_response(),
         Err(err) => return fail(StatusCode::BAD_REQUEST, format!("{err:#}")),

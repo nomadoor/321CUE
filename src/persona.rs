@@ -42,6 +42,8 @@ pub struct PersonaView {
     pub chosen: Option<u64>,
     /// The name of the audio file the voice was taken from, when it was brought in, not made.
     pub voice_file: Option<String>,
+    /// The description the voice in use was made from: the one being written may have moved on.
+    pub made_from: Option<String>,
     /// How long the fixed voice is, in seconds.
     pub voice_seconds: Option<f64>,
     pub candidates: Vec<Candidate>,
@@ -270,6 +272,7 @@ impl Personas {
             sample: v["sample"].as_str().unwrap_or(DEFAULT_SAMPLE).to_string(),
             chosen: if voice_url.is_some() { v["ref_from_candidate"].as_u64() } else { None },
             voice_file: if voice_url.is_some() { v["ref_file"].as_str().map(String::from) } else { None },
+            made_from: v["ref_caption"].as_str().map(String::from),
             voice_seconds: v["ref_wav"].as_str().filter(|r| !Path::new(r).is_absolute()).and_then(|r| crate::backend::wav_file_seconds(&self.dir.join(r))),
             voice_url,
             candidates,
@@ -386,6 +389,8 @@ impl Personas {
         let mut v = read_json(&p);
         v["ref_wav"] = json!(dst_name);
         v["ref_from_candidate"] = json!(seed);
+        let place = (seed % 10).to_string();
+        v["ref_caption"] = v["captions"].get(&place).unwrap_or(&v["voice_caption"]).clone();
         if let Some(o) = v.as_object_mut() {
             o.remove("ref_file");
         }
@@ -485,10 +490,10 @@ impl Personas {
     }
 
     /// Marks candidates as being made, from the press on: the model may have to be fetched first.
-    /// The ones held, and the one that is the voice now, stay where they are.
+    /// The ones held, the one that is the voice now, and `keep` (the one in hand) stay where they are.
     /// False when they are being made already.
-    pub fn ask_candidates(&self, name: &str) -> Result<bool> {
-        let v = read_json(&self.file(name));
+    pub fn ask_candidates(&self, name: &str, keep: Option<u64>) -> Result<bool> {
+        let mut v = read_json(&self.file(name));
         if v["voice_caption"].as_str().unwrap_or_default().trim().is_empty() {
             bail!("先に声の説明を書く");
         }
@@ -497,11 +502,15 @@ impl Personas {
             return Ok(false);
         }
         let chosen = v["ref_from_candidate"].as_u64();
-        let kept: Vec<u64> = self.candidates(name, &v).iter().filter(|c| c.held || chosen == Some(c.seed)).map(|c| c.seed % 10).collect();
+        let kept: Vec<u64> = self.candidates(name, &v).iter().filter(|c| c.held || [chosen, keep].contains(&Some(c.seed))).map(|c| c.seed % 10).collect();
         let places: Vec<u64> = (0..CANDIDATES).filter(|k| !kept.contains(k)).collect();
         if places.is_empty() {
             bail!("4つとも残すようになっている。どれかの保留を外す");
         }
+        for k in &places {
+            v["captions"][k.to_string()] = v["voice_caption"].clone();
+        }
+        write_json(&self.file(name), &v)?;
         b.insert(name.to_string(), places);
         self.errors.lock().unwrap().remove(name);
         Ok(true)
@@ -673,7 +682,7 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let p = Personas::new(dir.clone());
         p.create("あ").unwrap();
-        assert!(p.ask_candidates("あ").is_err(), "no description yet");
+        assert!(p.ask_candidates("あ", None).is_err(), "no description yet");
         p.update("あ", Some("若い女性の声".into()), None, None, None, None).unwrap();
         std::fs::create_dir_all(p.cand_dir("あ")).unwrap();
         for seed in [10, 11, 12, 13] {
@@ -682,19 +691,27 @@ mod tests {
         p.hold("あ", 11, true).unwrap();
         p.fix("あ", 13).unwrap();
         assert!(p.hold("あ", 99, true).is_err());
-        assert!(p.ask_candidates("あ").unwrap());
+        assert!(p.ask_candidates("あ", None).unwrap());
         assert_eq!(p.view("あ").making, [0, 2]);
-        assert!(!p.ask_candidates("あ").unwrap(), "being made already");
+        assert!(!p.ask_candidates("あ", None).unwrap(), "being made already");
         p.refuse_candidates("あ", "止めた".into());
         // The held one keeps its place though a newer one is there.
         std::fs::write(p.cand_dir("あ").join("21.wav"), b"RIFF").unwrap();
         assert_eq!(p.view("あ").candidates.iter().map(|c| (c.seed, c.held)).collect::<Vec<_>>(), [(10, false), (11, true), (12, false), (13, false)]);
         p.hold("あ", 10, true).unwrap();
         p.hold("あ", 12, true).unwrap();
-        assert!(p.ask_candidates("あ").is_err(), "nothing left to draw");
+        assert!(p.ask_candidates("あ", None).is_err(), "nothing left to draw");
         p.hold("あ", 11, false).unwrap();
-        assert!(p.ask_candidates("あ").unwrap());
+        assert!(p.ask_candidates("あ", None).unwrap());
         assert_eq!(p.view("あ").making, [1]);
+        p.refuse_candidates("あ", "止めた".into());
+        // The one in hand stays too; the voice in use keeps the words it was made from.
+        p.hold("あ", 10, false).unwrap();
+        assert!(p.ask_candidates("あ", Some(21)).unwrap());
+        assert_eq!(p.view("あ").making, [0]);
+        p.update("あ", Some("低い声".into()), None, None, None, None).unwrap();
+        p.fix("あ", 10).unwrap();
+        assert_eq!(p.view("あ").made_from.as_deref(), Some("若い女性の声"));
         std::fs::remove_dir_all(dir).unwrap();
     }
 

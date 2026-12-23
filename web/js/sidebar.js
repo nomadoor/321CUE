@@ -3,7 +3,7 @@ let cameFrom = "#/people";
 function route() {
   // 設定 is a window over the page, not a page: an old link to it opens it over the script.
   if (location.hash === "#/settings") { history.replaceState(null, "", cameFrom.startsWith("#/person/") ? "#/" : cameFrom); openSettings(); }
-  const m = location.hash.match(/^#\/person\/(.+)$/);
+  const m = location.hash.match(/^#\/person\/([^/]+)(\/voice)?$/);
   const fm = location.hash.match(/^#\/folder\/(.*)$/);
   const view = m ? "person" : fm ? "folder" : location.hash === "#/home" ? "home" : location.hash.startsWith("#/people") ? "people" : "script";
   folderPage = fm ? decodeURIComponent(fm[1]) : null;
@@ -15,8 +15,9 @@ function route() {
   // The persona page's ← goes back where it was opened from: the script, the list, a folder.
   if (m) {
     const back = $("p-back");
-    back.href = cameFrom;
-    back.dataset.tip = cameFrom.startsWith("#/people") ? "ペルソナの一覧へ戻る" : cameFrom === "#/home" ? "ホームへ戻る" : cameFrom.startsWith("#/folder/") ? "フォルダへ戻る" : cameFrom === "#/settings" ? "設定へ戻る" : "台本へ戻る";
+    makingVoice = !!m[2];
+    back.href = makingVoice ? `#/person/${m[1]}` : cameFrom;
+    back.dataset.tip = makingVoice ? "ペルソナへ戻る" : cameFrom.startsWith("#/people") ? "ペルソナの一覧へ戻る" : cameFrom === "#/home" ? "ホームへ戻る" : cameFrom.startsWith("#/folder/") ? "フォルダへ戻る" : cameFrom === "#/settings" ? "設定へ戻る" : "台本へ戻る";
     openPerson(decodeURIComponent(m[1]));
   } else {
     personName = null;
