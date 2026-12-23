@@ -3327,7 +3327,8 @@ function onSelection() {
   // A rich line keeps its own choice (afterMove).
   // While the hand is still dragging over a shown line, the window waits for it to let go.
   if (row && row.el.querySelector(".text").pressing) return;
-  const sel = row && parseRaw(readRow(row)).kind === "dialogue" ? selectionIn(row.el.querySelector(".text")) : null;
+  // On a Mac the words being converted are selected too, by the conversion and not by the hand.
+  const sel = !composing && row && parseRaw(readRow(row)).kind === "dialogue" ? selectionIn(row.el.querySelector(".text")) : null;
   if (!sel) { selbar.hidden = true; selTarget = null; return; }
   paintSelbar(row, sel);
 }
