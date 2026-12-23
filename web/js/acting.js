@@ -304,7 +304,11 @@ const GROUP_EMOJI = { used: "🕘", joy: "😊", trust: "🤝", fear: "😨", su
 // The whole list of each kind, loaded once, so a window opens at its full size at once.
 const palettes = {};
 function loadPalette(want) {
-  if (!palettes[want]) palettes[want] = fetch(`/api/acting?want=${want}&q=`).then(r => r.json()).catch(() => ({ groups: [], items: [] }));
+  if (!palettes[want]) palettes[want] = fetch(`/api/acting?want=${want}&q=`).then(r => r.json()).catch(() => ({ groups: [], items: [] })).then(pal => {
+    // Its colour, known at once for what is picked from it (before the server tells).
+    for (const c of want === "acting" ? pal.items : []) if (!pickedGroup.has(c.label)) pickedGroup.set(c.label, c.group);
+    return pal;
+  });
   return palettes[want];
 }
 loadPalette("acting");
@@ -342,7 +346,7 @@ async function candidatePicker(box, want, cap, onPick, onRemove, current, extra 
   search.title = cap;
   const inp = el("input");
   // The field says what the window puts in, so a filler is not taken for an acting.
-  inp.placeholder = want === "sound" ? "フィラー" : cap === "この行全体の演技" ? "行の演技" : "範囲の演技";
+  inp.placeholder = want === "sound" ? "フィラー" : extra.alone ? "セリフの演技" : cap === "この行全体の演技" ? "行の演技" : "範囲の演技";
   search.appendChild(inp);
   // × empties the field, as in any search box; it is there only while something is written.
   const clear = el("button", "pk-clear");
@@ -366,8 +370,6 @@ async function candidatePicker(box, want, cap, onPick, onRemove, current, extra 
   const bodyEl = el("div", "pk-body");
   box.append(top, bodyEl);
   const typed = () => ({ q: inp.value.trim() });
-  // Its colour, known at once for what is picked from it (before the server tells).
-  for (const c of want === "acting" ? pal.items : []) if (!pickedGroup.has(c.label)) pickedGroup.set(c.label, c.group);
   const pick = c => onPick(c);
   const freeIn = q => extra.onFree(q);
   const names = Object.fromEntries(pal.groups);
@@ -407,7 +409,8 @@ async function candidatePicker(box, want, cap, onPick, onRemove, current, extra 
     blocks.push([sec, r]);
     return g;
   };
-  const used = usedInScript(want, pal);
+  // alone: a line that is in no script.
+  const used = extra.alone ? [] : usedInScript(want, pal);
   if (used.length) {
     const g = block("used", "この台本で使った", GROUP_EMOJI.used, used.length);
     for (const [c, n] of used) { const b = item(c, n); g.appendChild(b); all.push([c, b]); }

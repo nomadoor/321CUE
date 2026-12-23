@@ -283,7 +283,7 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
    tinted with). The whole of its place answers the hand. */
 .row > .lineact { grid-column: 3; align-self: stretch; padding-top: 15px; cursor: pointer; user-select: none; min-width: 0; }
 .row > .lineact > .in { display: block; height: 22px; line-height: 22px; margin-right: 8px; padding: 0 6px; border-radius: 6px; font-size: 12px; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: background-color 120ms, color 120ms; }
-.row > .lineact > .in > .w::before { content: ""; display: inline-block; width: 6px; height: 6px; margin: 0 7px 1px 0; border-radius: 50%; vertical-align: middle; background: var(--acdot); }
+.acw::before { content: ""; display: inline-block; width: 6px; height: 6px; margin: 0 7px 1px 0; border-radius: 50%; vertical-align: middle; background: var(--acdot); }
 .row > .lineact > .in:hover { background: var(--seg); color: var(--fg); }
 .row > .lineact.none { opacity: 0; transition: opacity 120ms; }
 .row > .lineact.none > .in { color: var(--faint); }
@@ -824,10 +824,9 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
 .p-own.off { background: var(--side); }
 #p-own-say .cand { position: absolute; inset: 0; justify-content: space-between; }
 #p-own-say .cand :is(.wave, button > span:last-child:not(.play)) { margin-left: auto; }
-.p-own :is(input, textarea) { position: relative; display: block; width: 100%; }
-#p-own-dir { height: 20px; font-size: 12px; color: var(--sub); }
+#p-own-dir { position: relative; justify-self: start; max-width: 100%; margin: 0 0 2px -6px; overflow: hidden; text-overflow: ellipsis; }
 /* One line or two, in the middle of the box. */
-#p-own-text { height: 56px; resize: none; font-size: 18px; line-height: 28px; }
+#p-own-text { position: relative; display: block; width: 100%; height: 56px; resize: none; font-size: 18px; line-height: 28px; }
 @supports (field-sizing: content) { #p-own-text { field-sizing: content; height: auto; max-height: 56px; } }
 .p-set { display: flex; align-items: center; gap: 12px; margin: 24px 0 12px; font-size: 12px; color: var(--sub); }
 #p-sets { font-size: 13px; }
@@ -852,10 +851,10 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
 .from-say span { display: flex; align-items: center; gap: 8px; }
 /* Help with writing, small at the foot of the field. */
 #p-words { flex: 1 0 auto; display: flex; margin-left: -8px; }
-#p-words button { display: flex; align-items: center; gap: 2px; height: 28px; padding: 0 8px 0 6px; border-radius: 6px; font-size: 12px; color: var(--sub); }
-#p-words button:hover:not(:disabled) { background: var(--fill); color: var(--fg); }
+:is(#p-words button, #p-own-dir) { display: flex; align-items: center; gap: 2px; height: 28px; padding: 0 8px 0 6px; border-radius: 6px; font-size: 12px; color: var(--sub); white-space: nowrap; }
+:is(#p-words button, #p-own-dir):hover:not(:disabled) { background: var(--fill); color: var(--fg); }
 #p-words button:disabled { color: var(--dim); }
-#p-words .ic { width: 12px; height: 12px; color: var(--faint); }
+:is(#p-words, #p-own-dir) .ic { width: 12px; height: 12px; color: var(--faint); }
 #p-by-audio.over { background: var(--fill); }
 #p-by-audio.busy .from-say { animation: pulse 1.2s ease-in-out infinite; }
 .from-foot { display: flex; align-items: center; gap: 8px; padding: 8px 12px 12px 16px; }
