@@ -68,7 +68,8 @@ if [ -n "${LINE:-}" ]; then
   echo "copied: $(pbpaste)"; case "$(pbpaste)" in *abc*) ok copy yes yes;; *) ok copy no yes;; esac
   key 'key code 124'; key 'keystroke "v" using command down' 1; shot 6-pasted
   key 'keystroke "z" using command down' 1; shot 7-undone
-  "$hand" ime $japanese.Japanese; sleep 2
+  # A keyboard chosen from outside reaches the line being written when 321CUE is come back to.
+  "$hand" ime $japanese.Japanese; sleep 1; osascript -e 'tell application "Finder" to activate'; sleep 1; open "$app"; sleep 2
   key 'key code 124'; before=$(script | wc -l)
   key 'keystroke "nihongo"' 1; shot 8-converting; key 'keystroke " "' 1; shot 9-candidates
   key 'key code 36' 1; shot 10-settled
