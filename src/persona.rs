@@ -45,6 +45,8 @@ pub struct PersonaView {
     /// How long the fixed voice is, in seconds.
     pub voice_seconds: Option<f64>,
     pub candidates: Vec<Candidate>,
+    /// The description the candidates were last drawn from.
+    pub drawn_from: Option<String>,
     pub generating: usize,
     /// The places (0 to 3) whose voices are being made; a voice's place is the last digit of its seed.
     pub making: Vec<u64>,
@@ -273,6 +275,7 @@ impl Personas {
             voice_seconds: v["ref_wav"].as_str().filter(|r| !Path::new(r).is_absolute()).and_then(|r| crate::backend::wav_file_seconds(&self.dir.join(r))),
             voice_url,
             candidates,
+            drawn_from: v["drawn_from"].as_str().map(String::from),
             generating: making.len(),
             making,
             error: self.errors.lock().unwrap().get(name).cloned(),
@@ -488,7 +491,7 @@ impl Personas {
     /// The ones held, the one that is the voice now, and `keep` (the one in hand) stay where they are.
     /// False when they are being made already.
     pub fn ask_candidates(&self, name: &str, keep: Option<u64>) -> Result<bool> {
-        let v = read_json(&self.file(name));
+        let mut v = read_json(&self.file(name));
         if v["voice_caption"].as_str().unwrap_or_default().trim().is_empty() {
             bail!("先に声の説明を書く");
         }
@@ -502,6 +505,8 @@ impl Personas {
         if places.is_empty() {
             bail!("4つとも残すようになっている。どれかの保留を外す");
         }
+        v["drawn_from"] = v["voice_caption"].clone();
+        write_json(&self.file(name), &v)?;
         b.insert(name.to_string(), places);
         self.errors.lock().unwrap().remove(name);
         Ok(true)
@@ -684,6 +689,8 @@ mod tests {
         assert!(p.hold("あ", 99, true).is_err());
         assert!(p.ask_candidates("あ", None).unwrap());
         assert_eq!(p.view("あ").making, [0, 2]);
+        p.update("あ", Some("低い声".into()), None, None, None, None).unwrap();
+        assert_eq!(p.view("あ").drawn_from.as_deref(), Some("若い女性の声"));
         assert!(!p.ask_candidates("あ", None).unwrap(), "being made already");
         p.refuse_candidates("あ", "止めた".into());
         // The held one keeps its place though a newer one is there.
