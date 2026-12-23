@@ -28,7 +28,7 @@ jobs:
             ~/.cargo/registry
             target
           key: mac-${{ hashFiles('Cargo.lock') }}
-      - run: LINE="700 304" tools/mac/try.sh
+      - run: LINE="700 299" tools/mac/try.sh
       - if: always()
         uses: actions/upload-artifact@v4
         with:
