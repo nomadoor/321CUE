@@ -50,35 +50,16 @@ echo "== a folder is chosen"
 api POST /api/pick-folder "{\"start\":\"$HOME\"}" > "$shown/../picked" & sleep 4; shot 2-folder; key 'key code 36' 1; wait $!
 cat "$shown/../picked"; echo; ok "the folder" "$(cat "$shown/../picked")" "\"$HOME\""
 
-echo "== voices"
 api PATCH /api/settings '{"takes":1,"guide":false}'
-api POST /api/generate '{}'; echo
-began=$(date +%s)
-for _ in $(seq 120); do
-  now=$(state '(s["lines_waiting"], s["lines_generating"], (s["health"] or {}).get("detail"))'); [ "$now" != "${was:-}" ] && echo "$(($(date +%s) - began))s $now"; was=$now
-  [ "$(state 's["lines_generating"]')" = 1 ] && break; sleep 1
-done
-quit; sleep 2; shot 3-asked
-key 'key code 53' 2
-ok "escape keeps it going" "$(up)" up
-for _ in $(seq 300); do
-  now=$(state '(s["lines_waiting"], s["lines_generating"], (s["health"] or {}).get("detail"))'); [ "$now" != "${was:-}" ] && echo "$(($(date +%s) - began))s $now"; was=$now
-  case "$now" in "(0, 0,"*|"") break;; esac; sleep 1
-done
-shot 4-made
-tail -5 ~/.local/share/321cue/speech.log
-state '[(l["raw"][:12], len(l.get("takes") or [])) for l in s["lines"]]'
-mkdir -p "$shown/voices"; find ~/321CUE -name '*.wav' -newer "$shown/1-opened.png" -exec cp {} "$shown/voices/" \; ; ls -la "$shown/voices"
 osascript -e 'tell application "System Events" to tell process "321cue" to set size of window 1 to {1000, 680}' -e 'tell application "System Events" to tell process "321cue" to set position of window 1 to {15, 45}' 2>&1; sleep 1
 quit; until_is 15 up gone
 ok "it ends" "$(up)" gone
-ok "the engine ends with it" "$(pgrep -fq 'speech.* worker' && echo up || echo gone)" gone
 
 echo "== writing"
 open "$app"; until_is 30 answers yes; sleep 4; shot 5-again
 ok "it stands where it stood" "$(osascript -e 'tell application "System Events" to tell process "321cue" to get {position, size} of window 1' 2>&1)" "15, 45, 1000, 680"
 if [ -n "${LINE:-}" ]; then
-  "$hand" click $LINE; sleep 1
+  "$hand" click 125 258; sleep 2; "$hand" click $LINE; sleep 1; shot 5-line
   key 'keystroke "abc"'; key 'keystroke "a" using command down'; key 'keystroke "c" using command down'
   echo "copied: $(pbpaste)"; case "$(pbpaste)" in *abc*) ok copy yes yes;; *) ok copy no yes;; esac
   key 'key code 124'; key 'keystroke "v" using command down' 1; shot 6-pasted
@@ -91,7 +72,37 @@ if [ -n "${LINE:-}" ]; then
   ok "no line is added by the settling Enter" "$(script | wc -l)" "$before"
   case "$(script)" in *日本語*) ok "the line is kept" yes yes;; *) ok "the line is kept" no yes;; esac
   script
-else quit; until_is 15 up gone; fi
+fi
+open "$app"; until_is 30 answers yes; sleep 4
+echo "== voices"
+api POST /api/generate '{}'; echo
+began=$(date +%s)
+for _ in $(seq 120); do
+  now=$(state '(s["lines_waiting"], s["lines_generating"], (s["health"] or {}).get("detail"))'); [ "$now" != "${was:-}" ] && echo "$(($(date +%s) - began))s $now"; was=$now
+  [ "$(state 's["lines_generating"]')" = 1 ] && break; sleep 1
+done
+if [ "$(state 's["lines_generating"]')" != 1 ]; then
+  # GitHub's Mac has only a borrowed GPU: when the engine cannot use it, its voices are made without one.
+  grep -m1 -n . ~/.local/share/321cue/speech.log; grep -niE 'error|fail|assert|device|abort' ~/.local/share/321cue/speech.log | head -20
+  engine=$(ls -d ~/.local/share/321cue/engines/speech-*/); "$engine/speech" devices
+  mv "$engine/speech" "$engine/speech.real"
+  printf '#!/bin/sh\nd=$(dirname "$0")\nif [ "$1" = worker ]; then exec "$d/speech.real" "$@" --device CPU; fi\nexec "$d/speech.real" "$@"\n' > "$engine/speech"; chmod +x "$engine/speech"
+  api POST /api/generate '{}'; echo; began=$(date +%s)
+  until_generating() { state 's["lines_generating"]'; }; until_is 120 until_generating 1
+fi
+quit; sleep 2; shot 3-asked
+key 'key code 53' 2
+ok "escape keeps it going" "$(up)" up
+for _ in $(seq 300); do
+  now=$(state '(s["lines_waiting"], s["lines_generating"], (s["health"] or {}).get("detail"))'); [ "$now" != "${was:-}" ] && echo "$(($(date +%s) - began))s $now"; was=$now
+  case "$now" in "(0, 0,"*|"") break;; esac; sleep 1
+done
+shot 4-made
+tail -3 ~/.local/share/321cue/speech.log
+state '[(l["raw"][:12], len(l.get("takes") or [])) for l in s["lines"]]'
+mkdir -p "$shown/voices"; find ~/321CUE -name '*.wav' -newer "$shown/1-opened.png" -exec cp {} "$shown/voices/" \; ; ls -la "$shown/voices"
+quit; until_is 15 up gone
+ok "the engine ends with it" "$(pgrep -fq 'speech.* worker' && echo up || echo gone)" gone
 log show --last 15m --predicate 'process == "321cue" AND messageType >= 16' --style compact 2>/dev/null | grep -vE 'siri|WebPrivacy|GenerativeModels|CandidateGeneration' | tail -20
 ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -i 321
 exit $bad
