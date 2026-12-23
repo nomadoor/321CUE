@@ -29,6 +29,8 @@ pub struct Candidate {
     pub url: String,
     /// Kept where it is when the others are drawn again.
     pub held: bool,
+    /// The name of the recording it is, if it was brought in and not made from words.
+    pub file: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -111,6 +113,20 @@ fn write_json(p: &Path, v: &Value) -> Result<()> {
     std::fs::write(&tmp, serde_json::to_string_pretty(v)? + "\n")?;
     std::fs::rename(tmp, p)?;
     Ok(())
+}
+
+fn seconds_now() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() % 1_000_000).unwrap_or(0)
+}
+
+/// Takes away what was in the place of the candidate just written.
+fn only_in_its_place(dir: &Path, seed: u64) {
+    for f in std::fs::read_dir(dir).into_iter().flat_map(|rd| rd.flatten()) {
+        let old = f.file_name().to_str().and_then(|n| n.strip_suffix(".wav")?.parse::<u64>().ok());
+        if old.is_some_and(|o| o != seed && o % 10 == seed % 10) {
+            let _ = std::fs::remove_file(f.path());
+        }
+    }
 }
 
 impl Personas {
@@ -308,7 +324,14 @@ impl Personas {
             at.insert(place, seed);
         }
         at.into_values()
-            .map(|seed| Candidate { seed, url: format!("/personas/{name}.candidates/{seed}.wav"), held: held.contains(&seed) })
+            .map(|seed| {
+                Candidate {
+                    seed,
+                    url: format!("/personas/{name}.candidates/{seed}.wav"),
+                    held: held.contains(&seed),
+                    file: v["voices"][seed.to_string()].as_str().map(String::from),
+                }
+            })
             .collect()
     }
 
@@ -379,38 +402,80 @@ impl Personas {
         write_json(&p, &v)
     }
 
-    /// Make the chosen candidate the persona's voice. The file is copied, so
-    /// clearing candidates later does not take the voice away.
-    pub fn fix(&self, name: &str, seed: u64) -> Result<()> {
-        let src = self.cand_dir(name).join(format!("{seed}.wav"));
-        let dst_name = format!("{name}.wav");
-        std::fs::copy(&src, self.dir.join(&dst_name)).context("候補が見つかりません")?;
-        let p = self.file(name);
-        let mut v = read_json(&p);
-        v["ref_wav"] = json!(dst_name);
-        v["ref_from_candidate"] = json!(seed);
-        if let Some(o) = v.as_object_mut() {
-            o.remove("ref_file");
-        }
-        write_json(&p, &v)
+    /// A candidate's file, if it is there.
+    pub fn candidate_file(&self, name: &str, seed: u64) -> Option<PathBuf> {
+        Some(self.cand_dir(name).join(format!("{seed}.wav"))).filter(|p| p.is_file())
     }
 
-    /// Make a recording brought in the persona's voice (voice cloning). The page turns whatever
-    /// the browser can play into a wav first; `file` is the name it had, to be shown.
-    pub fn set_voice(&self, name: &str, wav: &[u8], file: &str) -> Result<()> {
+    /// A number not used yet for a voice in place `k` of the four.
+    fn new_seed(&self, name: &str, k: u64) -> u64 {
+        (seconds_now()..).map(|b| b * 10 + k).find(|s| self.candidate_file(name, *s).is_none()).unwrap()
+    }
+
+    /// Make a candidate the persona's voice. The two change places: the voice so far goes where
+    /// the candidate was, held, so it can be compared and taken back.
+    pub fn fix(&self, name: &str, seed: u64) -> Result<()> {
+        if self.busy.lock().unwrap().get(name).is_some_and(|n| n.contains(&(seed % 10))) {
+            bail!("声の生成が終わってから変更してください");
+        }
+        let src = self.cand_dir(name).join(format!("{seed}.wav"));
+        let new = std::fs::read(&src).context("候補が見つかりません")?;
+        let p = self.file(name);
+        let mut v = read_json(&p);
+        let mut held: Vec<u64> = self.candidates(name, &v).iter().filter(|c| c.held && c.seed != seed).map(|c| c.seed).collect();
+        let old = v["ref_wav"].as_str().and_then(|r| std::fs::read(self.dir.join(r)).ok()).filter(|old| *old != new);
+        if let Some(old) = old {
+            let back = self.new_seed(name, seed % 10);
+            std::fs::write(self.cand_dir(name).join(format!("{back}.wav")), &old)?;
+            v["voices"][back.to_string()] = v["ref_file"].clone();
+            held.push(back);
+            // Older versions left the candidate it came from in its place: not the same voice twice.
+            if let Some(f) = v["ref_from_candidate"].as_u64().filter(|c| *c != seed).and_then(|c| self.candidate_file(name, c))
+                && std::fs::read(&f).is_ok_and(|b| b == old)
+            {
+                std::fs::remove_file(f)?;
+            }
+        }
+        let dst = format!("{name}.wav");
+        let tmp = self.dir.join(format!("{dst}.tmp"));
+        std::fs::write(&tmp, &new)?;
+        std::fs::rename(tmp, self.dir.join(&dst))?;
+        v["ref_wav"] = json!(dst);
+        v["ref_from_candidate"] = json!(seed);
+        v["ref_file"] = v["voices"][seed.to_string()].clone();
+        v["held"] = json!(held);
+        write_json(&p, &v)?;
+        std::fs::remove_file(src)?;
+        Ok(())
+    }
+
+    /// Put a recording among the candidates, held: heard in the same lines as the others before it
+    /// is made the voice. The page turns whatever the browser can play into a wav first; `file` is
+    /// the name it had, to be shown.
+    pub fn bring_voice(&self, name: &str, wav: &[u8], file: &str) -> Result<()> {
         if crate::backend::wav_seconds(wav).is_none() {
             bail!("WAV ファイルとして読み込めません");
         }
-        let dst_name = format!("{name}.wav");
-        std::fs::write(self.dir.join(&dst_name), wav)?;
         let p = self.file(name);
         let mut v = read_json(&p);
-        v["ref_wav"] = json!(dst_name);
-        v["ref_file"] = json!(file.chars().take(120).collect::<String>());
-        if let Some(o) = v.as_object_mut() {
-            o.remove("ref_from_candidate");
-        }
-        write_json(&p, &v)
+        let making = self.busy.lock().unwrap().get(name).cloned().unwrap_or_default();
+        let there = self.candidates(name, &v);
+        let at = |k: u64| there.iter().find(|c| c.seed % 10 == k);
+        let free = || (0..CANDIDATES).filter(|k| !making.contains(k));
+        let Some(k) = free().find(|k| at(*k).is_none()).or_else(|| free().find(|k| at(*k).is_some_and(|c| !c.held))) else {
+            bail!(if making.is_empty() { "4つとも保留中です。どれかの保留を解除してください" } else { "声の生成が終わってから追加してください" });
+        };
+        let dir = self.cand_dir(name);
+        std::fs::create_dir_all(&dir)?;
+        let seed = self.new_seed(name, k);
+        std::fs::write(dir.join(format!("{seed}.wav")), wav)?;
+        v["voices"][seed.to_string()] = json!(file.chars().take(120).collect::<String>());
+        let mut held: Vec<u64> = there.iter().filter(|c| c.held).map(|c| c.seed).collect();
+        held.push(seed);
+        v["held"] = json!(held);
+        write_json(&p, &v)?;
+        only_in_its_place(&dir, seed);
+        Ok(())
     }
 
     /// Forget the fixed voice and go back to describing it.
@@ -433,24 +498,31 @@ impl Personas {
         model: String,
         on_change: impl Fn() + Send + Sync + 'static,
     ) {
-        let v = read_json(&self.file(name));
+        let mut v = read_json(&self.file(name));
         let caption = v["voice_caption"].as_str().unwrap_or_default().trim().to_string();
-        let sample = v["sample"].as_str().unwrap_or(DEFAULT_SAMPLE).to_string();
         let dir = self.cand_dir(name);
         if let Err(e) = std::fs::create_dir_all(&dir) {
             return self.refuse_candidates(name, e.to_string());
         }
-        let base = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_secs() % 1_000_000)
-            .unwrap_or(0);
+        let places = self.busy.lock().unwrap().get(name).cloned().unwrap_or_default();
+        let seeds: Vec<u64> = places.iter().map(|k| self.new_seed(name, *k)).collect();
+        // The names of recordings that are gone go too.
+        let mut about = v["voices"].as_object().cloned().unwrap_or_default();
+        about.retain(|s, _| s.parse().is_ok_and(|s| self.candidate_file(name, s).is_some()));
+        v["voices"] = Value::Object(about);
+        if let Err(e) = write_json(&self.file(name), &v) {
+            return self.refuse_candidates(name, format!("{e:#}"));
+        }
         let on_change = Arc::new(on_change);
         // All at once: the server batches them, so four take about as long as one.
-        for k in self.busy.lock().unwrap().get(name).cloned().unwrap_or_default() {
+        for seed in seeds {
+            let k = seed % 10;
             let (me, name, dir, backend, on_change) =
                 (self.clone(), name.to_string(), dir.clone(), backend.clone(), on_change.clone());
             let req = Request {
-                input: sample.clone(),
+                // Whatever lines the page has it read: the voice is copied from this clip, and a short one
+                // leaves too little to copy.
+                input: DEFAULT_SAMPLE.into(),
                 style_caption: None,
                 voice_caption: Some(caption.clone()),
                 ref_wav: None,
@@ -459,18 +531,10 @@ impl Personas {
                 params: json!({}),
             };
             tokio::spawn(async move {
-                let seed = base * 10 + k;
                 match backend.generate(&req, seed).await {
                     // The one that was in its place goes only once the new one is there.
                     Ok(wav) => match std::fs::write(dir.join(format!("{seed}.wav")), wav) {
-                        Ok(()) => {
-                            for f in std::fs::read_dir(&dir).into_iter().flat_map(|rd| rd.flatten()) {
-                                let old = f.file_name().to_str().and_then(|n| n.strip_suffix(".wav")?.parse::<u64>().ok());
-                                if old.is_some_and(|o| o != seed && o % 10 == k) {
-                                    let _ = std::fs::remove_file(f.path());
-                                }
-                            }
-                        }
+                        Ok(()) => only_in_its_place(&dir, seed),
                         Err(e) => {
                             me.errors.lock().unwrap().insert(name.clone(), e.to_string());
                         }
@@ -611,19 +675,46 @@ mod tests {
     }
 
     #[test]
-    fn a_recording_brought_in_becomes_the_voice() {
+    fn a_recording_is_a_candidate_and_a_voice_changed_is_kept_in_its_place() {
         let d = std::env::temp_dir().join(format!("321cue-voice-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         let ps = Personas::new(d.clone());
         ps.create("あ").unwrap();
-        assert!(ps.set_voice("あ", b"not a wav", "x.mp3").is_err());
-        ps.set_voice("あ", &crate::backend::wav_bytes(&[0; 48_000], 24_000), "声.m4a").unwrap();
+        assert!(ps.bring_voice("あ", b"not a wav", "x.mp3").is_err());
+        let wav = |n: usize| crate::backend::wav_bytes(&vec![0; n], 24_000);
+        ps.bring_voice("あ", &wav(48_000), "声.m4a").unwrap();
         let v = ps.view("あ");
-        assert!(v.voice_url.is_some());
+        assert!(v.voice_url.is_none(), "heard first, not made the voice by itself");
+        let c = &v.candidates[0];
+        assert_eq!((c.seed % 10, c.held, c.file.as_deref()), (0, true, Some("声.m4a")));
+        ps.fix("あ", c.seed).unwrap();
+        let v = ps.view("あ");
         assert_eq!(v.voice_file.as_deref(), Some("声.m4a"));
-        assert_eq!(v.chosen, None);
         assert!((v.voice_seconds.unwrap() - 1.0).abs() < 0.01);
+        assert!(v.candidates.is_empty());
+        // One made from words takes its place: the recording goes down where that was, held.
+        std::fs::write(ps.cand_dir("あ").join("42.wav"), wav(24_000)).unwrap();
+        ps.fix("あ", 42).unwrap();
+        let v = ps.view("あ");
+        assert_eq!(v.voice_file, None);
+        assert_eq!(v.candidates.len(), 1);
+        let c = &v.candidates[0];
+        assert_eq!((c.seed % 10, c.held, c.file.as_deref()), (2, true, Some("声.m4a")));
+        assert_eq!(std::fs::read(ps.candidate_file("あ", c.seed).unwrap()).unwrap(), wav(48_000));
+        // And back again: nothing is lost on the way.
+        ps.fix("あ", c.seed).unwrap();
+        let v = ps.view("あ");
+        assert_eq!(v.voice_file.as_deref(), Some("声.m4a"));
+        assert_eq!((v.candidates[0].seed % 10, v.candidates[0].file.as_deref()), (2, None));
+        // Four held: no room for another; one let go gives its place.
+        for _ in 0..3 {
+            ps.bring_voice("あ", &wav(100), "ほか.wav").unwrap();
+        }
+        assert!(ps.bring_voice("あ", &wav(100), "ほか.wav").is_err());
+        ps.hold("あ", ps.view("あ").candidates[2].seed, false).unwrap();
+        ps.bring_voice("あ", &wav(200), "次.wav").unwrap();
+        assert_eq!(ps.view("あ").candidates[2].file.as_deref(), Some("次.wav"));
         ps.unfix("あ").unwrap();
         assert!(ps.view("あ").voice_file.is_none());
         let _ = std::fs::remove_dir_all(&d);
@@ -683,7 +774,7 @@ mod tests {
         p.update("あ", Some("若い女性の声".into()), None, None, None, None).unwrap();
         std::fs::create_dir_all(p.cand_dir("あ")).unwrap();
         for seed in [10, 11, 12, 13] {
-            std::fs::write(p.cand_dir("あ").join(format!("{seed}.wav")), b"RIFF").unwrap();
+            std::fs::write(p.cand_dir("あ").join(format!("{seed}.wav")), format!("RIFF{seed}")).unwrap();
         }
         p.hold("あ", 11, true).unwrap();
         p.fix("あ", 13).unwrap();
@@ -696,12 +787,11 @@ mod tests {
         p.refuse_candidates("あ", "止めた".into());
         // The held one keeps its place though a newer one is there.
         std::fs::write(p.cand_dir("あ").join("21.wav"), b"RIFF").unwrap();
-        assert_eq!(p.view("あ").candidates.iter().map(|c| (c.seed, c.held)).collect::<Vec<_>>(), [(10, false), (11, true), (12, false), (13, false)]);
+        assert_eq!(p.view("あ").candidates.iter().map(|c| (c.seed, c.held)).collect::<Vec<_>>(), [(10, false), (11, true), (12, false)]);
         p.hold("あ", 10, true).unwrap();
         p.hold("あ", 12, true).unwrap();
-        p.hold("あ", 13, true).unwrap();
         assert!(p.ask_candidates("あ", None).unwrap());
-        assert_eq!(p.view("あ").making, [3], "the voice in use, held or not");
+        assert_eq!(p.view("あ").making, [3], "the voice in use left its place");
         p.refuse_candidates("あ", "止めた".into());
         std::fs::write(p.cand_dir("あ").join("23.wav"), b"RIFF").unwrap();
         p.hold("あ", 23, true).unwrap();
