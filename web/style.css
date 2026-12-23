@@ -68,6 +68,8 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
 body { display: flex; font-family: var(--font); color: var(--fg); background: var(--page); font-size: 13px; overflow: hidden; }
+/* An older WebKit (macOS 15) starts a button's parts at the left at their full width: they fill it, as elsewhere. */
+button { align-items: normal; }
 button { font: inherit; border: 0; background: none; cursor: pointer; color: inherit; padding: 0; }
 button:disabled { cursor: default; opacity: .45; }
 a { color: inherit; text-decoration: none; }
