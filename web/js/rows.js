@@ -389,7 +389,7 @@ function paintRow(i, fits) {
   const r = row.el;
   // The classes a paint does not decide are kept, and whether the line goes on the one above is
   // decided now, not a frame later: a name drawn for one frame and then hidden is a flicker.
-  r.className = `row ${p.kind}` + ["focus", "playing", "picking", "to-change", "run"].filter(c => r.classList.contains(c)).map(c => " " + c).join("");
+  r.className = `row ${p.kind}` + ["focus", "playing", "picking", "to-change", "run", "aim", "changed"].filter(c => r.classList.contains(c)).map(c => " " + c).join("");
   const up = i > 0 && rows[i - 1] ? parseRaw(rows[i - 1].dirty ? readRow(rows[i - 1]) : rows[i - 1].raw) : null;
   r.classList.toggle("cont", p.kind === "dialogue" && !!up && up.kind === "dialogue" && up.speaker === p.speaker);
   const who = r.querySelector(".who");
@@ -543,8 +543,34 @@ function paintSideCol(i) {
   const p = parseRaw(row.raw);
   if (p.kind !== "dialogue") return;
   if (!plainWords(p.body)) return;   // nothing to say yet: no voice will be made
-  paintTakes(i, side);
+  if (!asksVoice(i, p.speaker)) paintTakes(i, side);
+  else {
+    // Where its takes would stand: the way to a voice, once for each who has none, black on the first.
+    const b = el("button", "step ask-voice", `${p.speaker}の声を作る`);
+    b.classList.toggle("next", !rows.slice(0, i).some((r, k) => { const q = parseRaw(r.raw); return q.kind === "dialogue" && asksVoice(k, q.speaker); }));
+    b.onclick = async () => {
+      if (!persona(p.speaker)) { if (!await api("POST", "/api/personas", { name: p.speaker })) return; await refresh(false); }
+      fromScript = true;
+      location.hash = personPage(p.speaker);
+    };
+    aimRows(b, k => parseRaw(rows[k].raw).speaker === p.speaker);
+    side.appendChild(b);
+  }
   for (const b of side.querySelectorAll("button, [tabindex]")) b.tabIndex = -1;
+}
+
+// The first line with words of one who has no voice.
+function asksVoice(i, name) {
+  return personaMissing(name) && !rows.slice(0, i).some(r => { const q = parseRaw(r.raw); return q.kind === "dialogue" && q.speaker === name && plainWords(q.body); });
+}
+// The lines of one whose voice was just changed show it once, back in the script.
+function showChanged(name) {
+  for (const r of rows) {
+    const p = parseRaw(r.raw);
+    if (p.kind !== "dialogue" || p.speaker !== name) continue;
+    r.el.classList.add("changed");
+    setTimeout(() => r.el.classList.remove("changed"), 900);
+  }
 }
 
 // The take under the hand, and whether it has begun to sound: a cell drawn anew under a hand that

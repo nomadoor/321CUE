@@ -176,6 +176,45 @@ $("gen-go").onclick = async () => {
   if (!state.auto) await api("POST", "/api/generate", {});
   paintGen();
 };
+// The one black button is the next step of the script: a voice for who has none, the takes, the whole
+// heard through, the file. What cannot be done yet is faint.
+let heardWhole = "";   // the takes and their places, as last heard from first to last
+const wholeOf = items => items.map(x => `${x.url}@${x.start.toFixed(1)}`).join();
+const waitsTake = i => { const l = lineState(i); return !!l && !!l.key && !l.generating && l.takes.filter(t => !t).length > (l.failed || 0); };
+function nextStep(items) {
+  if (!items.length) return "";
+  if (view !== "text" && items.some(x => personaMissing(x.speaker))) return "voice";
+  if (state.lines_waiting || state.lines_generating) return state.auto || !state.lines_waiting ? "" : "gen";
+  return !items.some(x => x.url) ? "" : heardWhole === wholeOf(items) ? "export" : "hear";
+}
+function paintNext() {
+  const items = layoutTimeline(), next = nextStep(items), some = items.some(x => x.url);
+  for (const id of ["gen", "hear", "export"]) $(id).classList.toggle("next", next === id);
+  $("hear").disabled = !some;
+  $("export").disabled = !some && !(state.timeline && state.timeline.sounds.length);
+}
+$("hear").onclick = () => { stopAll(); tlTime = areaIn() ?? 0; playFrom(null); };
+// Resting on a button lights the lines it is about, before it is pressed; the others go faint.
+let aimWait = 0;
+function aimRows(b, about) {
+  const off = () => { clearTimeout(aimWait); editor.classList.remove("aimed"); for (const r of rows) r.el.classList.remove("aim"); };
+  b.addEventListener("mouseenter", () => {
+    off();
+    if (b.disabled) return;
+    aimWait = setTimeout(() => {
+      const on = rows.filter((r, i) => parseRaw(r.raw).kind === "dialogue" && about(i));
+      if (!on.length || !b.isConnected) return;
+      for (const r of on) r.el.classList.add("aim");
+      editor.classList.add("aimed");
+    }, 120);
+  });
+  b.addEventListener("mouseleave", off);
+  b.addEventListener("click", off);
+}
+const hasTake = i => !!durOf(lineState(i), "").url;
+aimRows($("gen-go"), waitsTake);
+aimRows($("hear"), hasTake);
+aimRows($("export"), hasTake);
 $("gen-mode").onclick = () => {
   if (floating()) { hidePop(); return; }
   showMenu($("gen").getBoundingClientRect(), menu => {

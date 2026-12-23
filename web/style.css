@@ -186,6 +186,24 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
 .menu .opt .note { font-size: 11.5px; color: var(--sub); margin-left: 10px; }
 .primary { display: inline-flex; align-items: center; gap: 6px; background: var(--fg); color: var(--page); border-radius: 9px; padding: 7px 14px; font-size: 13px; font-weight: 500; white-space: nowrap; flex-shrink: 0; }
 .primary:hover { background: var(--fg2); }
+/* The steps of a script in the header: pale, and one of them black, the next one to press. */
+.step { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 32px; padding: 0 14px; border-radius: 9px; background: var(--seg); color: var(--fg); font-size: 13px; font-weight: 500; white-space: nowrap; flex-shrink: 0; transition: background 120ms ease; }
+.step .ic { width: 12px; height: 12px; }
+.step:hover:not(:disabled) { background: var(--fill); }
+.step:disabled { color: var(--ghost); }
+/* Room for the name of the script comes before the marks. */
+@media (max-width: 1100px) { .step { padding: 0 11px; } .step > .ic { display: none; } }
+.step.next, .step.next:hover:not(:disabled), .split.next { background: var(--fg); color: var(--page); }
+.split.next button, .split.next #gen-mode .ic { color: var(--page); }
+.split.next button:hover:not(:disabled) { background: var(--fg2); }
+.ask-voice { max-width: 100%; height: 30px; padding: 0 12px; font-size: 12px; display: block; overflow: hidden; text-overflow: ellipsis; }
+/* The hand on a step: the lines it is about are lit, the others faint. */
+#editor .row { transition: opacity 120ms ease; }
+#editor.aimed .row:not(.aim) { opacity: .3; }
+#editor.aimed .row.aim { background: linear-gradient(90deg, transparent 44px, var(--seg) 44px); }
+@property --lit { syntax: "<percentage>"; inherits: false; initial-value: 0%; }
+.row.changed { background: linear-gradient(90deg, transparent 44px, color-mix(in srgb, var(--fill) var(--lit), transparent) 44px); animation: changed 900ms ease-out; }
+@keyframes changed { 0%, 40% { --lit: 100%; } }
 .ghost { display: inline-flex; align-items: center; gap: 6px; border-radius: 8px; padding: 5px 12px; font-size: 12px; color: var(--fg2); background: var(--seg); }
 .ghost:hover { background: var(--fill); }
 .ghost.small { padding: 3px 9px; font-size: 11px; }
@@ -496,8 +514,10 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
 .person { max-width: 1120px; margin: 0 auto; padding: 22px 40px 64px; }
 /* Its marks, not their round grounds, stand on the page's two edges. */
 .p-top { display: flex; align-items: center; gap: 4px; margin: 0 -8px; }
-.p-head { display: flex; align-items: center; gap: 20px; margin: 10px 0 36px; }
-.p-avatar { width: 88px; height: 88px; border-radius: 50%; overflow: hidden; cursor: pointer; flex-shrink: 0; padding: 0; border: 0; background: none; }
+/* The persona at the left, always in its place, speaking; what is chosen or set for it at its right. */
+.p-stage { display: grid; grid-template-columns: 240px minmax(0, 1fr); column-gap: 48px; align-items: start; margin-top: 10px; }
+.p-self { display: flex; flex-direction: column; align-items: stretch; }
+.p-avatar { width: 240px; height: 240px; border-radius: 50%; overflow: hidden; cursor: pointer; flex-shrink: 0; padding: 0; border: 0; background: none; }
 /* The picture picker, the size of the candidate window: the chosen one as it is, the others dimmed; no rings. */
 #pop.faces { width: 248px; max-width: none; padding: 10px; border-radius: 12px; }
 #pop.faces .faces-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
@@ -514,10 +534,10 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
 #pop.faces .face:hover .x { opacity: 1; }
 #pop.faces .sw { width: 20px; height: 20px; border: 0; padding: 0; border-radius: 50%; cursor: pointer; position: relative; }
 #pop.faces .sw.on::after { content: ""; position: absolute; inset: 7px; border-radius: 50%; background: currentColor; }
-.p-avatar .pic { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; font-size: 30px; font-weight: 500; }
-.p-id { min-width: 0; display: flex; flex-direction: column; gap: 8px; }
-.p-head h1 { font-size: 28px; line-height: 1.25; margin: 0 0 0 -6px; padding: 0 6px; border-radius: 6px; outline: none; }
-.p-head h1:hover, .p-head h1:focus { background: var(--seg); }
+.p-avatar .pic { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; font-size: 72px; font-weight: 500; }
+#p-name { font-size: 24px; line-height: 1.35; margin: 16px 0; padding: 0 6px; border-radius: 6px; outline: none; text-align: center; overflow-wrap: anywhere; }
+#p-voice-note:empty { display: none; }
+#p-name:hover, #p-name:focus { background: var(--seg); }
 /* One pair of columns for the whole page: every heading, switch and box starts on their lines. */
 .p-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 48px; row-gap: 48px; align-items: start; }
 .p-col { display: grid; row-gap: 48px; min-width: 0; }
@@ -533,46 +553,55 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
 .words-open:hover { color: var(--fg); }
 .words-open .ic { width: 14px; height: 14px; transition: transform .15s; }
 .words-open.open .ic { transform: rotate(90deg); }
-/* The persona speaks its lines under its name; voices to choose from speak the same ones below, each
-   line in its column. */
-.p-says { margin-bottom: 36px; }
-.p-says > .seg { margin-bottom: 8px; }
-.says { display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)) 152px; column-gap: 8px; align-items: center; min-height: 44px; }
-/* Room for two lines of words, so another set moves nothing. */
-.says.heads { align-items: end; min-height: 63px; margin-bottom: 8px; }
-.says.heads > div { padding: 0 14px; }
-.says.heads .tdir { font-size: 11px; color: var(--faint); margin-bottom: 2px; }
-.says.heads .tsay { font-size: 15px; line-height: 1.5; }
-.says > .none { grid-column: 1 / -2; padding-left: 14px; font-size: 13px; color: var(--sub); }
-.says .make { height: 36px; padding: 0 14px; justify-content: center; }
-.says > .make { justify-self: start; min-width: 108px; }
-.says-act { display: flex; align-items: center; justify-content: space-between; }
-.says-act .make { min-width: 108px; }
-.says-act .hold { width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; color: var(--ghost); }
-.says-act .hold .ic { width: 15px; height: 15px; }
-.says-act .hold:hover, .says-act .hold.on { color: var(--fg); }
-.says-act .hold.on .ic { fill: currentColor; }
-.cand.say { height: 44px; }
-.cand.say .hear { gap: 12px; padding-right: 12px; }
-.cand.say .ask { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: 12px; padding: 0 12px 0 14px; border-radius: inherit; font-size: 12px; color: var(--sub); }
-.cand.say .ask .ic { width: 14px; height: 14px; flex-shrink: 0; }
-.cand.say .ask:hover { color: var(--fg); }
-.cand.say .ask.failed { color: var(--red); }
-.say-file { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; font-size: 12px; color: var(--sub); }
-#p-cast { margin-bottom: 48px; }
-#p-cast .p-tell { display: flex; align-items: center; height: 44px; padding: 0 14px; font-size: 12px; color: var(--sub); }
+/* Its lines, each heard in the voice it has on; the one the candidates speak is lit. */
+#p-sets { display: flex; margin-bottom: 8px; }
+#p-sets button { flex: 1; min-width: 0; padding: 5px 0; justify-content: center; font-size: 12px; }
+#p-lines { display: grid; row-gap: 4px; margin-bottom: 16px; }
+#p-change { justify-content: center; }
+.cand.say :is(.hear, .ask) { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: 12px; padding: 0 14px; border-radius: inherit; text-align: left; color: inherit; }
+.cand.say .ask { font-size: 12px; }
+.cand.say .ask > .ic { width: 12px; height: 12px; flex-shrink: 0; color: var(--faint); }
+.cand.say .ask.busy > span:last-child { color: var(--sub); }
+.cand.say .ask.failed > span:last-child { color: var(--red); }
+#p-lines .say { height: 60px; background: none; }
+#p-lines .say:hover { background: var(--side); }
+#p-lines .say.on { background: var(--seg); }
+#p-lines .tt { flex: 1; min-width: 0; }
+#p-lines .tdir { display: block; font-size: 11px; color: var(--faint); }
+#p-lines .tsay { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 13px; line-height: 1.45; color: var(--fg); }
+#p-lines .wave { flex: 0 0 34px; gap: 1px; }
+#p-lines :is(.busy, .failed) > span:last-child { flex: 0 0 60px; font-size: 11px; }
+#p-lines.mute .ask > .ic { visibility: hidden; }
+.say-file { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+#p-cast .p-tell { display: flex; align-items: center; min-height: 20px; padding: 0 14px; font-size: 12px; }
 #p-cast .p-tell .err { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #p-cast .p-tell .prep:not([hidden]) { flex: 1; }
-.cands { display: grid; row-gap: 8px; }
-/* The switch is as wide as what it changes. */
-.seg.how { display: flex; margin-bottom: 8px; }
-.seg.how button { flex: 1; justify-content: center; height: 34px; }
-.seg.how button.on { background: var(--fg); color: var(--page); }
+.cands { position: relative; min-height: 64px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.cands .slot { height: 64px; }
+.cands .slot:empty { display: none; }
+.cands.none::after { content: attr(data-say); position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 13px; color: var(--sub); }
+.cands .cand { height: 100%; color: var(--fg2); transition: background 80ms ease; }
+.cands .cand.wait { justify-content: center; font-size: 12px; color: var(--sub); animation: pulse 900ms ease-in-out infinite alternate; }
+.cands .cand.on { background: var(--fg); color: var(--page); }
+.cands .wave { max-width: none; height: 26px; }
+.cands .say .hear, .cands .say .ask { padding-right: 4px; }
+.cands .ask > .ic { color: inherit; }
+.cands .hold { width: 36px; height: 100%; flex-shrink: 0; display: flex; align-items: center; justify-content: center; color: inherit; opacity: .3; }
+.cands .hold .ic { width: 15px; height: 15px; }
+.cands .hold:hover, .cands .hold.on { opacity: 1; }
+.cands .hold.on .ic { fill: currentColor; }
+.p-foot { display: flex; align-items: center; gap: 16px; margin-top: 32px; }
+#p-reach { flex: 1; text-align: right; font-size: 13px; color: var(--sub); }
+#p-take { max-width: 60%; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The switch is in the box it changes, and as wide. */
+.from-box { padding: 3px; border-radius: 12px; background: var(--seg); }
+.seg.how { display: flex; padding: 0; background: none; }
+.seg.how button { flex: 1; justify-content: center; height: 34px; border-radius: 9px; }
 .seg.how button[aria-disabled] { opacity: .35; }
 #p-by-audio.over { background: var(--fill); }
 #p-by-audio.busy .from-say { animation: pulse 1.2s ease-in-out infinite; }
 /* What the voice is had from, the button that has it in the same box: words, or a recording. */
-.from { position: relative; display: flex; flex-direction: column; height: 116px; border-radius: 12px; background: var(--seg); transition: background .15s; }
+.from { position: relative; display: flex; flex-direction: column; height: 124px; border-radius: 9px; transition: background .15s; }
 .from-say { flex: 1; min-height: 0; overflow: hidden; padding: 12px 14px; font-size: 14px; line-height: 1.7; overflow-wrap: anywhere; }
 .from-say.none { color: var(--ghost); }
 .from-foot { display: flex; align-items: center; gap: 8px; padding: 0 8px 8px 14px; }
@@ -638,7 +667,7 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
 #p-used .u b { font-weight: 500; }
 #p-used .u span:last-child { margin-left: auto; }
 #p-used .note { font-size: 13px; color: var(--faint); }
-@media (max-width: 1100px) { .p-cols { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 1100px) { .p-stage { column-gap: 32px; } .p-cols { grid-template-columns: minmax(0, 1fr); } .cands { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 /* ---------- settings ---------- */
 /* 設定: a window over the page, which stays as it was under it. */
