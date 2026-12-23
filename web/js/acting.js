@@ -554,7 +554,13 @@ async function candidatePicker(box, want, cap, onPick, onRemove, current, extra 
   // The list keeps this height while words are typed, so the window does not jump.
   bodyEl.style.height = `${bodyEl.offsetHeight}px`;
   if (box.keepScroll != null) { bodyEl.scrollTop = box.keepScroll; box.keepScroll = null; }
-  else if (hot >= 0) { const r = all[hot][1].getBoundingClientRect(), q = bodyEl.getBoundingClientRect(); bodyEl.scrollTop += r.top - q.top - (q.height - r.height) / 2; }
+  // Its group from the top, whole; only when it lies further down than that shows, right under the group's name.
+  else if (hot >= 0) {
+    const b = all[hot][1], sec = b.closest(".pk-sec");
+    bodyEl.scrollTop = sec.offsetTop - list.offsetTop;
+    const r = b.getBoundingClientRect(), q = bodyEl.getBoundingClientRect();
+    if (r.bottom > q.bottom) bodyEl.scrollTop += r.top - q.top - sec.firstChild.offsetHeight;
+  }
   paintRail();
   inp.focus();
   return inp;
