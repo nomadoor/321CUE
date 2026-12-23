@@ -93,7 +93,7 @@ function followPlain() {
 }
 function savePlain() {
   clearTimeout(plainTimer);
-  saving = saving.then(async () => {
+  return inTurn(async () => {
     const text = plain.value;
     if (!state || text === state.text || text === plainAt.text) return;
     sentText = text;
@@ -101,12 +101,17 @@ function savePlain() {
     if (undoStack.length > 200) undoStack.shift();
     redoStack.length = 0;
     const res = await send("PUT", "/api/script", { text, base: plainAt.version });
-    if (res.status === 409) { flash("台本がほかで書き換えられたため、読み込み直しました"); await refresh(true); setPlain(); paintPlain(); return; }
+    if (res.status === 409) {
+      await refresh(true);
+      setPlain(); paintPlain();
+      undoStack.push({ text, tl: snapshot().tl });
+      flash("台本がほかで大きく書き換えられたため、読み込み直しました。「元に戻す」で、あなたの編集に戻せます。", 8000);
+      return;
+    }
     if (!res.ok) { flash(await res.text()); return; }
     plainAt = { text, version: await saved(res) };
-    await refresh(false);
+    await refresh(false).catch(console.error);   // it is saved all the same
   });
-  return saving;
 }
 function savePlainSoon() {
   clearTimeout(plainTimer);

@@ -151,7 +151,9 @@ async function leave() {
     if (document.activeElement) document.activeElement.blur();
     for (const r of rows) if (r.dirty) commitRow(r);
     if (view === "text") savePlain();
+    await tlQueue;
     await saving;
+    if (unsent) refused = true;
     await personSaving;
     while (sending.size) await Promise.allSettled([...sending]);
   } catch { refused = true; }

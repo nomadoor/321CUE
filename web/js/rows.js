@@ -1,18 +1,30 @@
 // ---------- rows ----------
+const sameLine = i => !!(state && rows[i] && state.lines[i] && state.lines[i].raw === rows[i].raw);
+// While a line put in or taken away above it is on its way to be saved, a line keeps what was known of it.
 function lineState(i) {
-  const l = state && state.lines[i];
-  return l && rows[i] && l.raw === rows[i].raw ? l : null;
+  const row = rows[i];
+  if (sameLine(i)) row.known = state.lines[i];
+  return row && row.known && row.known.raw === row.raw ? row.known : null;
 }
 
+// The rows of a script. A line that was there before keeps its id, so its clip and its being chosen
+// on the timeline stay with it.
+function makeRows(text) {
+  dropPick();
+  const ids = new Map();
+  for (const r of rows) ids.set(r.raw, [...(ids.get(r.raw) || []), r.id]);
+  const lines = text.split("\n");
+  trailingNewline = text.endsWith("\n") || text === "";
+  if (text.endsWith("\n")) lines.pop();
+  rows = (lines.length ? lines : [""]).map(raw => {
+    const row = makeRow(raw), id = (ids.get(raw) || []).shift();
+    if (id) row.id = id;
+    return row;
+  });
+  editor.replaceChildren(...rows.map(r => r.el));
+}
 function buildRows() {
-  editor.textContent = "";
-  rows = [];
-  const lines = state.text.split("\n");
-  trailingNewline = state.text.endsWith("\n") || state.text === "";
-  if (state.text.endsWith("\n")) lines.pop();
-  if (lines.length === 0) lines.push("");
-  lines.forEach(raw => rows.push(makeRow(raw)));
-  rows.forEach(r => editor.appendChild(r.el));
+  makeRows(state.text);
   version = state.version;
   baseText = currentText();   // as the rows say it: an empty script is one empty row
   paintRows(true);
@@ -40,9 +52,10 @@ function offsetAtPoint(text, x, y) {
 // Every row starts as a copy of one made once.
 const rowTemplate = document.createElement("template");
 rowTemplate.innerHTML = `<div class="row"><div class="handle"><button tabindex="-1" title="ドラッグで並べ替え、右クリックでメニュー" aria-label="行のメニュー">${svg("grip")}</button></div><div class="who" tabindex="0"></div><div class="text" contenteditable="plaintext-only" spellcheck="false"></div><div class="side"></div></div>`;
+let rowIds = 0;   // a row keeps its own wherever it goes
 function makeRow(raw) {
   const r = rowTemplate.content.firstChild.cloneNode(true);
-  const row = { raw, el: r, dirty: false };
+  const row = { raw, el: r, dirty: false, id: ++rowIds };
   const text = r.querySelector(".text");
   // Only what is typed in opens a mark: a letter taken away (Backspace) that leaves a ( or [ before
   // the caret is not the start of a new one.
@@ -82,10 +95,11 @@ function makeRow(raw) {
   text.addEventListener("mousedown", e => {
     if (text.dataset.rendered || e.button !== 0) return;
     const away = ev => {
+      if (!ev.buttons) { stop(); return; }
       const j = rowAtY(ev.clientY), i = rows.indexOf(row);
       if (j === i || i < 0) return;
       stop();
-      pickRows(i, ev.clientY);
+      pickRows(i, ev);
     };
     const stop = () => { removeEventListener("mousemove", away, true); removeEventListener("mouseup", stop, true); };
     addEventListener("mousemove", away, true);
@@ -116,12 +130,13 @@ function makeRow(raw) {
     // While the hand is down, the window for chosen letters waits (onSelection) until it lets go.
     text.pressing = true;
     const move = ev => {
+      if (!ev.buttons) { up(); return; }   // let go where it was not told here
       const j = rowAtY(ev.clientY), i = rows.indexOf(row);
       if (j !== i && i >= 0) {
         removeEventListener("mousemove", move, true);
         removeEventListener("mouseup", up, true);
         text.pressing = false;
-        pickRows(i, ev.clientY);
+        pickRows(i, ev);
         return;
       }
       const f = offsetAtPoint(text, ev.clientX, ev.clientY);
@@ -187,13 +202,11 @@ function makeRow(raw) {
 // as it is made. Let go, it settles into its place and the order is kept.
 function grabRow(e, row) {
   if (e.button !== 0) return;
-  e.preventDefault();
-  const y0 = e.clientY, s0 = editor.scrollTop;
-  const i = rows.indexOf(row);
+  const s0 = editor.scrollTop;
+  let i = rows.indexOf(row);
   let dragging = false, j = i;
   let tops = null, h = 0;
-  const move = ev => {
-    if (!dragging && Math.abs(ev.clientY - y0) < 4) return;
+  const move = (ev, dx, y) => {
     if (!dragging) {
       dragging = true;
       dropPick();
@@ -206,7 +219,7 @@ function grabRow(e, row) {
       row.el.classList.add("dragging");
       for (const r of rows) if (r !== row) r.el.classList.add("shifting");
     }
-    const dy = ev.clientY - y0 + editor.scrollTop - s0;
+    const dy = y + editor.scrollTop - s0;
     row.el.style.transform = `translateY(${dy}px)`;
     const mid = tops[i][0] + dy + h / 2;
     j = i;
@@ -219,15 +232,12 @@ function grabRow(e, row) {
       rows[k].el.style.transform = by ? `translateY(${by}px)` : "";
     }
   };
-  const up = () => {
-    document.removeEventListener("mousemove", move);
-    document.removeEventListener("mouseup", up);
-    if (!dragging) return;
+  const settle = to => {
     // The order is changed at once; every row then glides from where it is seen to its new place,
     // so nothing jumps whatever the rows' heights and spaces are.
     const seen = new Map(rows.map(r => [r, r.el.getBoundingClientRect().top]));
     for (const r of rows) { r.el.classList.remove("shifting", "settling"); r.el.style.transform = ""; }
-    if (j !== i) moveRow(i, j);
+    const kept = to !== i ? moveRow(i, to) : null;
     const moved = [];
     for (const r of rows) {
       const d = seen.get(r) - r.el.getBoundingClientRect().top;
@@ -236,9 +246,9 @@ function grabRow(e, row) {
     void editor.offsetHeight;
     for (const r of moved) { r.el.classList.add("settling"); r.el.style.transform = ""; }
     setTimeout(() => { for (const r of rows) r.el.classList.remove("settling", "dragging"); }, 200);
+    return kept;
   };
-  document.addEventListener("mousemove", move);
-  document.addEventListener("mouseup", up);
+  hold(e, { still: true, slack: 4, move, drop: () => settle(j), lost: () => { if (dragging) settle(i); } });
 }
 // The card under the held row is laid round what is written in it: as far above the first line's
 // middle as below the last line's, whatever empty room the row keeps above it (a scene's space).
@@ -255,13 +265,13 @@ function cardAround(el) {
   el.style.setProperty("--card-top", top + "px");
   el.style.setProperty("--card-h", bottom - top + "px");
 }
-function moveRow(i, j) {
+function moveRow(i, j, fromHistory) {
   for (const r of rows) commitRow(r);
   const row = rows[i];
   rows.splice(i, 1);
   rows.splice(j, 0, row);
   if (j + 1 < rows.length) rows[j + 1].el.before(row.el); else rows[j - 1].el.after(row.el);
-  save();
+  return save(fromHistory);
 }
 
 function insertRowAfter(i, raw, caret) {
@@ -677,14 +687,15 @@ function paintTakes(i, side) {
 
 // Resting on a take hears it; pressing only adopts it.
 async function press(i, id) {
-  const ls = lineState(i);
+  const ls = lineState(i), row = rows[i];
   if (ls && ls.dialogue !== null && ls.adopted !== id) {
     // Pressing the take already shown as chosen still records it, so a later take cannot take its place.
     ls.adopted = id;
     paintSideCol(i);
     if (view === "text") paintPlainSide();
     paintTimeline();
-    await api("POST", "/api/adopt", { dialogue: ls.dialogue, take: id });
+    const dialogue = (await numbering())(row);
+    if (dialogue !== null) await api("POST", "/api/adopt", { dialogue, take: id });
   }
 }
 
@@ -807,27 +818,21 @@ function rowAtY(y) {
   return best;
 }
 // Lines chosen while the hand is down; the editor scrolls when the hand nears its top or bottom.
-function pickRows(a, y0) {
+function pickRows(a, e) {
   if (document.activeElement && document.activeElement.closest && document.activeElement.closest("#editor")) document.activeElement.blur();
   getSelection().removeAllRanges();
   closeSelbar();
-  rowPick = { a, b: rowAtY(y0) };
+  rowPick = { a, b: rowAtY(e.clientY) };
   paintPicked();
-  let lastY = y0;
+  let lastY = e.clientY;
   const timer = setInterval(() => {
-    const e = editor.getBoundingClientRect();
-    const v = lastY < e.top + 32 ? -12 : lastY > e.bottom - 32 ? 12 : 0;
+    const b = editor.getBoundingClientRect();
+    const v = lastY < b.top + 32 ? -12 : lastY > b.bottom - 32 ? 12 : 0;
     if (v) { editor.scrollTop += v; rowPick.b = rowAtY(lastY); paintPicked(); }
   }, 30);
-  const move = ev => { lastY = ev.clientY; rowPick.b = rowAtY(ev.clientY); paintPicked(); };
-  const up = () => {
-    removeEventListener("mousemove", move, true);
-    removeEventListener("mouseup", up, true);
-    clearInterval(timer);
-    paintPicked(true);
-  };
-  addEventListener("mousemove", move, true);
-  addEventListener("mouseup", up, true);
+  hold(e, { still: true, slack: 0,
+    move: ev => { lastY = ev.clientY; rowPick.b = rowAtY(ev.clientY); paintPicked(); },
+    done: () => { clearInterval(timer); paintPicked(true); } });
 }
 // A chosen line's name or acting: what is picked there goes to all of the chosen lines.
 const isPickedHead = t => { const r = pickedRange(), h = t.closest && t.closest(".row > .who, .row > .lineact"); if (!r || !h) return false; const i = rows.findIndex(x => x.el.contains(h)); return i >= r[0] && i <= r[1]; };
@@ -921,9 +926,6 @@ $("scrollbar").addEventListener("mousedown", e => {
     const r = bar.getBoundingClientRect();
     editor.scrollTop = ((ev.clientY - r.top) / r.height) * editor.scrollHeight - editor.clientHeight / 2;
   };
-  go(e);
-  const up = () => { document.removeEventListener("mousemove", go); document.removeEventListener("mouseup", up); };
-  document.addEventListener("mousemove", go);
-  document.addEventListener("mouseup", up);
+  hold(e, { slack: 0, move: go });
 });
 

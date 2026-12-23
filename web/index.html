@@ -170,7 +170,14 @@
       <div class="tl-body">
         <div class="tl-lanes" id="tl-lanes">
           <div class="tl-names" id="tl-names"></div>
-          <div class="tl-scroll" id="tl-scroll"><div class="tl-canvas" id="tl-canvas"></div></div>
+          <div class="tl-scroll" id="tl-scroll"><div class="tl-canvas" id="tl-canvas">
+            <div class="tl-range" id="tl-range" hidden><i class="wa-bar"></i><i class="wa-h l"></i><i class="wa-h r"></i></div>
+            <div id="tl-ticks"></div>
+            <div id="tl-scenes"></div>
+            <div id="tl-clips"></div>
+            <div class="tl-drop-hint" id="tl-drop-hint"><svg class="ic"><use href="#i-vol"/></svg><span>音声ファイルをここにドロップ</span></div>
+            <div class="playhead" id="playhead"></div>
+          </div></div>
         </div>
         <div class="grip-x" id="vid-grip" title="ドラッグで幅を変更" aria-hidden="true"></div>
         <div class="tl-video" id="tl-video">

@@ -80,101 +80,111 @@ function bufferOf(url) {
   if (bufCache.size > 400) bufCache.delete(bufCache.keys().next().value);
   return bufCache.get(url);
 }
+// What sounds on the timeline as it stands: the lines that have a take, then the sounds.
+function soundsOn() {
+  return [
+    ...layoutTimeline().filter(x => x.url).map(x => ({ i: x.i, url: x.url, start: x.start, end: x.end, gain: lineGainOf(x), lane: `@${x.speaker}` })),
+    ...TL().sounds.map(s => ({ url: mediaUrl(s.file), start: s.start, end: s.start + s.len, from: s.from, len: s.len, gain: s.gain || 0, fade_in: s.fade_in, fade_out: s.fade_out, lane: `s${s.lane}` })),
+  ];
+}
+// With the last sound, or at OUT.
+function playEnd(parts) {
+  const last = Math.max(0, ...parts.map(x => x.end)), out = areaOut();
+  return out !== null && out > (areaIn() ?? 0) ? Math.min(last, out) : last;
+}
 // Before its sounds are put on the clock (at is 0 while they load), a scene stands at its start.
 const sceneTime = () => scene ? scene.t0 + (scene.at ? Math.max(0, actx.currentTime - scene.at) : 0) : tlTime;
 async function playFrom(rowIndex) {
   stopAll();
   tlHandMoved = false;
-  const T = TL();
-  const items = layoutTimeline().filter(x => x.url);
-  const sounds = T.sounds.map(s => ({ s, url: mediaUrl(s.file), start: s.start, end: s.start + s.len }));
-  if (!items.length && !sounds.length) { flash("再生できるテイクがまだありません"); return; }
+  const parts = soundsOn();
+  if (!parts.length) { flash("再生できるテイクがまだありません"); return; }
+  const from = areaIn() ?? 0, end = playEnd(parts), lines = parts.filter(x => x.i != null);
   let t0 = tlTime;
-  if (rowIndex != null) { const it = items.find(x => x.i >= rowIndex); t0 = it ? it.start : 0; }
-  const last = Math.max(...items.map(x => x.end), ...sounds.map(x => x.end));
-  // Inside the work area while it is on: from its start when the playhead stands outside it, and up to its end.
-  const from = areaIn() ?? 0;
-  const total = areaOut() !== null && areaOut() > from ? Math.min(last, areaOut()) : last;
-  if (rowIndex == null && (t0 < from - 0.01 || t0 >= total - 0.01)) t0 = from;
-  if (t0 >= total - 0.01) t0 = 0;
+  if (rowIndex != null) { const it = lines.find(x => x.i >= rowIndex); t0 = it ? it.start : 0; }
+  // Inside the work area while it is on: from its start when the playhead stands outside it.
+  else if (t0 < from - 0.01 || t0 >= end - 0.01) t0 = from;
+  if (t0 >= end - 0.01) t0 = 0;
   actx = actx || new AudioContext();
   if (actx.state === "suspended") await actx.resume();
-  const todo = items.filter(x => x.end > t0 + 0.01);
-  const todoS = sounds.filter(x => x.end > t0 + 0.01);
-  const my = { items: todo, nodes: [], lanes: {}, t0, at: 0, end: total, from };
-  // From the first line to the last: heard through, once it comes to its end.
-  if (items.length && t0 <= items[0].start + 0.05 && total >= last - 0.05) my.whole = wholeOf(items);
-  scene = my;
-  setPlayIcon(true);
-  const bufs = await Promise.all(todo.map(x => bufferOf(x.url)));
-  const bufsS = await Promise.all(todoS.map(x => bufferOf(x.url)));
-  if (scene !== my) return;
   const master = actx.createGain();
   master.gain.value = MUTED ? 0 : hearLevel();
-  my.master = master;
   master.connect(actx.destination);
-  // One level for each lane, so mute, solo and its level are heard at once while playing.
-  const lane = key => {
-    if (!my.lanes[key]) { const g = actx.createGain(); g.gain.value = laneLevel(key); g.connect(master); my.lanes[key] = g; }
-    return my.lanes[key];
-  };
-  my.at = actx.currentTime + 0.05;
-  const stopAt = my.at + (total - t0);
-  todo.forEach((x, k) => {
-    const b = bufs[k];
-    if (!b) return;
-    const n = actx.createBufferSource();
-    n.buffer = b;
-    const g = actx.createGain();
-    g.gain.value = dbf(lineGainOf(x));
-    n.connect(g);
-    g.connect(lane(`@${x.speaker}`));
-    const off = Math.max(0, t0 - x.start);
-    n.start(my.at + Math.max(0, x.start - t0), off);
-    n.stop(stopAt);
-    my.nodes.push(n);
-  });
-  todoS.forEach((x, k) => {
-    const b = bufsS[k], s = x.s;
-    if (!b) return;
-    const n = actx.createBufferSource();
-    n.buffer = b;
-    const g = actx.createGain();
-    n.connect(g);
-    g.connect(lane(`s${s.lane}`));
-    const off = Math.max(0, t0 - s.start);
-    const when = my.at + Math.max(0, s.start - t0);
-    const begin = when - off;              // where its start would be on the clock
-    const top = dbf(s.gain);
-    // The fades, as gain over the clock: up from silence, and down to it.
-    const level = t => {
-      let v = top;
-      if (s.fade_in > 0 && t < s.fade_in) v *= t / s.fade_in;
-      if (s.fade_out > 0 && t > s.len - s.fade_out) v *= Math.max(0, (s.len - t) / s.fade_out);
-      return v;
-    };
-    g.gain.setValueAtTime(level(off), when);
-    if (s.fade_in > off) g.gain.linearRampToValueAtTime(top, begin + s.fade_in);
-    if (s.fade_out > 0) {
-      const a = Math.max(off, s.len - s.fade_out);
-      g.gain.setValueAtTime(level(a), begin + a);
-      g.gain.linearRampToValueAtTime(0, begin + s.len);
-    }
-    n.start(when, s.from + off, Math.max(0, s.len - off));
-    n.stop(Math.min(stopAt, begin + s.len));
-    my.nodes.push(n);
-  });
+  scene = { parts, nodes: [], lanes: {}, master, t0, at: 0, end, from };
+  // From the first line to the last: heard through, once it comes to its end.
+  if (lines.length && t0 <= lines[0].start + 0.05 && end >= Math.max(...parts.map(x => x.end)) - 0.05) scene.whole = wholeOf(lines);
+  setPlayIcon(true);
+  putOnClock(scene);
+}
+// The scene's sounds put on its clock, each when it is read; it starts once those of its first
+// seconds are. Done again when they change while it plays: what sounds stops, and goes on as it is
+// now, at the same moment.
+async function putOnClock(my) {
+  const { parts } = my, t = sceneTime(), todo = parts.filter(x => x.end > t + 0.01);
+  const mine = () => scene === my && my.parts === parts;
+  await Promise.all(todo.filter(x => x.start < t + 5).map(x => bufferOf(x.url)));
+  if (!mine()) return;
+  my.at = my.at || actx.currentTime + 0.05;
+  const clock = Math.max(my.at, actx.currentTime + 0.02);
+  for (const n of my.nodes) { try { n.stop(clock); } catch {} }
+  my.nodes = [];
+  for (const x of todo) bufferOf(x.url).then(b => { if (b && mine()) startPart(my, x, b, Math.max(clock, actx.currentTime)); });
   startTicking();
+}
+// One of them, from where the scene is at `clock`.
+function startPart(my, x, b, clock) {
+  const begin = my.at + x.start - my.t0;              // where its start is on the clock
+  const when = Math.max(begin, clock), off = when - begin, len = x.len ?? b.duration;
+  if (off >= len) return;
+  // One level for each lane, so mute, solo and its level are heard at once while playing.
+  if (!my.lanes[x.lane]) { const g = actx.createGain(); g.gain.value = laneLevel(x.lane); g.connect(my.master); my.lanes[x.lane] = g; }
+  const n = actx.createBufferSource(), g = actx.createGain(), top = dbf(x.gain), fi = x.fade_in || 0, fo = x.fade_out || 0;
+  n.buffer = b;
+  n.connect(g);
+  g.connect(my.lanes[x.lane]);
+  // The fades, as gain over the clock: up from silence, and down to it.
+  const level = t => top * (t < fi ? t / fi : 1) * (fo && t > len - fo ? Math.max(0, (len - t) / fo) : 1);
+  g.gain.setValueAtTime(level(off), when);
+  if (fi > off) g.gain.linearRampToValueAtTime(top, begin + fi);
+  if (fo) {
+    const a = Math.max(off, len - fo);
+    g.gain.setValueAtTime(level(a), begin + a);
+    g.gain.linearRampToValueAtTime(0, begin + len);
+  }
+  n.start(when, (x.from || 0) + off, len - off);
+  n.stop(Math.min(begin + len, my.at + my.end - my.t0));
+  my.nodes.push(n);
+}
+// Something on the timeline changed while it plays: it is heard as it is now.
+function hearChange() {
+  if (!scene) return;
+  const parts = soundsOn(), end = playEnd(parts), same = JSON.stringify(parts) === JSON.stringify(scene.parts);
+  scene.from = areaIn() ?? 0;
+  if (same && end === scene.end) return;
+  Object.assign(scene, { parts, end });
+  putOnClock(scene);
+}
+// One frame of playing: the time, the rows that sound now, and the end, where it goes round again
+// or stops.
+function advance() {
+  tlTime = sceneTime();
+  markPlaying();
+  if (tlTime < scene.end) return;
+  if (scene.whole) { heardWhole = scene.whole; paintNext(); }
+  const back = scene.from;
+  if (tlLoop) { tlTime = back; playFrom(null); return; }
+  stopAll();
+  if (areaOut() !== null) tlTime = back;
 }
 // The lanes' levels heard as they are now (a lane muted or soloed while playing).
 function applyLanes() {
-  if (!scene || !scene.lanes) return;
+  if (!scene) return;
   for (const [key, g] of Object.entries(scene.lanes)) g.gain.value = laneLevel(key);
 }
 // The rows whose lines sound now are marked; the last one begun is kept in view.
 function markPlaying() {
   const t = sceneTime();
-  const now = scene.items.filter(x => x.start <= t && t < x.end);
+  const now = scene.parts.filter(x => x.i != null && x.start <= t && t < x.end);
   const key = now.map(x => x.i).join(",");
   if (key === playingShown) return;
   playingShown = key;

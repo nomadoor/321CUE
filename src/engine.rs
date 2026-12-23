@@ -406,8 +406,9 @@ impl Engine {
         let version = version_of(&text);
         let (merged, lost) = {
             let mut g = self.inner.lock().unwrap();
-            let Some((_, was)) = g.known.iter().find(|(v, _)| v == base) else { return Ok(None) };
-            let (merged, lost) = if *was == g.text { (text.clone(), Vec::new()) } else if agent { script::merge(was, &g.text, &text) } else { script::merge(was, &text, &g.text) };
+            // The script as it is now is known even when no one has read it since 321CUE started.
+            let Some(was) = g.known.iter().find(|(v, _)| v == base).map(|(_, t)| t.clone()).or_else(|| (version_of(&g.text) == base).then(|| g.text.clone())) else { return Ok(None) };
+            let (merged, lost) = if was == g.text { (text.clone(), Vec::new()) } else if agent { script::merge(&was, &g.text, &text) } else { script::merge(&was, &text, &g.text) };
             remember(&mut g.known, &version, &text);
             remember(&mut g.known, &version_of(&merged), &merged);
             if merged != g.text {
@@ -2128,6 +2129,17 @@ mod model_tests {
         e.close();
         assert_eq!(order[0], 4, "the cursor's line first: {order:?}");
         assert!(order[1] == 3 || order[1] == 5, "then a line next to it: {order:?}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The page outlives a restart of 321CUE: its next save starts from the script as it still is.
+    #[tokio::test]
+    async fn a_save_right_after_a_restart_is_taken() {
+        let (dir, e) = setup("restart", 1);
+        std::fs::write(dir.join("話.txt"), "@A 一\n").unwrap();
+        e.reload_if_changed();
+        assert!(e.save_text("@A 二\n".into(), &version_of("@A 一\n"), false).unwrap().is_some());
+        assert!(e.save_text("@A 三\n".into(), &version_of("@A 無い\n"), false).unwrap().is_none());
         let _ = std::fs::remove_dir_all(&dir);
     }
 

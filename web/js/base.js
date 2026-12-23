@@ -109,7 +109,73 @@ let version = "";        // version of the text the rows were built from, or las
 let baseText = null;     // that text: the rows are untouched since while they say the same
 let rows = [];           // [{raw, el, dirty}]
 let trailingNewline = true;
+// The script is saved one change after another. A save that gets no answer does not stop those after
+// it: it is said, and what is on the screen is sent again until it is in.
 let saving = Promise.resolve();
+let unsent = false;
+function inTurn(f) {
+  saving = saving.then(f).then(() => {
+    if (unsent) $("notice").hidden = true;
+    unsent = false;
+  }, err => {
+    console.error(err);
+    if (!unsent) flash("台本を保存できませんでした。つながり次第、もう一度保存します。", 0);
+    unsent = true;
+    setTimeout(() => { if (unsent) (view === "text" ? savePlain : save)(); }, 3000);
+  });
+  return saving;
+}
+
+// ---------- dragging ----------
+// One drag, from its press to its end; every drag of the page goes through this. What it does is
+// told in: move(ev, dx, dy) once the hand has gone `slack` px, then at the end done(), and one of
+// drop(ev) (moved), press(ev) (let go where it was) or lost() (taken away: another window, a touch
+// that became a scroll). Heard by the window, so it ends whatever became of what was pressed.
+// still: something of the script is in the hand. It stays under it when the timeline's view moves,
+// and nothing is drawn over it meanwhile, nor until what drop() returns is done.
+let holding = null;
+function hold(e, { move, drop, press, lost, done, slack = 3, still = false }) {
+  e.preventDefault();
+  const sc = $("tl-scroll"), s0 = sc.scrollLeft, me = {}, of = e.currentTarget, kind = e.pointerId === undefined ? "mouse" : "pointer";
+  let last = e, moved = false;
+  if (still) holding = me;
+  const tell = () => {
+    const dx = last.clientX - e.clientX + (still ? sc.scrollLeft - s0 : 0), dy = last.clientY - e.clientY;
+    if (!moved && Math.hypot(dx, dy) < slack) return;
+    // Held by what was pressed, so the cursor stays and nothing passed over lights up.
+    if (!moved && kind === "pointer") { try { of.setPointerCapture(e.pointerId); } catch { /* a pointer the page did not see start */ } }
+    moved = true;
+    move(last, dx, dy);
+  };
+  const end = async ev => {
+    removeEventListener(`${kind}move`, on, true);
+    removeEventListener(`${kind}up`, off, true);
+    removeEventListener("pointercancel", off, true);
+    if (still) sc.removeEventListener("scroll", tell);
+    if (done) done();
+    const then = !ev ? lost : moved ? drop : press, wait = then && then(ev);
+    if (!still) return;
+    if (wait) await Promise.resolve(wait).catch(() => {});
+    if (holding !== me) return;
+    holding = null;
+    if (moved) timelineKey = "";
+    paintTimeline();
+  };
+  const mine = ev => kind === "mouse" || ev.pointerId === e.pointerId;
+  const on = ev => {
+    if (!mine(ev)) return;
+    // Its end was not told here.
+    if (!ev.buttons) { end(null); return; }
+    last = ev;
+    tell();
+  };
+  const off = ev => { if (mine(ev) && (ev.type !== "mouseup" || ev.button === e.button)) end(ev.type === "pointercancel" ? null : ev); };
+  addEventListener(`${kind}move`, on, true);
+  addEventListener(`${kind}up`, off, true);
+  if (kind === "pointer") addEventListener("pointercancel", off, true);
+  if (still) sc.addEventListener("scroll", tell);
+  if (!slack) tell();
+}
 
 // ---------- parsing (mirror of src/script.rs) ----------
 const lstrip = s => s.replace(/^[ 　\t]+/, "");

@@ -786,10 +786,9 @@ function moveEdge(body, p, side, f) {
 // The grip holds the pointer while it is dragged: the cursor stays ew-resize over everything and
 // nothing under the pointer is hovered, so the page is not styled again at each move or at the press
 // and the release (a class on the body did that, for every element on the page).
-edges.forEach(x => x.addEventListener("pointerdown", e => { if (e.button === 0 && edgeOf) x.setPointerCapture(e.pointerId); }));
-edges.forEach(x => x.addEventListener("mousedown", e => {
+edges.forEach(x => x.addEventListener("mousedown", e => { e.preventDefault(); e.stopPropagation(); }));
+edges.forEach(x => x.addEventListener("pointerdown", e => {
   if (e.button !== 0 || !edgeOf) return;
-  e.preventDefault();
   e.stopPropagation();
   const side = x.dataset.side;
   let g = edgeOf;
@@ -845,19 +844,20 @@ edges.forEach(x => x.addEventListener("mousedown", e => {
     const ng = [...text.querySelectorAll(".rg")].find(y => Number(y.dataset.o) === now.o);
     if (ng) { ng.classList.add("on"); showEdges(ng); }
   };
-  const up = () => {
-    removeEventListener("mousemove", move, true);
-    removeEventListener("mouseup", up, true);
-    edgeDrag = false;
-    x.classList.remove("held");
-    edgeHover = null;
-    hideEdges();
-    if (next === body) return;
-    setBody(row, next);
-    commitRow(row);
-    paintActive();
-  };
-  addEventListener("mousemove", move, true);
-  addEventListener("mouseup", up, true);
+  hold(e, { still: true, slack: 1, move,
+    done: () => {
+      edgeDrag = false;
+      x.classList.remove("held");
+      edgeHover = null;
+      hideEdges();
+    },
+    drop: () => {
+      if (next === body) return;
+      setBody(row, next);
+      commitRow(row);
+      paintActive();
+      return saving;
+    },
+    lost: () => { if (next !== body) drawLine(text, body, row); } });
 }));
 
