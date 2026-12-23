@@ -81,10 +81,10 @@ pub fn irodori_params(checkpoint: &str) -> Vec<Param> {
     let mut v = vec![Param { key: "speed", label: "話す速さ", min: 0.5, max: 2.0, step: 0.05, default: 1.0 }];
     if !few {
         v.extend([
-            Param { key: "cfg_scale_speaker", label: "声の再現度", min: 1.0, max: 10.0, step: 0.5, default: 5.0 },
-            Param { key: "cfg_scale_tag", label: "演技タグの強さ", min: 1.0, max: 10.0, step: 0.5, default: 5.0 },
-            Param { key: "cfg_scale_text", label: "読みの正確さ", min: 1.0, max: 10.0, step: 0.5, default: 3.0 },
-            Param { key: "num_steps", label: "生成のステップ数", min: 10.0, max: 80.0, step: 1.0, default: 40.0 },
+            Param { key: "cfg_scale_speaker", label: "元の声に似せる強さ", min: 1.0, max: 10.0, step: 0.5, default: 5.0 },
+            Param { key: "cfg_scale_tag", label: "演技を効かせる強さ", min: 1.0, max: 10.0, step: 0.5, default: 5.0 },
+            Param { key: "cfg_scale_text", label: "文字どおりに読む強さ", min: 1.0, max: 10.0, step: 0.5, default: 3.0 },
+            Param { key: "num_steps", label: "声を仕上げる回数", min: 10.0, max: 80.0, step: 1.0, default: 40.0 },
         ]);
     }
     v
