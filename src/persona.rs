@@ -108,6 +108,8 @@ pub struct Personas {
     /// The places being drawn for each persona.
     busy: Mutex<HashMap<String, Vec<u64>>>,
     errors: Mutex<HashMap<String, String>>,
+    /// Held from reading a persona's file to writing it back: two changes at once both stay.
+    writing: Mutex<()>,
 }
 
 fn read_json(p: &Path) -> Value {
@@ -119,6 +121,11 @@ fn write_json(p: &Path, v: &Value) -> Result<()> {
     std::fs::write(&tmp, serde_json::to_string_pretty(v)? + "\n")?;
     std::fs::rename(tmp, p)?;
     Ok(())
+}
+
+/// A name as a part of an address: what would end it or be read as something else is escaped.
+pub fn in_url(name: &str) -> String {
+    name.replace('%', "%25").replace('#', "%23").replace('?', "%3F")
 }
 
 fn model_in(v: &Value) -> Option<String> {
@@ -146,7 +153,7 @@ fn only_in_its_place(dir: &Path, seed: u64) {
 
 impl Personas {
     pub fn new(dir: PathBuf) -> Self {
-        let p = Personas { dir, busy: Mutex::default(), errors: Mutex::default() };
+        let p = Personas { dir, busy: Mutex::default(), errors: Mutex::default(), writing: Mutex::default() };
         p.move_old_images();
         p
     }
@@ -180,7 +187,7 @@ impl Personas {
         let f = id.strip_prefix("images/").filter(|f| plain_file(f))?;
         let t = std::fs::metadata(self.images_dir().join(f)).ok()?.modified().ok()?;
         let t = t.duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
-        Some(format!("/personas/images/{f}?v={t}"))
+        Some(format!("/personas/images/{}?v={t}", in_url(f)))
     }
 
     /// The pictures to choose from: the shipped ones, then those added, oldest first.
@@ -233,8 +240,9 @@ impl Personas {
         if !id.is_empty() && self.image_url(id).is_none() {
             bail!("画像が見つかりません");
         }
+        let _one = self.writing.lock().unwrap();
         let p = self.file(name);
-        let mut v = read_json(&p);
+        let mut v = self.own(name)?;
         if id.is_empty() { v.as_object_mut().map(|o| o.remove("image")); } else { v["image"] = json!(id); }
         write_json(&p, &v)
     }
@@ -243,8 +251,9 @@ impl Personas {
         if k >= COLORS {
             bail!("その色は選べません");
         }
+        let _one = self.writing.lock().unwrap();
         let p = self.file(name);
-        let mut v = read_json(&p);
+        let mut v = self.own(name)?;
         v["color"] = json!(k);
         write_json(&p, &v)
     }
@@ -277,6 +286,13 @@ impl Personas {
         self.file(name).exists()
     }
 
+    /// A persona's file, to be changed. One that is gone or cannot be read is an error, so that
+    /// nothing is written over it and no persona comes back from being deleted.
+    fn own(&self, name: &str) -> Result<Value> {
+        let b = std::fs::read(self.file(name)).with_context(|| format!("「{name}」というペルソナはありません"))?;
+        serde_json::from_slice::<Value>(&b).ok().filter(Value::is_object).with_context(|| format!("「{name}.json」の内容を読み取れません"))
+    }
+
     pub fn view(&self, name: &str) -> PersonaView {
         let v = read_json(&self.file(name));
         let voice_url = v["ref_wav"].as_str().and_then(|r| {
@@ -291,7 +307,7 @@ impl Personas {
                     .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
                     .map(|d| d.as_millis())
                     .unwrap_or(0);
-                Some(format!("/personas/{r}?v={t}"))
+                Some(format!("/personas/{}?v={t}", in_url(r)))
             }
         });
         let candidates = self.candidates(name, &v);
@@ -344,7 +360,7 @@ impl Personas {
             .map(|seed| {
                 Candidate {
                     seed,
-                    url: format!("/personas/{name}.candidates/{seed}.wav"),
+                    url: format!("/personas/{}.candidates/{seed}.wav", in_url(name)),
                     held: held.contains(&seed),
                     file: v["voices"][seed.to_string()].as_str().map(String::from),
                     model: model_in(&v["voice_models"][seed.to_string()]).or_else(|| model_in(&v["model"])),
@@ -364,8 +380,9 @@ impl Personas {
 
     /// Keep a candidate where it is, or let it go, when the others are drawn again.
     pub fn hold(&self, name: &str, seed: u64, on: bool) -> Result<()> {
+        let _one = self.writing.lock().unwrap();
         let p = self.file(name);
-        let mut v = read_json(&p);
+        let mut v = self.own(name)?;
         let mut held: Vec<u64> = self.candidates(name, &v).iter().filter(|c| c.held && c.seed != seed).map(|c| c.seed).collect();
         if on {
             if !self.cand_dir(name).join(format!("{seed}.wav")).is_file() {
@@ -389,6 +406,7 @@ impl Personas {
 
     /// Every persona has its own model: one without is given `model`, once.
     pub fn fill_models(&self, model: &str) {
+        let _one = self.writing.lock().unwrap();
         for name in self.names() {
             let mut v = read_json(&self.file(&name));
             // A file that could not be read comes back empty, and is left as it is.
@@ -403,8 +421,9 @@ impl Personas {
     }
 
     pub fn update(&self, name: &str, voice_caption: Option<String>, sample: Option<String>, model: Option<String>, params: Option<Value>, free: Option<Vec<String>>) -> Result<()> {
+        let _one = self.writing.lock().unwrap();
         let p = self.file(name);
-        let mut v = read_json(&p);
+        let mut v = self.own(name)?;
         if let Some(Value::Object(m)) = params {
             // Merge: a null value takes the key out (back to the model's default).
             if !v["params"].is_object() {
@@ -457,8 +476,9 @@ impl Personas {
         }
         let src = self.cand_dir(name).join(format!("{seed}.wav"));
         let new = std::fs::read(&src).context("候補が見つかりません")?;
+        let _one = self.writing.lock().unwrap();
         let p = self.file(name);
-        let mut v = read_json(&p);
+        let mut v = self.own(name)?;
         let mut held: Vec<u64> = self.candidates(name, &v).iter().filter(|c| c.held && c.seed != seed).map(|c| c.seed).collect();
         self.note_models(name, &mut v);
         let old = v["ref_wav"].as_str().and_then(|r| std::fs::read(self.dir.join(r)).ok()).filter(|old| *old != new);
@@ -499,8 +519,9 @@ impl Personas {
         if crate::backend::wav_seconds(wav).is_none() {
             bail!("WAV ファイルとして読み込めません");
         }
+        let _one = self.writing.lock().unwrap();
         let p = self.file(name);
-        let mut v = read_json(&p);
+        let mut v = self.own(name)?;
         let making = self.busy.lock().unwrap().get(name).cloned().unwrap_or_default();
         let there = self.candidates(name, &v);
         let at = |k: u64| there.iter().find(|c| c.seed % 10 == k);
@@ -524,8 +545,9 @@ impl Personas {
 
     /// Forget the fixed voice and go back to describing it.
     pub fn unfix(&self, name: &str) -> Result<()> {
+        let _one = self.writing.lock().unwrap();
         let p = self.file(name);
-        let mut v = read_json(&p);
+        let mut v = self.own(name)?;
         if let Some(o) = v.as_object_mut() {
             o.remove("ref_wav");
             o.remove("ref_from_candidate");
@@ -545,7 +567,11 @@ impl Personas {
         model: String,
         on_change: impl Fn() + Send + Sync + 'static,
     ) {
-        let mut v = read_json(&self.file(name));
+        let one = self.writing.lock().unwrap();
+        let mut v = match self.own(name) {
+            Ok(v) => v,
+            Err(e) => return self.refuse_candidates(name, format!("{e:#}")),
+        };
         let caption = v["voice_caption"].as_str().unwrap_or_default().trim().to_string();
         let dir = self.cand_dir(name);
         if let Err(e) = std::fs::create_dir_all(&dir) {
@@ -565,6 +591,7 @@ impl Personas {
         if let Err(e) = write_json(&self.file(name), &v) {
             return self.refuse_candidates(name, format!("{e:#}"));
         }
+        drop(one);
         let on_change = Arc::new(on_change);
         // All at once: the server batches them, so four take about as long as one.
         for seed in seeds {
@@ -608,7 +635,8 @@ impl Personas {
     /// its own, so its candidate may go.
     /// False when they are being made already.
     pub fn ask_candidates(&self, name: &str, keep: Option<u64>) -> Result<bool> {
-        let mut v = read_json(&self.file(name));
+        let _one = self.writing.lock().unwrap();
+        let mut v = self.own(name)?;
         if v["voice_caption"].as_str().unwrap_or_default().trim().is_empty() {
             bail!("声の特徴を入力してください");
         }
@@ -647,7 +675,8 @@ impl Personas {
         if self.busy.lock().unwrap().get(old).is_some_and(|n| !n.is_empty()) {
             bail!("声の生成が終わってから変更してください");
         }
-        let mut v = read_json(&self.file(old));
+        let _one = self.writing.lock().unwrap();
+        let mut v = self.own(old)?;
         if v["ref_wav"].as_str() == Some(&format!("{old}.wav")) {
             std::fs::rename(self.dir.join(format!("{old}.wav")), self.dir.join(format!("{new}.wav")))?;
             v["ref_wav"] = json!(format!("{new}.wav"));
@@ -673,7 +702,7 @@ impl Personas {
         if !valid_name(&new) {
             bail!("名前が長すぎるため複製できません");
         }
-        let mut v = read_json(&self.file(name));
+        let mut v = self.own(name)?;
         if let Some(r) = v["ref_wav"].as_str().map(String::from)
             && !Path::new(&r).is_absolute()
             && self.dir.join(&r).is_file()
@@ -688,6 +717,10 @@ impl Personas {
 
     /// Put the persona's files away in `discarded/`, where they can be taken back.
     pub fn discard(&self, name: &str) -> Result<()> {
+        if self.busy.lock().unwrap().get(name).is_some_and(|n| !n.is_empty()) {
+            bail!("声の生成が終わってから削除してください");
+        }
+        let _one = self.writing.lock().unwrap();
         let stamp = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map(|d| d.as_secs())
@@ -777,6 +810,22 @@ mod tests {
         assert_eq!(ps.view("あ").candidates[2].file.as_deref(), Some("次.wav"));
         ps.unfix("あ").unwrap();
         assert!(ps.view("あ").voice_file.is_none());
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn a_persona_that_cannot_be_read_is_not_written_over_nor_comes_back() {
+        let d = std::env::temp_dir().join(format!("321cue-own-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let ps = Personas::new(d.clone());
+        std::fs::write(d.join("あ.json"), "{ \"voice_caption\": \"低い声\"").unwrap();
+        assert!(ps.update("あ", Some("高い声".into()), None, None, None, None).is_err());
+        ps.fill_models("甲");
+        assert_eq!(std::fs::read_to_string(d.join("あ.json")).unwrap(), "{ \"voice_caption\": \"低い声\"");
+        assert!(ps.update("いない人", Some("声".into()), None, None, None, None).is_err());
+        assert!(!d.join("いない人.json").exists());
+        assert_eq!(in_url("C#の人?100%"), "C%23の人%3F100%25");
         let _ = std::fs::remove_dir_all(&d);
     }
 
