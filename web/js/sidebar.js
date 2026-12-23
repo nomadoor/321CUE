@@ -152,7 +152,8 @@ function saveOpenDirs() { localStorage.setItem("cue.openDirs", JSON.stringify([.
 const onScript = () => !$("view-script").hidden && $("view-settings").hidden && personName === null;
 function paintScripts() {
   const box = $("scripts");
-  if (box.querySelector(".naming")) return;   // a name being typed in is not drawn over
+  // A name being typed in is not drawn over, nor is what the hand holds.
+  if (box.querySelector(".naming") || document.body.classList.contains("side-dragging")) return;
   const key = JSON.stringify([scriptList, scriptDirs, scriptOrder, currentRel, [...openDirs], [...sideSel], onScript(), folderPage]);
   if (key === scriptsKey) return;
   scriptsKey = key;
@@ -477,13 +478,11 @@ $("side").addEventListener("pointerdown", e => {
   sideMoved = false;
   if (it) {
     if (e.target.closest(".caret") && it.dataset.dir !== undefined) { e.preventDefault(); toggleDir(it.dataset.dir); return; }
-    e.preventDefault();
     const k = keyOf(it);
     let moving = null, floater = null, dy0 = 0, fx = 0;
     const list = $("scripts");
     const move = ev => {
       if (!moving) {
-        if (Math.hypot(ev.clientX - sx, ev.clientY - sy) < 5) return;
         moving = sideSel.has(k) ? [...sideSel] : [k];
         sideMoved = true;
         document.body.classList.add("side-dragging");
@@ -524,11 +523,7 @@ $("side").addEventListener("pointerdown", e => {
       if (into) { floater.style.opacity = "0"; floater.style.transform = "scale(.96)"; }
       setTimeout(res, 150);
     });
-    const up = async ev => {
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerup", up);
-      if (!moving) { pressItem(it, ev); return; }
-      const t = lastTarget;
+    const drop = async t => {
       const into = list.querySelector(".item.drop-into") || $("scripts-head").classList.contains("drop-into") && $("scripts-head");
       await settle(into ? into.getBoundingClientRect() : sideSlot.isConnected ? sideSlot.getBoundingClientRect() : null, !!into);
       document.body.classList.remove("side-dragging");
@@ -539,18 +534,15 @@ $("side").addEventListener("pointerdown", e => {
       if (t) sideDrop(moving, t); else { scriptsKey = ""; paintScripts(); }
       setTimeout(() => { sideMoved = false; }, 0);
     };
-    window.addEventListener("pointermove", move);
-    window.addEventListener("pointerup", up);
+    hold(e, { slack: 5, move, press: ev => pressItem(it, ev), drop: () => { drop(lastTarget); }, lost: () => { if (moving) drop(null); } });
     return;
   }
   // From where there is no item, under the 台本 heading: a box.
   if (e.target.closest(".item, button, input, a, label, .sec, #side-grip, .top")) return;
   if (sy < $("scripts").getBoundingClientRect().top) return;
-  e.preventDefault();
   let band = null;
   const add = e.ctrlKey || e.metaKey || e.shiftKey, before = new Set(sideSel);
   const move = ev => {
-    if (!band && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 4) return;
     if (!band) { band = el("div", "side-band"); document.body.appendChild(band); }
     const a = Math.min(sx, ev.clientX), b = Math.max(sx, ev.clientX), tp = Math.min(sy, ev.clientY), u = Math.max(sy, ev.clientY);
     Object.assign(band.style, { left: `${a}px`, top: `${tp}px`, width: `${b - a}px`, height: `${u - tp}px` });
@@ -562,15 +554,11 @@ $("side").addEventListener("pointerdown", e => {
     }
     sideSel = next;
   };
-  const up = () => {
-    window.removeEventListener("pointermove", move);
-    window.removeEventListener("pointerup", up);
+  hold(e, { slack: 4, move, done: () => {
     if (band) band.remove();
     else if (sideSel.size) sideSel = new Set();
     scriptsKey = ""; paintScripts();
-  };
-  window.addEventListener("pointermove", move);
-  window.addEventListener("pointerup", up);
+  } });
 });
 $("scripts").addEventListener("dblclick", e => { const n = e.target.closest(".item.folder"); if (n && !e.target.closest(".caret")) toggleDir(n.dataset.dir); });
 
@@ -621,7 +609,10 @@ async function openScript(name, sample = false, line = null) {
   if (!sample) { currentRel = name; openDirsOf(name); paintScripts(); }
   for (const r of rows) commitRow(r);
   if (view === "text") await savePlain();
+  await tlQueue;
   await saving;
+  // What is on the screen is not in the file yet: the script stays, and the notice says why.
+  if (unsent) { currentRel = was; paintScripts(); return; }
   const r = await send("POST", "/api/scripts", { name, sample });
   if (!r.ok) { currentRel = was; paintScripts(); flash(await r.text()); return; }
   await enterScript(line);
@@ -725,23 +716,17 @@ function setSideWidth(w) {
 setSideWidth(Number(localStorage.getItem("cue.sideWidth")) || SIDE_W);
 $("side-grip").addEventListener("mousedown", e => {
   if (e.button !== 0) return;
-  e.preventDefault();
   const grip = $("side-grip");
   grip.classList.add("held");
   document.body.style.cursor = "col-resize";
-  let w = SIDE_W;
-  const move = ev => { w = setSideWidth(ev.clientX); };
-  const up = () => {
-    document.removeEventListener("mousemove", move);
-    document.removeEventListener("mouseup", up);
-    grip.classList.remove("held");
-    document.body.style.cursor = "";
-    localStorage.setItem("cue.sideWidth", String(w));
-    paintMarks();
-    paintTimeline();
-  };
-  document.addEventListener("mousemove", move);
-  document.addEventListener("mouseup", up);
+  hold(e, {
+    move: ev => { localStorage.setItem("cue.sideWidth", String(setSideWidth(ev.clientX))); },
+    done: () => {
+      grip.classList.remove("held");
+      document.body.style.cursor = "";
+      paintMarks();
+      paintTimeline();
+    } });
 });
 $("side-grip").addEventListener("dblclick", () => { setSideWidth(SIDE_W); localStorage.removeItem("cue.sideWidth"); paintMarks(); paintTimeline(); });
 $("search-ico").onclick = () => { setNarrow(false); $("search").focus(); };

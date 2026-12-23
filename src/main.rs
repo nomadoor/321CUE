@@ -384,6 +384,7 @@ const APP_JS: &str = concat!(
     include_str!("../web/js/line.js"),
     include_str!("../web/js/acting.js"),
     include_str!("../web/js/timeline.js"),
+    include_str!("../web/js/clips.js"),
     include_str!("../web/js/video.js"),
     include_str!("../web/js/play.js"),
     include_str!("../web/js/person.js"),
@@ -1993,6 +1994,19 @@ async fn acting_candidates(State(h): State<App>, Query(q): Query<ActingQuery>) -
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The page's files are read as one script: of two functions with one name, the first is lost without a word.
+    #[test]
+    fn no_two_functions_of_the_page_have_one_name() {
+        let mut seen = std::collections::HashSet::new();
+        for line in APP_JS.lines() {
+            if let Some(rest) = line.strip_prefix("async ").unwrap_or(line).strip_prefix("function ") {
+                let name = rest.split('(').next().unwrap_or(rest);
+                assert!(seen.insert(name), "{name} is written twice");
+            }
+        }
+        assert!(seen.len() > 100);
+    }
 
     #[test]
     fn only_this_computers_pages_are_answered() {

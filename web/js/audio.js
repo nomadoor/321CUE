@@ -2,7 +2,7 @@
 const audio = new Audio();
 audio.muted = MUTED;
 let current = null;      // {url, el}
-let scene = null;        // {items, nodes, t0, at, end}: the timeline playing on one clock
+let scene = null;        // {parts, nodes, t0, at, end}: the timeline playing on one clock
 let playingShown = "";   // the rows marked as sounding now
 function stopAll() {
   audio.pause();
@@ -27,9 +27,11 @@ function stopAll() {
 // two are written; nothing else on the page is touched.
 let ticking = false;
 function tick() {
+  if (scene) advance();
   const on = !!scene || (!!current && !audio.paused);
   paintSpeaking();
-  if (!on) { ticking = false; return; }
+  // Stopped: the playhead and its figures stand where it stopped.
+  if (!on) { ticking = false; paintPlayhead(); return; }
   paintBars();
   if (scene) paintPlayhead();
   requestAnimationFrame(tick);

@@ -602,7 +602,7 @@ function currentText() {
 const undoStack = [];
 const redoStack = [];
 function save(fromHistory) {
-  saving = saving.then(async () => {
+  return inTurn(async () => {
     const text = rows.map(r => r.raw).join("\n") + (trailingNewline ? "\n" : "");
     if (state && text === state.text) { version = state.version; baseText = text; return; }
     sentText = text;
@@ -612,29 +612,54 @@ function save(fromHistory) {
       redoStack.length = 0;
     }
     const res = await send("PUT", "/api/script", { text, base: version });
-    if (res.status === 409) { flash("台本がほかで書き換えられたため、読み込み直しました"); await refresh(true); return; }
+    if (res.status === 409) {
+      await refresh(true);
+      undoStack.push({ text, tl: snapshot().tl });
+      flash("台本がほかで大きく書き換えられたため、読み込み直しました。「元に戻す」で、あなたの編集に戻せます。", 8000);
+      return;
+    }
     if (!res.ok) { flash(await res.text()); return; }
     version = await saved(res);
     baseText = text;
-    await refresh(false);
+    await refresh(false).catch(console.error);   // it is saved all the same
   });
-  return saving;
 }
 // A step of the history: the script's words and the timeline as they were. Undone, both are put
 // back: a line taken away comes back with its takes, its gap and its level.
 const snapshot = () => ({ text: state.text, tl: JSON.parse(JSON.stringify(TL())) });
-// A change made on the timeline, kept as a step to undo.
-async function tlEdit(fn) {
+// A change made on the timeline, kept as a step to undo, one after another. `now` puts it in what is
+// known of the timeline at once; an older answer does not take it back while it is being sent.
+let tlQueue = Promise.resolve(), settling = 0;
+async function numbering() {
   await saving;
-  if (state) {
-    undoStack.push(snapshot());
-    if (undoStack.length > 200) undoStack.shift();
-    redoStack.length = 0;
-  }
-  timelineKey = "";
-  await fn();
+  const { lines } = await getJson("/api/state");
+  return row => {
+    const i = rows.indexOf(row);
+    let at = null;
+    lines.forEach((l, k) => { if (l.raw === row.raw && (at === null || Math.abs(k - i) < Math.abs(at - i))) at = k; });
+    return at === null ? null : lines[at].dialogue;
+  };
+}
+// `send` is given what finds a line's number in the script as it is by then: lines above it may have
+// come or gone, here or by another program, since it was pressed.
+function tlEdit(send, now) {
+  const tl = now && snapshot().tl;
+  if (now) { settling++; now(); timelineKey = ""; paintTimeline(); }
+  const done = tlQueue.then(async () => {
+    try {
+      await saving;
+      undoStack.push(tl ? { text: state.text, tl } : snapshot());
+      if (undoStack.length > 200) undoStack.shift();
+      redoStack.length = 0;
+      await send(await numbering());
+    } finally { if (now) settling--; }
+    await refresh(false);
+  });
+  tlQueue = done.catch(err => { console.error(err); flash("タイムラインの変更を保存できませんでした"); });
+  return done;
 }
 async function stepHistory(from, to, label) {
+  await tlQueue;
   await saving;
   if (!from.length) { flash(label === "undo" ? "これ以上は戻せません" : "やり直せる操作がありません", 1500); return; }
   const keep = focusedIndex();
@@ -644,12 +669,7 @@ async function stepHistory(from, to, label) {
   if (snap.text === state.text) { await api("PUT", "/api/timeline", snap.tl); return; }
   const text = snap.text;
   const was = state.text;
-  trailingNewline = text.endsWith("\n") || text === "";
-  const lines = text.split("\n");
-  if (text.endsWith("\n")) lines.pop();
-  rows = (lines.length ? lines : [""]).map(raw => makeRow(raw));
-  editor.textContent = "";
-  rows.forEach(r => editor.appendChild(r.el));
+  makeRows(text);
   paintRows(true);
   version = state.version;   // from the script as it is now to the one before
   await save(true);
