@@ -863,10 +863,10 @@ impl Engine {
         Some(n)
     }
 
-    /// The request of a trial line, and where its take `take` is kept and heard. It is kept beside
+    /// The request of a trial line, and where what it made is kept and heard. It is kept beside
     /// the persona (`<名前>.trial/<key>.wav`, the key of everything that decides how it sounds), so
     /// what a candidate (`seed`) has read stays read once it is made the voice.
-    fn trial_file(&self, name: &str, seed: Option<u64>, direction: &str, text: &str, take: u32) -> Result<(Request, PathBuf, String, u64), String> {
+    fn trial_file(&self, name: &str, seed: Option<u64>, direction: &str, text: &str) -> Result<(Request, PathBuf, String), String> {
         let text = text.trim();
         if text.is_empty() {
             return Err("読み上げる文がありません".into());
@@ -885,33 +885,27 @@ impl Engine {
         if let Some(why) = blocked {
             return Err(why);
         }
-        let key = Self::key_of(&req);
-        // The first take keeps the name it always had, so trials made before stay heard.
-        let (file, seed) = if take == 0 { (format!("{key}.wav"), 1) } else { (format!("{key}-{take}.wav"), seed_for(&key, take)) };
+        let file = format!("{}.wav", Self::key_of(&req));
         let path = self.personas.dir.join(format!("{name}.trial")).join(&file);
-        Ok((req, path, format!("/personas/{name}.trial/{file}"), seed))
+        Ok((req, path, format!("/personas/{name}.trial/{file}")))
     }
 
-    /// The address of a trial take already made, if it is.
-    pub fn trial_made(&self, name: &str, seed: Option<u64>, direction: &str, text: &str, take: u32) -> Option<String> {
-        let (_, path, url, _) = self.trial_file(name, seed, direction, text, take).ok()?;
+    /// The address of a trial line already made, if it is.
+    pub fn trial_made(&self, name: &str, seed: Option<u64>, direction: &str, text: &str) -> Option<String> {
+        let (_, path, url) = self.trial_file(name, seed, direction, text).ok()?;
         path.is_file().then_some(url)
     }
 
-    pub fn takes_per_line(&self) -> u32 {
-        self.cfg.takes_per_line
-    }
-
     /// A trial line, made the first time it is asked for. Returns its address.
-    pub async fn trial(&self, name: &str, seed: Option<u64>, direction: &str, text: &str, take: u32) -> Result<String, String> {
-        let (req, path, url, draw) = self.trial_file(name, seed, direction, text, take)?;
+    pub async fn trial(&self, name: &str, seed: Option<u64>, direction: &str, text: &str) -> Result<String, String> {
+        let (req, path, url) = self.trial_file(name, seed, direction, text)?;
         if path.is_file() {
             return Ok(url);
         }
         let backend = self.backend.clone();
         let model = req.model.clone();
         let made = self
-            .with_model(&model, move || tokio::spawn(async move { backend.generate(&req, draw).await }))
+            .with_model(&model, move || tokio::spawn(async move { backend.generate(&req, 1).await }))
             .await?
             .await
             .map_err(|e| e.to_string())?

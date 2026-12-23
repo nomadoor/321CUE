@@ -550,7 +550,7 @@ function paintSide1(i, side) {
     b.classList.toggle("main", !rows.slice(0, i).some((r, k) => { const q = parseRaw(r.raw); return q.kind === "dialogue" && asksVoice(k, q.speaker); }));
     b.onclick = async () => {
       if (!persona(p.speaker)) { if (!await api("POST", "/api/personas", { name: p.speaker })) return; await refresh(false); }
-      fromScript = true;
+      asksFor = p.speaker;
       location.hash = personPage(p.speaker);
     };
     aimRows(b, k => parseRaw(rows[k].raw).speaker === p.speaker);

@@ -15,9 +15,6 @@ function route() {
   if (view === "people") paintPeople();
   // The persona page's ← goes back where it was opened from: the script, the list, a folder.
   if (m) {
-    const back = $("p-back");
-    back.href = cameFrom;
-    back.dataset.tip = cameFrom.startsWith("#/people") ? "ペルソナの一覧へ戻る" : cameFrom === "#/home" ? "ホームへ戻る" : cameFrom.startsWith("#/folder/") ? "フォルダへ戻る" : cameFrom === "#/settings" ? "設定へ戻る" : "台本へ戻る";
     openPerson(decodeURIComponent(m[1]));
   } else {
     personName = null;

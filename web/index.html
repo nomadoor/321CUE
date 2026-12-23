@@ -82,6 +82,7 @@
     <symbol id="i-list" viewBox="0 0 24 24" stroke-width="1.75"><path d="M9 6h11"/><path d="M9 12h11"/><path d="M9 18h11"/><path d="M5 6v.01"/><path d="M5 12v.01"/><path d="M5 18v.01"/></symbol>
     <symbol id="i-rich" viewBox="0 0 24 24" stroke-width="1.75"><path d="M4 6h16"/><path d="M4 12h11"/><path d="M4 18h14"/></symbol>
     <symbol id="i-code" viewBox="0 0 24 24" stroke-width="1.75"><path d="M7 8l-4 4l4 4"/><path d="M17 8l4 4l-4 4"/><path d="M14 4l-4 16"/></symbol>
+    <symbol id="i-wave" viewBox="0 0 24 24" stroke-width="1.75"><path d="M4 10v4"/><path d="M8 6v12"/><path d="M12 9v6"/><path d="M16 4v16"/><path d="M20 10v4"/></symbol>
     <symbol id="i-pencil" viewBox="0 0 24 24" stroke-width="1.75"><path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4"/><path d="M13.5 6.5l4 4"/></symbol>
   </defs>
 </svg>
@@ -213,56 +214,58 @@
   <section id="view-person" hidden>
     <div class="person">
       <div class="p-top">
-        <a id="p-back" href="#/people"><svg class="ic"><use href="#i-back"/></svg>ペルソナ</a>
+        <a id="p-back" href="#/people"><svg class="ic"><use href="#i-back"/></svg><span id="p-back-to">ペルソナ</span></a>
         <div class="grow"></div>
         <button id="p-dup" class="tb" data-tip="複製" aria-label="複製"><svg class="ic"><use href="#i-copy"/></svg></button>
         <button id="p-delete" class="tb" data-tip="このペルソナを削除" aria-label="このペルソナを削除"><svg class="ic"><use href="#i-trash"/></svg></button>
       </div>
-      <div class="p-stage">
       <div class="p-self">
         <button class="p-avatar" id="p-avatar" aria-label="画像と色"><span class="pic"></span></button>
         <input type="file" id="p-image" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
-        <h1 id="p-name" contenteditable="plaintext-only" spellcheck="false" title="名前を変更"></h1>
-        <div class="note err" id="p-voice-note"></div>
-        <div class="seg" id="p-sets"></div>
-        <div id="p-lines"></div>
-        <button id="p-change" class="btn"></button>
-      </div>
-      <section id="p-cast" aria-label="声を選ぶ" hidden>
-        <div class="from-box">
-          <div class="seg how" id="p-how" role="tablist" aria-label="声の作り方"><button role="tab" data-how="words">テキストから作る</button><button role="tab" data-how="audio">音声から作る</button></div>
-          <div class="from" id="p-by-words">
-            <textarea id="p-caption" aria-label="声の特徴" placeholder="どんな声か、特徴を書いてください（例：二十代の女性、やや高めで澄んだ声、少し息まじり）"></textarea>
-            <div class="from-foot"><button id="p-words-open" class="words-open" aria-expanded="false"><svg class="ic"><use href="#i-chev"/></svg>例から選ぶ</button><button id="p-model" class="pick" aria-haspopup="menu"></button><button id="p-make" class="btn"></button></div>
-            <div class="asking pk-inline" id="p-words" hidden></div>
-          </div>
-          <div class="from" id="p-by-audio">
-            <div class="from-say none">音声ファイルをここにドロップ</div>
-            <div class="from-foot"><span class="note">話者1人、120秒まで</span><button id="p-own-swap" class="btn"><svg class="ic"><use href="#i-upload"/></svg>ファイルを選択</button><input type="file" id="p-audio-file" accept="audio/*,video/*" hidden></div>
-          </div>
+        <div class="p-id">
+          <h1 id="p-name" contenteditable="plaintext-only" spellcheck="false" title="名前を変更"></h1>
+          <div id="p-model-name"></div>
+          <div class="note err" id="p-voice-note"></div>
+          <button id="p-change" class="btn"></button>
         </div>
-        <div class="p-tell"><span class="err" id="p-error"></span><span class="prep" id="p-prep" hidden></span></div>
-        <div class="cands" id="p-cands"></div>
-        <div class="p-foot"><button id="p-close" class="btn">戻る</button><span id="p-reach"></span><button id="p-take" class="btn"></button></div>
-      </section>
-      <div class="p-cols" id="p-usual">
-        <div class="p-col">
-        <section class="p-sec">
-          <h2>ほかのセリフ</h2>
-          <div class="trial" id="p-trial"></div>
+      </div>
+      <div class="p-main">
+        <section id="p-cast" aria-label="声を選ぶ" hidden>
+          <div class="from-box">
+            <div class="seg how" id="p-how" role="tablist" aria-label="声の作り方"><button role="tab" data-how="words"><svg class="ic"><use href="#i-pencil"/></svg>テキストから作る</button><button role="tab" data-how="audio"><svg class="ic"><use href="#i-wave"/></svg>音声から作る</button></div>
+            <div class="from" id="p-by-words">
+              <textarea id="p-caption" aria-label="声の特徴" placeholder="どんな声か、特徴を書いてください（例：二十代の女性、やや高めで澄んだ声、少し息まじり）"></textarea>
+              <div class="from-foot"><button id="p-words-open" class="words-open" aria-expanded="false"><svg class="ic"><use href="#i-chev"/></svg>例から選ぶ</button><button id="p-model" class="pick" aria-haspopup="menu"></button><button id="p-make" class="btn"></button></div>
+              <div class="asking pk-inline" id="p-words" hidden></div>
+            </div>
+            <div class="from" id="p-by-audio">
+              <div class="from-say none">音声ファイルをここにドロップ</div>
+              <div class="from-foot"><span class="note">話者1人、120秒まで</span><button id="p-own-swap" class="btn"><svg class="ic"><use href="#i-upload"/></svg>ファイルを選択</button><input type="file" id="p-audio-file" accept="audio/*,video/*" hidden></div>
+            </div>
+          </div>
+          <div class="p-tell"><span class="err" id="p-error"></span><span class="prep" id="p-prep" hidden></span></div>
+          <div class="cands" id="p-cands"></div>
+          <div class="p-foot"><span id="p-reach"></span><button id="p-take" class="btn"></button></div>
         </section>
-        <section class="p-sec">
-          <h2>登場する台本 <span class="dim" id="p-used-n"></span></h2>
+        <section>
+          <h2 id="p-hear"></h2>
+          <div class="p-own" id="p-own">
+            <div id="p-own-say"></div>
+            <input id="p-own-dir" aria-label="演技" placeholder="演技（例：声をひそめて）" autocomplete="off" spellcheck="false">
+            <textarea id="p-own-text" aria-label="セリフ" rows="2" spellcheck="false"></textarea>
+          </div>
+          <div class="p-set"><span>サンプルセリフ</span><div class="seg" id="p-sets"></div></div>
+          <div id="p-lines"></div>
+        </section>
+        <section id="p-used-in">
+          <h2>登場する台本</h2>
           <div id="p-used"></div>
         </section>
-        </div>
-        <section class="p-sec">
-          <h2>モデルと調整</h2>
-          <div class="param model"><span>モデル</span><span class="p-model-name" id="p-model-name"></span></div>
-          <div id="p-params"></div>
-        </section>
       </div>
-      </div>
+      <section class="p-tune" id="p-tune">
+        <h2>調整</h2>
+        <div id="p-params"></div>
+      </section>
     </div>
   </section>
 

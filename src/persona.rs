@@ -69,7 +69,7 @@ pub struct PersonaView {
     pub color: Option<u8>,
     /// Numbers set for the model, by key. Missing keys use the model's default.
     pub params: Value,
-    /// Lines of its own to try the voice with, typed on its page, under the set's.
+    /// What was last written on its page to try the voice with: the acting, then the words.
     pub free: Vec<String>,
     /// When it was last changed, in milliseconds.
     pub changed: Option<u64>,
