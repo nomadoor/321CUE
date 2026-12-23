@@ -326,6 +326,7 @@ function repaintForTheme() {
   paintRows(true);
   for (const d of document.querySelectorAll(".pk-sw[data-g]")) d.style.background = groupDot(d.dataset.g);
   if (typeof paintPeople === "function" && !$("view-people").hidden) paintPeople();
+  if (typeof paintPerson === "function" && person && !$("view-person").hidden) paintPerson(false);
   if (typeof paintTimeline === "function") paintTimeline();
 }
 

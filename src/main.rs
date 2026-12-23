@@ -508,15 +508,15 @@ fn saved_dir(data: &std::path::Path, key: &str) -> Option<PathBuf> {
 /// Puts the sample script and the two who speak in it, leaving what is there already.
 fn put_sample(root: &std::path::Path, personas: &std::path::Path) -> std::io::Result<()> {
     let new = |p: PathBuf, bytes: &[u8]| if p.exists() { Ok(()) } else { std::fs::write(p, bytes) };
-    for (name, caption, image, wav) in [
-        ("ニナ", "二十代前半の女性の声。明るく華やかで、表情ゆたかな声質。", "faces/young-woman.svg", &include_bytes!("../presets/sample/nina.wav")[..]),
-        ("イチ", "元気な少年の声。やや高めで、まっすぐでさわやかな声質。", "faces/young-man.svg", &include_bytes!("../presets/sample/ichi.wav")[..]),
+    for (name, caption, image, color, wav) in [
+        ("ニナ", "二十代前半の女性の声。明るく華やかで、表情ゆたかな声質。", "faces/young-woman.svg", 6, &include_bytes!("../presets/sample/nina.wav")[..]),
+        ("イチ", "元気な少年の声。やや高めで、まっすぐでさわやかな声質。", "faces/young-man.svg", 5, &include_bytes!("../presets/sample/ichi.wav")[..]),
     ] {
         if personas.join(format!("{name}.json")).exists() {
             continue;
         }
         new(personas.join(format!("{name}.wav")), wav)?;
-        let v = serde_json::json!({ "voice_caption": caption, "image": image, "ref_wav": format!("{name}.wav") });
+        let v = serde_json::json!({ "voice_caption": caption, "image": image, "color": color, "ref_wav": format!("{name}.wav") });
         std::fs::write(personas.join(format!("{name}.json")), format!("{v:#}\n"))?;
     }
     let script = root.join(SAMPLE);
@@ -938,7 +938,7 @@ struct PersonaPatch {
 async fn persona_update(State(h): State<App>, Path(name): Path<String>, Json(b): Json<PersonaPatch>) -> Response {
     let e = h.cur();
     if let Err(r) = check_name(&name) { return r; }
-    // Its own trial lines change no voice: nothing to work out again.
+    // The line written to try it changes no voice: nothing to work out again.
     let voice = b.voice_caption.is_some() || b.sample.is_some() || b.model.is_some() || b.params.is_some();
     let look = b.image.is_some() || b.color.is_some();
     if let Some(id) = &b.image && let Err(err) = e.personas.set_image(&name, id) {
@@ -1002,9 +1002,6 @@ struct TrialBody {
     #[serde(default)]
     direction: String,
     text: String,
-    /// Which take, from 0.
-    #[serde(default)]
-    take: u32,
 }
 
 #[derive(Deserialize)]
@@ -1014,20 +1011,19 @@ struct TrialsBody {
     lines: Vec<(String, String)>,
 }
 
-/// Which takes of the trial lines are made already, as their addresses.
+/// The trial lines made already, as their addresses.
 async fn persona_trials(State(h): State<App>, Path(name): Path<String>, Json(b): Json<TrialsBody>) -> Response {
     let e = h.cur();
     if let Err(r) = check_name(&name) { return r; }
-    let n = e.takes_per_line();
-    let have: Vec<Vec<Option<String>>> = b.lines.iter().map(|(d, t)| (0..n).map(|k| e.trial_made(&name, b.seed, d, t, k)).collect()).collect();
-    Json(serde_json::json!({ "takes": n, "have": have })).into_response()
+    let have: Vec<Option<String>> = b.lines.iter().map(|(d, t)| e.trial_made(&name, b.seed, d, t)).collect();
+    Json(serde_json::json!({ "have": have })).into_response()
 }
 
 /// A trial line read in the persona's voice (made the first time it is asked for).
 async fn persona_trial(State(h): State<App>, Path(name): Path<String>, Json(b): Json<TrialBody>) -> Response {
     let e = h.cur();
     if let Err(r) = check_name(&name) { return r; }
-    match e.trial(&name, b.seed, &b.direction, &b.text, b.take).await {
+    match e.trial(&name, b.seed, &b.direction, &b.text).await {
         Ok(url) => Json(serde_json::json!({ "url": url })).into_response(),
         Err(why) => fail(StatusCode::SERVICE_UNAVAILABLE, why),
     }
