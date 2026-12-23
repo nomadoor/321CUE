@@ -231,9 +231,14 @@ let person = null;
 let pick = null;
 // Why the last press on 声を作る made nothing; it stays until something is written or pressed.
 let makeError = "";
+// The tools for a voice are out while there is none, or once asked for; which way, by persona.
+let changing = false;
+const personHow = new Map();
 async function openPerson(name) {
   personName = name;
   pick = null;
+  changing = false;
+  $("p-audio-error").textContent = "";
   makeError = "";
   await savePersonFields();
   if (personName !== name) return;
@@ -297,19 +302,32 @@ function paintPerson(fillInputs) {
   const by = groups && (groups.find(([, ms]) => ms.includes(chosen)) || [])[0];
   sel.innerHTML = `<span>${esc(opts.length ? (can(chosen) ? chosen : chosen + missing) : "音声エンジンに未接続")}</span>${by ? `<span class="by">${esc(by)}</span>` : ""}${svg("chev")}`;
   sel.disabled = !opts.length;
-  paintNow(p);
   // reference voice
   const why = INPUT_WHY(info);
   // caption
   const capOff = !!(info && !inputs.voice_caption);
-  // Two ways to have a voice, both in sight: made from words, or taken from a recording.
   const own = !!(p.voice_url && p.voice_file);
+  // The persona is its voice, heard in the trial lines; the tools come out to change it.
+  const open = changing || !p.voice_url;
+  $("p-tools").hidden = !open;
+  $("p-closed").hidden = open;
+  $("p-shut").hidden = !open || !p.voice_url;
+  // One way or the other: the switch changes all that is under it.
+  const how = capOff ? "audio" : personHow.get(p.name) || (own ? "audio" : "words");
+  for (const b of $("p-how").children) {
+    const on = b.dataset.how === how;
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-selected", on);
+    b.toggleAttribute("aria-disabled", capOff && !on);
+    b.dataset.tip = capOff && !on ? "このモデルでは、テキストから声を作れません" : "";
+  }
+  $("p-by-words").hidden = how !== "words";
+  $("p-by-audio").hidden = how !== "audio";
   $("p-own-name").textContent = own ? `${p.voice_file}${p.voice_seconds ? `　${p.voice_seconds.toFixed(1)}秒` : ""}` : "音声ファイルをここにドロップ";
   $("p-own-name").classList.toggle("none", !own);
   $("p-own-swap").innerHTML = own ? "差し替える" : `${svg("upload")}ファイルを選択`;
   $("p-own-swap").classList.toggle("again", own);
   $("p-own-drop").hidden = !own;
-  $("p-own-note").hidden = own;
   $("p-caption").disabled = capOff;
   if (fillInputs) {
     $("p-caption").value = p.voice_caption;
@@ -330,8 +348,11 @@ function paintPerson(fillInputs) {
   paintPrep($("p-prep"), h);
   $("p-model-state").textContent = !h || h.preparing || !can(chosen) ? "" : h.loaded === chosen ? "読み込み済み" : "声を作るときに読み込みます";
   const refused = (persona(p.name) || {}).refused;
+  $("p-voice-note").textContent = refused ? `このモデルでは、この声を使えませんでした（${refused}）` : own ? p.voice_file : "";
+  $("p-voice-note").classList.toggle("err", !!refused);
+  $("p-voice-note").title = $("p-voice-note").textContent;
   // One line for why there is no voice, in the row kept for it.
-  $("p-error").textContent = makeError || (other || (h && h.preparing) ? "" : p.error || (refused ? `このモデルでは、この声を使えませんでした（${refused}）` : capOff ? "このモデルでは、声の特徴から声を作れません" : why || ""));
+  $("p-error").textContent = makeError || (other || (h && h.preparing) ? "" : p.error || why || "");
   $("p-error").title = $("p-error").textContent;
   // parameters the model declares
   const pb = $("p-params");
@@ -420,16 +441,6 @@ function paintMake() {
 function picked(p) {
   return pick !== null && pick !== p.chosen && p.candidates.some(c => c.seed === pick) ? pick : null;
 }
-// The voice in use has a place of its own, whichever way it was had; the four are only for candidates.
-function paintNow(p) {
-  const box = $("p-now"), key = JSON.stringify([p.name, p.voice_url]);
-  if (box.dataset.key === key) return;
-  box.dataset.key = key;
-  box.textContent = "";
-  if (!p.voice_url) { box.append(el("span", "", "声はまだありません")); return; }
-  const d = voiceCell(p.voice_url, "採用中の声");
-  box.append(d, el("span", "", "採用中の声"));
-}
 // One voice to be heard: resting on it plays it.
 function voiceCell(url, label) {
   const d = el("div", "cand"), hear = el("button", "hear");
@@ -442,7 +453,7 @@ function voiceCell(url, label) {
 }
 // Four voices in a row. As with takes, resting on one plays it and a press takes it in hand; the
 // pin keeps it when the others are shuffled. The one in hand stays by itself; the one made the voice
-// has gone up to its own place, and comes back here when another takes that.
+// is no candidate, and comes back here when another is made it.
 function paintCandidates(p, h) {
   const box = $("p-cands"), wait = h && h.preparing ? "準備中" : "生成中…";
   // Left as it is when nothing changed: the hand may be resting on one that sounds.
@@ -450,7 +461,8 @@ function paintCandidates(p, h) {
   if (box.dataset.key !== key) {
     box.dataset.key = key;
     box.textContent = "";
-    for (let k = 0; k < 4; k++) {
+    if (!p.making.length && !p.candidates.some(c => c.seed !== p.chosen)) box.append(el("span", "note", "作った声は、ここに4つ並びます"));
+    else for (let k = 0; k < 4; k++) {
       const making = p.making.includes(k);
       const c = making ? null : p.candidates.find(x => x.seed % 10 === k && x.seed !== p.chosen);
       if (!c) {
@@ -776,6 +788,20 @@ function markVoiceWords() {
 candidatePicker($("p-words"), "voice", "声の言葉", c => { if (person && !$("p-caption").disabled) { toggleCaptionWord(c.label); markVoiceWords(); } }, null, null,
   { inline: true, onFree: q => { if (person) { toggleCaptionWord(q); markVoiceWords(); } }, onCancel: () => document.activeElement.blur() }).then(markVoiceWords);
 $("p-caption").addEventListener("input", () => { markVoiceWords(); makeError = ""; if (person) paintPerson(false); });
+for (const b of $("p-how").children) b.onclick = () => {
+  if (!person || b.hasAttribute("aria-disabled")) return;
+  personHow.set(person.name, b.dataset.how);
+  paintPerson(false);
+};
+function changeVoice(on) {
+  changing = on;
+  pick = null;
+  makeError = "";
+  openWords(false);
+  if (person) paintPerson(false);
+}
+$("p-change").onclick = () => changeVoice(true);
+$("p-shut").onclick = () => changeVoice(false);
 function openWords(on) {
   const w = $("p-words");
   w.hidden = !on;
@@ -819,6 +845,7 @@ async function bringVoice(file) {
     const { blob, cut } = wavFrom(buf);
     const r = await fetch(personApi(name, "voice"), { method: "POST", headers: { "Content-Type": "audio/wav", "X-File-Name": encodeURIComponent(file.name) }, body: blob });
     if (!r.ok) throw new Error(await r.text());
+    if (person && person.name === name) changing = false;
     flash(cut ? `「${name}」の声を変更しました。最初の${OWN_MAX_SECONDS}秒だけを使用します` : `「${name}」の声を変更しました`);
     reloadPerson();
   } catch (e) {
@@ -846,6 +873,7 @@ $("p-make").onclick = async () => {
 $("p-decide").onclick = async () => {
   const name = person.name, seed = picked(person);
   if (seed === null || !await api("POST", personApi(name, "fix"), { seed })) return;
+  if (person && person.name === name) changing = false;
   flash(`「${name}」の声を変更しました`);
   reloadPerson();
 };
