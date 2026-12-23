@@ -220,31 +220,31 @@
         <input type="file" id="p-image" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
         <div class="p-id">
           <h1 id="p-name" contenteditable="plaintext-only" spellcheck="false" title="名前を変更"></h1>
-          <div class="p-meta" id="p-meta"></div>
         </div>
       </div>
       <div class="p-cols">
         <section class="p-sec">
           <h2>声</h2>
-          <div class="seg" id="p-how"><button data-how="words">説明から作る</button><button data-how="audio">音声ファイルを使う</button></div>
-          <div id="p-by-words">
-            <div class="from">
-              <textarea id="p-caption" aria-label="声の特徴" placeholder="声の特徴を入力（例：二十代の女性、やや高めで澄んだ声、少し息まじり）"></textarea>
-              <div class="from-foot"><button id="p-words-open" class="words-open"><svg class="ic"><use href="#i-chev"/></svg>例から選ぶ</button><button id="p-make" class="make"></button></div>
+          <div class="voice-now" id="p-now"></div>
+          <div class="ways">
+            <div class="tabs" id="p-how" role="tablist" aria-label="声の作り方"><button role="tab" data-how="words">声の特徴から作る</button><button role="tab" data-how="audio">音声ファイルを使う</button></div>
+            <div class="way" id="p-by-words" role="tabpanel">
+              <div class="from">
+                <textarea id="p-caption" aria-label="声の特徴" placeholder="どんな声か、特徴を書いてください（例：二十代の女性、やや高めで澄んだ声、少し息まじり）"></textarea>
+                <div class="from-foot"><button id="p-words-open" class="words-open"><svg class="ic"><use href="#i-chev"/></svg>例から選ぶ</button><button id="p-make" class="make"></button></div>
+              </div>
+              <div class="asking pk-inline" id="p-words" hidden></div>
+              <div class="cands" id="p-cands"></div>
+              <div class="p-end"><span class="err" id="p-error"></span><span class="p-changes" id="p-changes"></span><button id="p-decide" class="make">この声にする</button></div>
             </div>
-            <div class="asking pk-inline" id="p-words" hidden></div>
-            <div class="cands" id="p-cands"></div>
-            <div class="p-end" id="p-end"><span class="p-changes" id="p-changes"></span><button id="p-decide" class="make">この声にする</button></div>
-          </div>
-          <div id="p-by-audio" hidden>
-            <div class="from" id="p-drop">
-              <div class="from-say" id="p-own-name"></div>
-              <div class="from-foot"><span class="note">話者1人、120秒まで</span><button id="p-own-drop" class="make quiet">削除</button><button id="p-own-swap" class="make"></button><input type="file" id="p-audio-file" accept="audio/*,video/*" hidden></div>
+            <div class="way" id="p-by-audio" role="tabpanel" hidden>
+              <div class="from" id="p-drop">
+                <div class="from-say" id="p-own-name"></div>
+                <div class="from-foot"><span class="note">話者1人、120秒まで</span><button id="p-own-drop" class="make quiet">削除</button><button id="p-own-swap" class="make"></button><input type="file" id="p-audio-file" accept="audio/*,video/*" hidden></div>
+              </div>
+              <div class="err" id="p-audio-error"></div>
             </div>
-            <div class="cands" id="p-own"></div>
-            <div class="err" id="p-audio-error"></div>
           </div>
-          <div class="err" id="p-error"></div>
           <div class="err" id="p-refused"></div>
           <div class="note" id="p-ref-note"></div>
           <div class="prep" id="p-prep" hidden></div>

@@ -289,7 +289,7 @@ impl Personas {
         }
     }
 
-    /// The voice in each of the four places: the one chosen or held, else the newest.
+    /// The voice in each of the four places: the one held, else the newest. The voice in use holds no place.
     fn candidates(&self, name: &str, v: &Value) -> Vec<Candidate> {
         let held: Vec<u64> = v["held"].as_array().map(|a| a.iter().filter_map(Value::as_u64).collect()).unwrap_or_default();
         let chosen = v["ref_from_candidate"].as_u64();
@@ -298,7 +298,7 @@ impl Personas {
             .flat_map(|rd| rd.flatten())
             .filter_map(|f| {
                 let seed: u64 = f.file_name().to_str()?.strip_suffix(".wav")?.parse().ok()?;
-                let kept = chosen == Some(seed) || held.contains(&seed);
+                let kept = chosen != Some(seed) && held.contains(&seed);
                 Some((seed % 10, kept, f.metadata().and_then(|m| m.modified()).ok(), seed))
             })
             .collect();
@@ -488,7 +488,8 @@ impl Personas {
     }
 
     /// Marks candidates as being made, from the press on: the model may have to be fetched first.
-    /// The ones held, the one that is the voice now, and `keep` (the one in hand) stay where they are.
+    /// The ones held and `keep` (the one in hand) stay where they are. The voice in use is a copy of
+    /// its own, so its candidate may go.
     /// False when they are being made already.
     pub fn ask_candidates(&self, name: &str, keep: Option<u64>) -> Result<bool> {
         let mut v = read_json(&self.file(name));
@@ -500,7 +501,7 @@ impl Personas {
             return Ok(false);
         }
         let chosen = v["ref_from_candidate"].as_u64();
-        let kept: Vec<u64> = self.candidates(name, &v).iter().filter(|c| c.held || [chosen, keep].contains(&Some(c.seed))).map(|c| c.seed % 10).collect();
+        let kept: Vec<u64> = self.candidates(name, &v).iter().filter(|c| chosen != Some(c.seed) && (c.held || keep == Some(c.seed))).map(|c| c.seed % 10).collect();
         let places: Vec<u64> = (0..CANDIDATES).filter(|k| !kept.contains(k)).collect();
         if places.is_empty() {
             bail!("4つとも保留中です。どれかの保留を解除してください");
@@ -672,7 +673,7 @@ mod tests {
     }
 
     #[test]
-    fn held_and_chosen_candidates_stay_when_the_others_are_drawn_again() {
+    fn held_candidates_stay_and_the_voice_in_use_holds_no_place_when_the_others_are_drawn_again() {
         let dir = std::env::temp_dir().join(format!("321cue-hold-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
@@ -688,7 +689,7 @@ mod tests {
         p.fix("あ", 13).unwrap();
         assert!(p.hold("あ", 99, true).is_err());
         assert!(p.ask_candidates("あ", None).unwrap());
-        assert_eq!(p.view("あ").making, [0, 2]);
+        assert_eq!(p.view("あ").making, [0, 2, 3]);
         p.update("あ", Some("低い声".into()), None, None, None, None).unwrap();
         assert_eq!(p.view("あ").drawn_from.as_deref(), Some("若い女性の声"));
         assert!(!p.ask_candidates("あ", None).unwrap(), "being made already");
@@ -698,6 +699,12 @@ mod tests {
         assert_eq!(p.view("あ").candidates.iter().map(|c| (c.seed, c.held)).collect::<Vec<_>>(), [(10, false), (11, true), (12, false), (13, false)]);
         p.hold("あ", 10, true).unwrap();
         p.hold("あ", 12, true).unwrap();
+        p.hold("あ", 13, true).unwrap();
+        assert!(p.ask_candidates("あ", None).unwrap());
+        assert_eq!(p.view("あ").making, [3], "the voice in use, held or not");
+        p.refuse_candidates("あ", "止めた".into());
+        std::fs::write(p.cand_dir("あ").join("23.wav"), b"RIFF").unwrap();
+        p.hold("あ", 23, true).unwrap();
         assert!(p.ask_candidates("あ", None).is_err(), "nothing left to draw");
         p.hold("あ", 11, false).unwrap();
         assert!(p.ask_candidates("あ", None).unwrap());
