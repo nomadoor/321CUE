@@ -323,7 +323,7 @@ function paintPerson(fillInputs) {
   $("p-usual").hidden = casting(p);
   $("p-change").style.visibility = casting(p) ? "hidden" : "";
   $("p-change").textContent = p.voice_url ? "声を変える" : "声を作る";
-  $("p-change").classList.toggle("again", !!p.voice_url);
+  $("p-change").classList.toggle("main", !p.voice_url);
   // One way or the other: the switch changes all that is under it.
   const how = capOff ? "audio" : personHow.get(p.name) || (p.voice_file ? "audio" : "words");
   for (const b of $("p-how").children) {
@@ -348,7 +348,6 @@ function paintPerson(fillInputs) {
   paintMake();
   const lines = p.used.reduce((n, x) => n + x.lines, 0);
   paintPrep($("p-prep"), h);
-  $("p-model-state").textContent = !h || h.preparing || !can(chosen) ? "" : h.loaded === chosen ? "読み込み済み" : "声を作るときに読み込みます";
   const refused = (persona(p.name) || {}).refused;
   $("p-voice-note").textContent = refused ? `このモデルでは、この声を使えませんでした（${refused}）` : "";
   // One row under the box: why there is no voice, else what the voices below are.
@@ -358,7 +357,7 @@ function paintPerson(fillInputs) {
   const on = wornBy(p);
   $("p-take").textContent = `${p.name}の声にする`;
   $("p-take").disabled = !on;
-  $("p-take").classList.toggle("again", !on);
+  $("p-take").classList.toggle("main", !!on);
   $("p-reach").textContent = !on ? "" : [on.model !== p.model && `モデルも ${on.model} になります`, lines && `台本の${lines}行が、この声になります`].filter(Boolean).join("　");
   // parameters the model declares
   const pb = $("p-params");
@@ -447,8 +446,8 @@ function paintMake() {
     && (p.drawn_model ?? p.model) === p.cast_model;
   $("p-make").innerHTML = again ? `${svg("shuffle")}シャッフル` : `${svg("sparkles")}声を作る`;
   // One black button at a time: with a voice on, the next step is to keep it.
-  $("p-make").classList.toggle("again", again || !!wornBy(p));
-  $("p-own-swap").classList.toggle("again", p.candidates.some(c => c.seed !== p.chosen));
+  $("p-make").classList.toggle("main", !again && !wornBy(p));
+  $("p-own-swap").classList.toggle("main", !p.candidates.some(c => c.seed !== p.chosen));
   $("p-make").disabled = $("p-caption").disabled || p.generating > 0 || p.candidates.filter(c => c.held).length === 4;
 }
 // The persona's face, in the voice under the hand, else the one it has on, else its own.
@@ -562,7 +561,7 @@ function paintCandidates(p, says, h) {
       slot.dataset.who = p.name;
       slot.dataset.key = key;
       slot.replaceChildren();
-      if (making) slot.append(el("div", "cand wait", wait));
+      if (making) slot.append(Object.assign(el("div", "cand wait"), { innerHTML: `<span>${wait}</span>` }));
       if (c) {
         const v = { ...c, label: `候補${k + 1}` };
         const cell = sayCell(p, v, ln[0], false, () => { worn = c.seed; paintPerson(false); }), hold = el("button", "hold");

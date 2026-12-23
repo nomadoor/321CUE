@@ -346,6 +346,7 @@ function personaMissing(name) {
 // the acting it knows, the number of takes. Made again only when the state or the view changes.
 let paintContext = "";
 function setPaintContext() {
+  if (state) document.body.style.setProperty("--takes", state.takes_per_line);
   paintContext = JSON.stringify([state && [state.personas, state.health && [state.health.model, state.health.ok], state.acting, state.takes_per_line, state.auto]]);
 }
 // A row is painted from its place, its line, what the server knows of it and the context above. When
@@ -395,15 +396,14 @@ function paintRow(i, fits) {
   const who = r.querySelector(".who");
   // Drawn again only when who it is (or their picture) changed: a portrait made anew blinks.
   const pr = p.kind === "dialogue" && state ? persona(p.speaker) : null;
-  const whoKey = p.kind === "dialogue" ? `d\u0000${p.speaker}\u0000${pr ? pr.image_url || "" : "?"}` : `k\u0000${p.kind}`;
+  const whoKey = p.kind === "dialogue" ? `d\u0000${p.speaker}\u0000${pr ? pr.image_url || "" : "?"}\u0000${colorOf(p.speaker)[0]}` : `k\u0000${p.kind}`;
   const sameWho = who.dataset.k === whoKey;
   who.dataset.k = whoKey;
   if (!sameWho) who.textContent = "";
   if (p.kind === "dialogue") {
     if (!sameWho) {
       const nm = el("span", "nm");
-      nm.appendChild(el("span", "", p.speaker));
-      nm.appendChild(avatar(p.speaker));
+      nm.append(avatar(p.speaker), el("span", "n", p.speaker));
       who.appendChild(nm);
     }
     // The bar that runs down from the portrait through the lines the same person goes on with.
@@ -536,18 +536,18 @@ function paintNote() {
   box.title = box.textContent;
 }
 
-function paintSideCol(i) {
-  const row = rows[i];
-  const side = row.el.querySelector(".side");
+function paintSideCol(i) { paintSide1(i, rows[i].el.querySelector(".side")); }
+// What stands at the right of a line, in either view.
+function paintSide1(i, side) {
   side.textContent = "";
-  const p = parseRaw(row.raw);
+  const p = parseRaw(rows[i].raw);
   if (p.kind !== "dialogue") return;
   if (!plainWords(p.body)) return;   // nothing to say yet: no voice will be made
-  if (!asksVoice(i, p.speaker)) paintTakes(i, side);
-  else {
+  if (!personaMissing(p.speaker)) paintTakes(i, side);
+  else if (asksVoice(i, p.speaker)) {
     // Where its takes would stand: the way to a voice, once for each who has none, black on the first.
-    const b = el("button", "step ask-voice", `${p.speaker}の声を作る`);
-    b.classList.toggle("next", !rows.slice(0, i).some((r, k) => { const q = parseRaw(r.raw); return q.kind === "dialogue" && asksVoice(k, q.speaker); }));
+    const b = el("button", "btn ask-voice", `${p.speaker}の声を作る`);
+    b.classList.toggle("main", !rows.slice(0, i).some((r, k) => { const q = parseRaw(r.raw); return q.kind === "dialogue" && asksVoice(k, q.speaker); }));
     b.onclick = async () => {
       if (!persona(p.speaker)) { if (!await api("POST", "/api/personas", { name: p.speaker })) return; await refresh(false); }
       fromScript = true;
@@ -693,6 +693,7 @@ function paintMarks() {
   const total = editor.scrollHeight || 1;
   const h = bar.clientHeight;
   const thumb = bar.querySelector(".thumb");
+  thumb.hidden = total <= editor.clientHeight;
   thumb.style.top = `${(editor.scrollTop / total) * h}px`;
   thumb.style.height = `${Math.min(1, editor.clientHeight / total) * h}px`;
   const near = [];
@@ -779,7 +780,7 @@ function placeRowbar() {
   const h = rowbar.offsetHeight;
   let top = last.bottom;
   if (top + h > ed.bottom) top = rows[r[0]].el.getBoundingClientRect().top - 6 - h;
-  const mid = (last.left + 44 + last.right) / 2;
+  const mid = (last.left + 24 + last.right) / 2;
   rowbar.style.left = `${Math.max(ed.left, Math.min(ed.right - rowbar.offsetWidth, mid - rowbar.offsetWidth / 2))}px`;
   rowbar.style.top = `${Math.max(ed.top, Math.min(ed.bottom - h, top))}px`;
 }

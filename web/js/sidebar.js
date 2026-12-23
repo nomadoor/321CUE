@@ -1,6 +1,7 @@
 // ---------- routing ----------
 let cameFrom = "#/people";
 function route() {
+  hideEdges();
   // 設定 is a window over the page, not a page: an old link to it opens it over the script.
   if (location.hash === "#/settings") { history.replaceState(null, "", cameFrom.startsWith("#/person/") ? "#/" : cameFrom); openSettings(); }
   const m = location.hash.match(/^#\/person\/(.+)$/);

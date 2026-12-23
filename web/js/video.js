@@ -162,13 +162,13 @@ function dragClip(e, it, c) {
   const showGap = on => {
     if (!on) { guide.remove(); riser.remove(); return; }
     // A clip is drawn 2px short of its end, so the line starts where the one before is seen to end.
-    const a = prev ? prev.end : 0, y = parseFloat(c.style.top) + 14, ax = a * PPS - (prev ? 2 : 0);
+    const a = prev ? prev.end : 0, y = parseFloat(c.style.top) + CLIP_H / 2, ax = a * PPS - (prev ? 2 : 0);
     guide.style.left = `${Math.min(ax, start * PPS)}px`;
     guide.style.width = `${Math.abs(start * PPS - ax)}px`;
     guide.style.top = `${y}px`;
     gapN.textContent = `${(start - a).toFixed(2)}s`;
     const pc = prev && $("tl-canvas").querySelector(`.clip[data-i="${prev.i}"]`);
-    const py = pc ? parseFloat(pc.style.top) + 14 : y;
+    const py = pc ? parseFloat(pc.style.top) + CLIP_H / 2 : y;
     riser.style.left = `${ax}px`;
     riser.style.top = `${Math.min(py, y)}px`;
     riser.style.height = `${Math.abs(py - y)}px`;
