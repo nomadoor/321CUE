@@ -231,7 +231,7 @@
           <div class="seg how" id="p-how" role="tablist" aria-label="声の作り方"><button role="tab" data-how="words">テキストから作る</button><button role="tab" data-how="audio">音声から作る</button></div>
           <div class="from" id="p-by-words">
             <textarea id="p-caption" aria-label="声の特徴" placeholder="どんな声か、特徴を書いてください（例：二十代の女性、やや高めで澄んだ声、少し息まじり）"></textarea>
-            <div class="from-foot"><button id="p-words-open" class="words-open" aria-expanded="false"><svg class="ic"><use href="#i-chev"/></svg>例から選ぶ</button><button id="p-make" class="make"></button></div>
+            <div class="from-foot"><button id="p-words-open" class="words-open" aria-expanded="false"><svg class="ic"><use href="#i-chev"/></svg>例から選ぶ</button><button id="p-model" class="pick" aria-haspopup="menu"></button><button id="p-make" class="make"></button></div>
             <div class="asking pk-inline" id="p-words" hidden></div>
           </div>
           <div class="from" id="p-by-audio">
@@ -256,7 +256,7 @@
         </div>
         <section class="p-sec">
           <h2>モデルと調整</h2>
-          <div class="param"><span>モデル</span><button id="p-model" class="pick" aria-haspopup="menu"></button><span class="note" id="p-model-state"></span></div>
+          <div class="param"><span>モデル</span><span class="p-model-name" id="p-model-name"></span><span class="note" id="p-model-state"></span></div>
           <div id="p-params"></div>
         </section>
       </div>

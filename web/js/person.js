@@ -274,15 +274,18 @@ async function openPerson(name) {
 }
 // What the persona's own model takes. The backend says it for every model it offers, so it is
 // known before the server is started with that model.
-const modelInfo = (h, p) => {
-  const m = p.model || (h && h.models[0]);
+const modelInfo = (h, m) => {
+  m = m || (h && h.models[0]);
   return (h && h.by_model && h.by_model[m]) || (h && h.ok ? h : null);
 };
 const INPUT_WHY = info => info ? null : "音声エンジンに接続していないため、表示できません";
 function paintPerson(fillInputs) {
   const p = person;
   const h = state && state.health;
-  const info = modelInfo(h, p);
+  // A voice and its model go together: the page tells the voice's; another is chosen where voices
+  // are made, for the next ones.
+  const mine = casting(p) ? p.cast_model : p.model;
+  const info = modelInfo(h, mine);
   const inputs = (info && info.inputs) || {};
   // Painted again whenever the server tells of a change: what the hand is in is left as it is.
   if (document.activeElement !== $("p-name")) $("p-name").textContent = p.name;
@@ -292,7 +295,7 @@ function paintPerson(fillInputs) {
   // model
   const models = h ? h.models : [];
   const sel = $("p-model");
-  const chosen = p.model || models[0] || "";
+  const chosen = mine || models[0] || "";
   const opts = models.includes(chosen) || !chosen ? models : [...models, chosen];
   // Known, but its server does not answer; or a model nobody here has.
   const off = new Set((h && h.groups || []).filter(([, , up]) => !up).flatMap(([, ms]) => ms));
@@ -305,7 +308,11 @@ function paintPerson(fillInputs) {
   const groups = has.length > 1 ? has : null;
   sel.groups = groups;
   const by = groups && (groups.find(([, ms]) => ms.includes(chosen)) || [])[0];
-  sel.innerHTML = `<span>${esc(opts.length ? (can(chosen) ? chosen : chosen + missing) : "音声エンジンに未接続")}</span>${by ? `<span class="by">${esc(by)}</span>` : ""}${svg("chev")}`;
+  const called = `<span>${esc(opts.length ? (can(chosen) ? chosen : chosen + missing) : "音声エンジンに未接続")}</span>${by ? `<span class="by">${esc(by)}</span>` : ""}`;
+  sel.innerHTML = called + svg("chev");
+  sel.setAttribute("aria-label", `声を作るモデル：${chosen}`);
+  sel.dataset.tip = "声を作るモデル";
+  $("p-model-name").innerHTML = called;
   sel.disabled = !opts.length;
   // reference voice
   const why = INPUT_WHY(info);
@@ -328,6 +335,8 @@ function paintPerson(fillInputs) {
   }
   $("p-by-words").hidden = how !== "words";
   $("p-by-audio").hidden = how !== "audio";
+  const act = $(how === "words" ? "p-make" : "p-own-swap");
+  if (act.previousElementSibling !== sel) act.before(sel);
   $("p-caption").disabled = capOff;
   if (fillInputs) {
     $("p-caption").value = p.voice_caption;
@@ -350,7 +359,7 @@ function paintPerson(fillInputs) {
   $("p-take").textContent = `${p.name}の声にする`;
   $("p-take").disabled = !on;
   $("p-take").classList.toggle("again", !on);
-  $("p-reach").textContent = on && lines ? `台本の${lines}行が、この声になります` : "";
+  $("p-reach").textContent = !on ? "" : [on.model !== p.model && `モデルも ${on.model} になります`, lines && `台本の${lines}行が、この声になります`].filter(Boolean).join("　");
   // parameters the model declares
   const pb = $("p-params");
   const holding = !!pb.querySelector(".fld.dragging, .fld.editing");
@@ -434,7 +443,8 @@ function paintWave(box, url, look = url) {
 // as they are written.
 function paintMake() {
   const p = person;
-  const again = p.candidates.length > 0 && !p.error && (p.drawn_from === null || p.drawn_from.trim() === $("p-caption").value.trim());
+  const again = p.candidates.length > 0 && !p.error && (p.drawn_from === null || p.drawn_from.trim() === $("p-caption").value.trim())
+    && (p.drawn_model ?? p.model) === p.cast_model;
   $("p-make").innerHTML = again ? `${svg("shuffle")}シャッフル` : `${svg("sparkles")}声を作る`;
   // One black button at a time: with a voice on, the next step is to keep it.
   $("p-make").classList.toggle("again", again || !!wornBy(p));
@@ -506,12 +516,12 @@ function fillCells(p, v, says, cells, auto) {
     for (const c of cells.slice(0, auto)) if (!c.isConnected || !await c.make(false)) return;
   });
 }
-const saysKey = (p, says) => [p.name, p.model, p.params, says];
+const saysKey = (p, says, v) => [p.name, v.model, p.params, says];
 // The lines the persona speaks, in the voice it has on, else its own. The one pressed last is the
 // one the candidates speak.
 function paintSays(p, says) {
   const box = $("p-lines"), c = casting(p) ? wornBy(p) : null;
-  const key = JSON.stringify([c ? c.seed : p.voice_url, ...saysKey(p, says)]);
+  const key = JSON.stringify([c ? c.seed : p.voice_url, ...saysKey(p, says, c || p)]);
   if (box.dataset.key !== key) {
     // Its own voice changed here, and not only opened: read anew by itself, if takes are made so.
     const auto = !c && box.dataset.who === p.name && box.dataset.voice !== String(p.voice_url) && state.auto ? says.length : 0;
@@ -537,13 +547,15 @@ function paintCandidates(p, says, h) {
   while (box.children.length < 4) box.append(el("div", "slot"));
   const none = !p.making.length && !p.candidates.some(c => c.seed !== p.chosen);
   box.classList.toggle("none", none);
+  // Told apart only when voices of more than one model stand side by side.
+  const mixed = new Set(p.candidates.filter(c => c.seed !== p.chosen).map(c => c.model)).size > 1;
   box.dataset.say = none ? `ここに、${p.name}の声の候補が並びます` : "";
   for (let k = 0; k < 4; k++) {
     const making = p.making.includes(k);
     // Personas made before had the voice in use among the four as well.
     const c = making ? null : p.candidates.find(x => x.seed % 10 === k && x.seed !== p.chosen);
     const slot = box.children[k];
-    const key = JSON.stringify(c ? [c.seed, ...saysKey(p, ln)] : making && wait);
+    const key = JSON.stringify(c ? [c.seed, ...saysKey(p, ln, c)] : making && wait);
     if (slot.dataset.key !== key) {
       // Just made from words: it speaks the line to be heard by.
       const fresh = c && !c.file && slot.dataset.who === p.name && slot.dataset.key === JSON.stringify(wait) ? 1 : 0;
@@ -568,6 +580,7 @@ function paintCandidates(p, says, h) {
     const cell = slot.querySelector(".say"), hold = slot.querySelector(".hold");
     if (!cell) continue;
     cell.classList.toggle("on", c.seed === worn);
+    if (mixed) cell.dataset.model = c.model; else delete cell.dataset.model;
     cell.firstChild.setAttribute("aria-pressed", c.seed === worn);
     hold.classList.toggle("on", c.held);
     hold.setAttribute("aria-pressed", c.held);

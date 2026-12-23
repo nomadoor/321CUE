@@ -35,7 +35,7 @@ fn tools() -> Value {
           "inputSchema": { "type": "object", "properties": { "name": { "type": "string" } }, "required": ["name"] } },
         { "name": "persona_get", "description": "ペルソナ1人の詳細。声の説明、モデル、パラメータ、声の候補（seed と音の URL）、決めた声、作っている候補の数、失敗",
           "inputSchema": { "type": "object", "properties": { "name": { "type": "string" } }, "required": ["name"] } },
-        { "name": "persona_update", "description": "ペルソナの声の説明（voice_caption。日本語で「落ち着いた、少し低めの女性の声」のように書く）、試し読みの組（sample）、モデル（model）、パラメータ（params、キーごとの数）を変える。省いたものはそのまま",
+        { "name": "persona_update", "description": "ペルソナの声の説明（voice_caption。日本語で「落ち着いた、少し低めの女性の声」のように書く）、試し読みの組（sample）、モデル（model。声とモデルは組なので、声が決まっている人では次に作る候補のモデルになり、その候補に決めたときに替わる）、パラメータ（params、キーごとの数）を変える。省いたものはそのまま",
           "inputSchema": { "type": "object", "properties": { "name": { "type": "string" }, "voice_caption": { "type": "string" }, "sample": { "type": "string" }, "model": { "type": "string" }, "params": { "type": "object" } }, "required": ["name"] } },
         { "name": "persona_candidates", "description": "声の説明から、声の候補を4つ作り始める。すぐ返る。候補がもうあるときは、保留にしたもの（held）を残して、ほかを新しい候補に入れ替える。できたかは persona_get の candidates と generating で見る。clear: true なら今の候補を消す",
           "inputSchema": { "type": "object", "properties": { "name": { "type": "string" }, "clear": { "type": "boolean" } }, "required": ["name"] } },
