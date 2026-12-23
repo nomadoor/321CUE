@@ -347,7 +347,7 @@ impl Personas {
             }
             v["model"] = json!(model);
             if let Err(e) = write_json(&self.file(&name), &v) {
-                eprintln!("{name} にモデルを書けない: {e:#}");
+                eprintln!("{name} のモデルを保存できません: {e:#}");
             }
         }
     }

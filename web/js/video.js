@@ -82,11 +82,11 @@ async function putVideo(f) {
     v.onerror = () => res(null);
     v.src = URL.createObjectURL(f);
   });
-  flash(`「${f.name}」を置いている…`, 0);
+  flash(`「${f.name}」を配置しています…`, 0);
   const q = `name=${encodeURIComponent(f.name)}` + (seconds ? `&seconds=${seconds}` : "");
   const r = await fetch(`/api/video?${q}`, { method: "POST", body: f });
   if (!r.ok) flash(await r.text(), 5000);
-  else flash(`「${f.name}」を映像の列に置いた`);
+  else flash(`「${f.name}」を映像トラックに配置しました`);
 }
 // Each line starts its gap after the end of the line above (the first, its gap from the start);
 // a line held at a time starts there, and the lines after it go on from it. `over`: lines' gaps
@@ -187,7 +187,7 @@ function dragClip(e, it, c) {
     swap = !held && prev && !between && start < prev.start;
     placeClips(layoutTimeline(swap ? null : over()), swap ? { i: it.i, start } : null);
     showGap(!swap && !held);
-    badge(swap || held ? ev : null, swap ? "前と入れ替える" : `${fmt(start)} に留める`);
+    badge(swap || held ? ev : null, swap ? "前と入れ替える" : `${fmt(start)} に固定`);
   };
   const up = async () => {
     c.removeEventListener("pointermove", move);

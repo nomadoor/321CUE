@@ -98,7 +98,7 @@ function folderField(path) {
 function hearMark(cls, url) {
   const p = el("span", cls);
   p.innerHTML = svg("play");
-  p.title = url ? "この声を試し読みで聴く" : "まだ声が決まっていない";
+  p.title = url ? "サンプルセリフを再生" : "声が設定されていません";
   p.classList.toggle("off", !url);
   p.onclick = e => { e.stopPropagation(); if (url) toggleOrPlay(url, null); };
   return p;
@@ -149,7 +149,7 @@ const KIND_LABEL = { heading: "場面", memo: "メモ", blank: "" };
 const PLACEHOLDER = {
   dialogue: "セリフ",
   heading: "場面",
-  memo: "メモ（声にはならない）",
+  memo: "メモ（読み上げません）",
   blank: "@ で話す人　# で場面　// でメモ",
 };
 

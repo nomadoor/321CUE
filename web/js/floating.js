@@ -96,7 +96,7 @@ function pickKind(i, from) {
     if (same.length > 1) {
       const scope = el("div", "pk-scope");
       scope.setAttribute("role", "group");
-      scope.setAttribute("aria-label", "変える行");
+      scope.setAttribute("aria-label", "変更する範囲");
       const bs = ["この行だけ", `${p.speaker}の${same.length}行すべて`].map((t, k) => {
         const b = el("button", "", t);
         b.onmousedown = e => e.preventDefault();
@@ -159,11 +159,11 @@ function pickKind(i, from) {
         item(g, n, () => { hidePop(); setKind(i, "dialogue", n, from, all && linesOf(p.speaker)); }, { avatar: n, cur: isCur, play: per ? per.voice_url || null : null });
       }
       if (q && !names.includes(q)) {
-        const f = item(bodyEl, `「${q}」を新しく作る`, () => make(q));
+        const f = item(bodyEl, `「${q}」を新規作成`, () => make(q));
         f.classList.add("pk-free");
       }
       if (!q && !all) {
-        const k = section("ほか");
+        const k = section("その他");
         item(k, "場面", () => { hidePop(); setKind(i, "heading", undefined, from); }, { mark: "#", cur: p.kind === "heading" });
         item(k, "メモ", () => { hidePop(); setKind(i, "memo", undefined, from); }, { mark: "//", cur: p.kind === "memo" });
         if (p.kind === "dialogue" && p.speaker) {

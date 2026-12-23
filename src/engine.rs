@@ -242,10 +242,10 @@ pub fn model_for(health: Option<&Health>, failed: &HashMap<String, String>, pers
     let Some(m) = chosen.or(default) else { return Err(DOWN.into()) };
     let of_down = down(m);
     let why = if of_down {
-        Some(format!("「{persona}」のモデル {m} の外部サーバーが動いていないので、まだ声を作れない"))
+        Some(format!("「{persona}」のモデル {m} の外部サーバーが動いていないため、声を生成できません"))
     } else if h.switchable {
         if !h.models.iter().any(|x| x == m) {
-            Some(format!("「{persona}」のモデル {m} が見つからない。外部サーバーのモデルなら、設定で接続すると作れる"))
+            Some(format!("「{persona}」のモデル {m} が見つかりません。外部サーバーのモデルの場合は、設定で接続してください"))
         } else {
             failed.get(m).cloned()
         }
@@ -254,14 +254,14 @@ pub fn model_for(health: Option<&Health>, failed: &HashMap<String, String>, pers
             Some(l) if l == m => None,
             None => Some(DOWN.into()),
             Some(l) => Some(format!(
-                "「{persona}」のモデル {m} を Irodori が読み込んでいない（いまは {l}）。Irodori-TTS-Server は起動したときのモデルしか使えないので、{m} で起動し直すと作れる。設定に起こすコマンドを書けば、321CUE が入れ替える"
+                "「{persona}」のモデル {m} は、Irodori に読み込まれていません（現在は {l}）。Irodori-TTS-Server では、起動時に指定したモデルしか使えません。{m} を指定して起動し直してください。設定に起動コマンドを書くと、321CUE がモデルを切り替えます"
             )),
         }
     };
     Ok((m.to_string(), why))
 }
 
-const DOWN: &str = "声のソフトが動いていないので、まだ声を作れない";
+const DOWN: &str = "音声エンジンが動いていないため、声を生成できません";
 
 /// The model of a persona that has none: the first offered, or the one held by a server that
 /// holds only one.
@@ -327,13 +327,13 @@ impl Engine {
         if !cfg.script.exists() {
             if let Some(dir) = cfg.script.parent() {
                 std::fs::create_dir_all(dir)
-                    .with_context(|| format!("フォルダを作れない: {}", dir.display()))?;
+                    .with_context(|| format!("フォルダを作成できません: {}", dir.display()))?;
             }
             std::fs::write(&cfg.script, "")
-                .with_context(|| format!("台本を作れない: {}", cfg.script.display()))?;
+                .with_context(|| format!("台本を作成できません: {}", cfg.script.display()))?;
         }
         let text = read_script(&cfg.script)
-            .with_context(|| format!("台本を読めない: {}", cfg.script.display()))?;
+            .with_context(|| format!("台本を読み込めません: {}", cfg.script.display()))?;
         let (changed, _) = broadcast::channel(64);
         let personas = cfg.personas.clone();
         let e = Arc::new(Engine {
@@ -525,7 +525,7 @@ impl Engine {
     pub fn patch_sound(&self, id: &str, v: &Value) -> Result<()> {
         {
             let mut g = self.inner.lock().unwrap();
-            let s = g.sounds.iter_mut().find(|s| s.id == id).context("その音はない")?;
+            let s = g.sounds.iter_mut().find(|s| s.id == id).context("音声が見つかりません")?;
             let num = |k: &str| v.get(k).and_then(Value::as_f64);
             let r = |x: f64| (x * 1000.0).round() / 1000.0;
             if let Some(x) = v.get("lane").and_then(Value::as_u64) { s.lane = x as u32; }
@@ -641,7 +641,7 @@ impl Engine {
             // Which takes belong to the lines now is known only from what would be sent,
             // and that needs the backend. Without it, every take would look unused.
             if !g.health.as_ref().is_some_and(|h| h.ok || h.switchable) {
-                anyhow::bail!("声のソフトが動いていないので、どのテイクが今の行のものか分からない。動いているときに片付ける");
+                anyhow::bail!("音声エンジンが動いていないため、使われていないテイクを判別できません。接続してから、もう一度お試しください");
             }
             (g.sidecar.iter().filter_map(|e| e.take.clone()).collect(), g.wanted.clone())
         };
@@ -787,9 +787,9 @@ impl Engine {
             Ok(b) => b,
             // The mock voice needs no persona; trying the editor should not need setup.
             Err(_) if matches!(*self.backend, Backend::Mock { .. }) => b"{}".to_vec(),
-            Err(_) => return Err(format!("ペルソナ「{name}」がいない（{}）", p.display())),
+            Err(_) => return Err(format!("ペルソナ「{name}」が見つかりません（{}）", p.display())),
         };
-        let v: Value = serde_json::from_slice(&bytes).map_err(|e| format!("ペルソナ「{name}」のファイルが読めない: {e}"))?;
+        let v: Value = serde_json::from_slice(&bytes).map_err(|e| format!("ペルソナ「{name}」のファイルを読み込めません: {e}"))?;
         let ref_wav = v["ref_wav"].as_str().map(|s| {
             let path = PathBuf::from(s);
             if path.is_absolute() { path } else { self.personas.dir.join(path) }
@@ -799,7 +799,7 @@ impl Engine {
             Some(path) => {
                 let mtime = std::fs::metadata(path)
                     .and_then(|m| m.modified())
-                    .map_err(|_| format!("参照音声がない: {}", path.display()))?;
+                    .map_err(|_| format!("声のファイルが見つかりません: {}", path.display()))?;
                 match g.ref_hash_cache.get(path) {
                     Some((t, h)) if *t == mtime => Some(h.clone()),
                     _ => {
@@ -816,7 +816,7 @@ impl Engine {
         // the description is for making candidates on the persona page.
         let voice_caption = None;
         if ref_wav.is_none() && !matches!(*self.backend, Backend::Mock { .. }) {
-            return Err(format!("「{name}」の声がまだ決まっていない。左のペルソナから声を決める"));
+            return Err(format!("「{name}」の声が設定されていません。ペルソナのページで設定してください"));
         }
         let params = v.get("params").cloned().unwrap_or(json!({}));
         let model = v["model"].as_str().filter(|m| !m.is_empty()).map(String::from);
@@ -828,7 +828,7 @@ impl Engine {
     fn request_for(&self, g: &mut Inner, line: &script::Line) -> Result<(Request, Option<String>), String> {
         let name = line.speaker.as_deref().unwrap_or_default();
         if name.is_empty() {
-            return Err("ペルソナがない".into());
+            return Err("話す人がいません".into());
         }
         let input = compose(&self.cfg.acting, line)?;
         let (ref_wav, ref_sha256, voice_caption, params, chosen) = self.persona(g, name)?;
@@ -867,11 +867,11 @@ impl Engine {
     fn trial_file(&self, name: &str, direction: &str, text: &str, take: u32) -> Result<(Request, PathBuf, String, u64), String> {
         let text = text.trim();
         if text.is_empty() {
-            return Err("読む文がない".into());
+            return Err("読み上げる文がありません".into());
         }
         let direction = direction.trim();
         let raw = if direction.is_empty() { format!("@{name} {text}") } else { format!("@{name}({direction}) {text}") };
-        let line = script::parse(&raw).into_iter().find(|l| l.speaker.is_some()).ok_or("試し読みの文が読めない")?;
+        let line = script::parse(&raw).into_iter().find(|l| l.speaker.is_some()).ok_or("サンプルセリフを読み取れません")?;
         let (req, blocked) = {
             let mut g = self.inner.lock().unwrap();
             self.request_for(&mut g, &line)?
@@ -1100,14 +1100,14 @@ impl Engine {
     /// name is taken. Returns the new script path.
     pub fn rename_files(script: &Path, stem: &str) -> Result<PathBuf> {
         let dir = script.parent().map(Path::to_path_buf).unwrap_or_else(|| ".".into());
-        let old = script.file_stem().context("台本の名前がない")?.to_string_lossy().into_owned();
+        let old = script.file_stem().context("台本の名前がありません")?.to_string_lossy().into_owned();
         let pairs: Vec<(PathBuf, PathBuf)> = Self::SIDE
             .iter()
             .map(|ext| (dir.join(format!("{old}.{ext}")), dir.join(format!("{stem}.{ext}"))))
             .filter(|(from, _)| from.exists())
             .collect();
         if pairs.iter().any(|(_, to)| to.exists()) {
-            anyhow::bail!("「{stem}」という台本がもうある");
+            anyhow::bail!("「{stem}」という台本はすでにあります");
         }
         for (k, (from, to)) in pairs.iter().enumerate() {
             if let Err(e) = std::fs::rename(from, to) {
@@ -1115,7 +1115,7 @@ impl Engine {
                 for (f, t) in pairs[..k].iter().rev() {
                     let _ = std::fs::rename(t, f);
                 }
-                return Err(e).with_context(|| format!("{} を動かせない", from.display()));
+                return Err(e).with_context(|| format!("{} を移動できません", from.display()));
             }
         }
         Ok(dir.join(format!("{stem}.txt")))
@@ -1143,7 +1143,7 @@ impl Engine {
             }
             Ok(())
         }
-        let stem = script.file_stem().context("台本の名前がない")?.to_string_lossy().into_owned();
+        let stem = script.file_stem().context("台本の名前がありません")?.to_string_lossy().into_owned();
         let at = |stem: &str, ext: &str| script.with_file_name(format!("{stem}.{ext}"));
         let new = (2..).map(|k| format!("{stem}{k}")).find(|n| Self::SIDE.iter().all(|x| !at(n, x).exists())).expect("some name is free");
         let copy = || -> std::io::Result<()> {
@@ -1160,7 +1160,7 @@ impl Engine {
             let _ = std::fs::remove_dir_all(at(&new, "takes"));
             let _ = std::fs::remove_file(at(&new, "json"));
             let _ = std::fs::remove_file(at(&new, "txt"));
-            return Err(e).context("台本を複製できない");
+            return Err(e).context("台本を複製できません");
         }
         Ok(at(&new, "txt"))
     }
@@ -1169,7 +1169,7 @@ impl Engine {
     /// Nothing moves if the name is taken there. Returns the new script path.
     pub fn move_files(script: &Path, to_dir: &Path) -> Result<PathBuf> {
         let dir = script.parent().map(Path::to_path_buf).unwrap_or_else(|| ".".into());
-        let stem = script.file_stem().context("台本の名前がない")?.to_string_lossy().into_owned();
+        let stem = script.file_stem().context("台本の名前がありません")?.to_string_lossy().into_owned();
         if dir == to_dir {
             return Ok(script.to_path_buf());
         }
@@ -1179,14 +1179,14 @@ impl Engine {
             .filter(|(from, _)| from.exists())
             .collect();
         if pairs.iter().any(|(_, to)| to.exists()) {
-            anyhow::bail!("移す先に「{stem}」という台本がもうある");
+            anyhow::bail!("移動先に「{stem}」という台本がすでにあります");
         }
         for (k, (from, to)) in pairs.iter().enumerate() {
             if let Err(e) = std::fs::rename(from, to) {
                 for (f, t) in pairs[..k].iter().rev() {
                     let _ = std::fs::rename(t, f);
                 }
-                return Err(e).with_context(|| format!("{} を動かせない", from.display()));
+                return Err(e).with_context(|| format!("{} を移動できません", from.display()));
             }
         }
         Ok(to_dir.join(format!("{stem}.txt")))
@@ -1355,7 +1355,7 @@ impl Engine {
             let dir = self.takes_dir().join(&job.key);
             let outcome: Result<(), GenError> = (|| {
                 let wav = result?;
-                let io = |e: std::io::Error| GenError::GenerationFailed(format!("書き込めない: {e}"));
+                let io = |e: std::io::Error| GenError::GenerationFailed(format!("書き込めません: {e}"));
                 std::fs::create_dir_all(&dir).map_err(io)?;
                 // What made it, so a take can be told apart when the software or model changes.
                 let made_by = {
@@ -1654,7 +1654,7 @@ impl Engine {
             end = Some(end.unwrap_or(0.0).max(snd.start + snd.len));
         }
         if parts.is_empty() {
-            anyhow::bail!("書き出せるテイクがない");
+            anyhow::bail!("書き出せるテイクがありません");
         }
         let (wav, turned_down) = crate::export::mix(&parts)?;
         let stem = self.stem();
@@ -1756,7 +1756,7 @@ fn rename_lines(text: &str, old: &str, new: &str) -> (String, HashMap<String, St
 /// Rename a speaker in a script that is not open, and in its adoptions, so a
 /// persona keeps one name across all scripts.
 pub fn rename_speaker_in_file(script: &Path, old: &str, new: &str) -> Result<usize> {
-    let text = read_script(script).with_context(|| format!("{} が読めない", script.display()))?;
+    let text = read_script(script).with_context(|| format!("{} を読み込めません", script.display()))?;
     let (out, map, count) = rename_lines(&text, old, new);
     if count == 0 {
         return Ok(0);
@@ -1961,14 +1961,14 @@ mod model_tests {
         assert_eq!(model_for(Some(&h), &none, "あいこ", Some("v5-Small")), Ok(("v5-Small".into(), None)));
         let (m, why) = model_for(Some(&h), &none, "あいこ", Some("v5-Small-MF")).unwrap();
         assert_eq!(m, "v5-Small-MF");
-        assert!(why.unwrap().contains("v5-Small-MF で起動し直す"));
+        assert!(why.unwrap().contains("v5-Small-MF を指定して起動し直し"));
 
         // 321CUE starts it: any offered model can be made, the default is the first offered,
         // whatever is loaded now, so the lines of a persona with no model do not follow the server.
         let h = health("v5-Small-MF", &["v5-Small", "v5-Small-MF"], true);
         assert_eq!(model_for(Some(&h), &none, "あいこ", None), Ok(("v5-Small".into(), None)));
         assert_eq!(model_for(Some(&h), &none, "あいこ", Some("v5-Small-MF")), Ok(("v5-Small-MF".into(), None)));
-        assert!(model_for(Some(&h), &none, "あいこ", Some("v6")).unwrap().1.unwrap().contains("見つからない"));
+        assert!(model_for(Some(&h), &none, "あいこ", Some("v6")).unwrap().1.unwrap().contains("見つかりません"));
         let failed = HashMap::from([("v5-Small".to_string(), "起こせなかった".to_string())]);
         assert_eq!(model_for(Some(&h), &failed, "あいこ", None).unwrap().1.as_deref(), Some("起こせなかった"));
         // Down but startable: still made (the server is started for it).

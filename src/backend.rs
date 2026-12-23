@@ -157,9 +157,9 @@ pub enum GenError {
 impl std::fmt::Display for GenError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            GenError::BackendDown(d) => write!(f, "声のソフトが答えない（{d}）"),
-            GenError::UnsupportedInput(d) => write!(f, "このモデルが受け付けない入力（{d}）"),
-            GenError::GenerationFailed(d) => write!(f, "声を作れなかった（{d}）"),
+            GenError::BackendDown(d) => write!(f, "音声エンジンが応答しません（{d}）"),
+            GenError::UnsupportedInput(d) => write!(f, "このモデルでは使えない入力です（{d}）"),
+            GenError::GenerationFailed(d) => write!(f, "声を生成できませんでした（{d}）"),
         }
     }
 }
@@ -300,7 +300,7 @@ impl Backend {
             Backend::Speech(s) => s.switch(label).await,
             Backend::Many { parts, active, offered } => {
                 let i = offered.lock().unwrap().iter().position(|m| m.iter().any(|x| x == label));
-                let Some(i) = i else { bail!("{label} はどの声のソフトにもない") };
+                let Some(i) = i else { bail!("{label} は、どの音声エンジンにもありません") };
                 Box::pin(parts[i].switch(label)).await?;
                 *active.lock().unwrap() = i;
                 Ok(())
@@ -310,12 +310,12 @@ impl Backend {
                     // Nothing to start, but the model it holds is there to be used.
                     let now = Self::probe(url, client).await;
                     if now.is_none() {
-                        bail!("外部サーバー（{url}）につながっていない");
+                        bail!("外部サーバー（{url}）に接続できません");
                     }
                     if now.as_ref().and_then(|v| v["model"]["hf_checkpoint"].as_str()).map(label_of).as_deref() == Some(label) {
                         return Ok(());
                     }
-                    bail!("Irodori-TTS-Server は起動したときのモデルしか使えない。設定に起こすコマンドを書けば、321CUE が入れ替える");
+                    bail!("Irodori-TTS-Server では、起動時に指定したモデルしか使えません。設定に起動コマンドを書くと、321CUE がモデルを切り替えます");
                 };
                 let _one = s.lock.lock().await;
                 let checkpoint = s
@@ -323,7 +323,7 @@ impl Backend {
                     .models
                     .iter()
                     .find(|c| label_of(c) == label)
-                    .with_context(|| format!("{label} は設定のモデルにない"))?
+                    .with_context(|| format!("{label} は設定のモデルにありません"))?
                     .clone();
                 let now = Self::probe(url, client).await;
                 if now.as_ref().and_then(|v| v["model"]["hf_checkpoint"].as_str()).map(label_of).as_deref() == Some(label) {
@@ -444,9 +444,9 @@ impl Backend {
                         model: None,
                         preparing: starting.is_some(),
                         detail: match &starting {
-                            Some(l) => format!("{l} で Irodori を起こしている（GPU の順番待ちのこともある）"),
-                            None if server.is_some() => "Irodori は止まっている。声を作るときに起こす".into(),
-                            None => format!("Irodori（{url}）につながっていない"),
+                            Some(l) => format!("{l} で Irodori を起動しています（GPU の順番待ちの場合もあります）"),
+                            None if server.is_some() => "Irodori は停止しています。生成するときに起動します".into(),
+                            None => format!("Irodori（{url}）に接続できません"),
                         },
                         models: offered.iter().map(|c| label_of(c)).collect(),
                         loaded: None,
@@ -466,13 +466,13 @@ impl Backend {
                         let loading = rt["loading"].as_bool().unwrap_or(false);
                         let name = v["model"]["hf_checkpoint"].as_str().unwrap_or("?").to_string();
                         let detail = if let Some(l) = &starting {
-                            format!("{l} に入れ替えている")
+                            format!("{l} に切り替えています")
                         } else if loaded {
                             format!("{name} 読み込み済み")
                         } else if loading {
                             format!("{name} 読み込み中")
                         } else {
-                            format!("{name} 未読み込み（最初の生成で読み込む）")
+                            format!("{name} 未読み込み（最初の生成時に読み込みます）")
                         };
                         if offered.is_empty() {
                             offered.push(name.clone());
@@ -511,11 +511,11 @@ impl Backend {
             }
             Backend::Many { .. } => match self.part_for(&req.model) {
                 Some(p) => Box::pin(p.generate(req, seed)).await,
-                None => Err(GenError::BackendDown("声のソフトがない".into())),
+                None => Err(GenError::BackendDown("音声エンジンがありません".into())),
             },
             Backend::Speech(s) => match s.current() {
                 Some(w) => w.generate(req, seed).await,
-                None => Err(GenError::BackendDown("speech.cpp が動いていない".into())),
+                None => Err(GenError::BackendDown("speech.cpp が動いていません".into())),
             },
             Backend::Irodori { url, client, .. } => {
                 let mut irodori = json!({ "seed": seed, "chunking_enabled": false });
@@ -552,7 +552,7 @@ impl Backend {
                 let resp = match client.post(format!("{url}/v1/audio/speech")).json(&body).send().await {
                     Ok(r) => r,
                     // Ten minutes with no answer: the server took it and did not finish.
-                    Err(e) if e.is_timeout() => return Err(GenError::GenerationFailed("10分たっても返ってこない".into())),
+                    Err(e) if e.is_timeout() => return Err(GenError::GenerationFailed("10分待っても応答がありません".into())),
                     Err(e) => return Err(GenError::BackendDown(e.to_string())),
                 };
                 let status = resp.status();
@@ -592,17 +592,17 @@ impl Server {
             if let Some(stop) = &self.cmds.stop {
                 let out = tokio::time::timeout(Duration::from_secs(60), shell(stop, &self.cmds.log).status()).await;
                 if !matches!(out, Ok(Ok(_))) {
-                    bail!("止めるコマンドが終わらない: {stop}");
+                    bail!("停止コマンドが終了しません: {stop}");
                 }
             } else if let Some(c) = &mine {
                 end_tree(c).await;
             } else {
-                bail!("いま動いている Irodori-TTS-Server は 321CUE が起こしたものではなく、止めるコマンドも設定にないので、{label} に入れ替えられない");
+                bail!("動作中の Irodori-TTS-Server は 321CUE が起動したものではなく、停止コマンドも設定にないため、{label} に切り替えられません");
             }
             let t0 = std::time::Instant::now();
             while Backend::probe(url, client).await.is_some() {
                 if t0.elapsed() > Duration::from_secs(60) {
-                    bail!("Irodori-TTS-Server が止まらないので、{label} に入れ替えられない");
+                    bail!("Irodori-TTS-Server が停止しないため、{label} に切り替えられません");
                 }
                 tokio::time::sleep(Duration::from_millis(500)).await;
             }
@@ -613,7 +613,7 @@ impl Server {
         let cmd = self.cmds.start.replace("{checkpoint}", checkpoint);
         // Only what this start prints is told back when it fails.
         let mark = std::fs::metadata(&self.cmds.log).map(|m| m.len()).unwrap_or(0);
-        let mut child = shell(&cmd, &self.cmds.log).spawn().with_context(|| format!("起こすコマンドを走らせられない: {cmd}"))?;
+        let mut child = shell(&cmd, &self.cmds.log).spawn().with_context(|| format!("起動コマンドを実行できません: {cmd}"))?;
         // No time limit while the command runs: it may be waiting its turn for the GPU.
         let mut ended: Option<std::time::Instant> = None;
         loop {
@@ -621,7 +621,7 @@ impl Server {
             if let Some(v) = Backend::probe(url, client).await {
                 let up = v["model"]["hf_checkpoint"].as_str().map(label_of).unwrap_or_default();
                 if up != label {
-                    bail!("起きた Irodori-TTS-Server のモデルが {up} で、{label} ではない。起こすコマンドが {{checkpoint}} を使っているか確かめる");
+                    bail!("起動した Irodori-TTS-Server のモデルが {label} ではなく {up} です。起動コマンドで {{checkpoint}} を使っているか確認してください");
                 }
                 if ended.is_none() {
                     *self.child.lock().unwrap() = Some(child);
@@ -631,14 +631,14 @@ impl Server {
             if ended.is_none() {
                 if let Some(status) = child.try_wait()? {
                     if !status.success() {
-                        bail!("{label} のサーバーを起こせなかった（{status}）。{}", log_tail(&self.cmds.log, mark));
+                        bail!("{label} のサーバーを起動できませんでした（{status}）。{}", log_tail(&self.cmds.log, mark));
                     }
                     // The command handed the server to something else.
                     ended = Some(std::time::Instant::now());
                 }
             }
             if ended.is_some_and(|t| t.elapsed() > Duration::from_secs(60)) {
-                bail!("{label} の起こすコマンドは終わったが、サーバーが答えない。{}", log_tail(&self.cmds.log, mark));
+                bail!("{label} の起動コマンドは終了しましたが、サーバーが応答しません。{}", log_tail(&self.cmds.log, mark));
             }
         }
     }

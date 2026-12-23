@@ -75,7 +75,7 @@ audio.volume = hearLevel();
   const show = () => {
     const name = hearVol === 0 ? "vol-x" : hearVol < 0.5 ? "vol-1" : "vol", pc = `${Math.round(hearVol * 100)}%`;
     btn.querySelector("use").setAttribute("href", `#i-${name}`);
-    btn.setAttribute("aria-label", hearVol === 0 ? "再生音量、消音中。押すと戻す" : `再生音量 ${pc}。押すと消音`);
+    btn.setAttribute("aria-label", hearVol === 0 ? "再生音量、消音中。クリックで解除" : `再生音量 ${pc}。クリックで消音`);
     if (box) { box.querySelector(".slider").style.setProperty("--v", String(hearVol)); box.querySelector(".n").textContent = pc; }
     audio.volume = hearLevel();
     if (scene && scene.master) scene.master.gain.value = MUTED ? 0 : hearLevel();
@@ -204,7 +204,7 @@ function paintInOut() {
   $("tl-in").dataset.tip = tlIn !== null ? `IN ${fmt(tlIn)} · 今の位置に (I)` : "今の位置を IN にする (I)";
   $("tl-out").dataset.tip = tlOut !== null ? `OUT ${fmt(tlOut)} · 今の位置に (O)` : "今の位置を OUT にする (O)";
   $("tl-inout-x").toggleAttribute("aria-disabled", !set);
-  $("tl-inout-x").dataset.tip = set ? "IN と OUT を外す" : "IN と OUT を外す · 付いていない";
+  $("tl-inout-x").dataset.tip = set ? "IN と OUT を外す" : "IN と OUT は設定されていません";
   const lp = $("tl-loop");
   lp.querySelector("use").setAttribute("href", tlLoop ? "#i-repeat" : "#i-repeat-off");
   lp.setAttribute("aria-checked", tlLoop ? "true" : "false");
@@ -431,7 +431,7 @@ function paintTimeline() {
     c.style.top = `${laneY(`@${it.speaker}`) + 6}px`;
     c.style.width = `${Math.max(14, it.dur * PPS - 2)}px`;
     // Said only when something is off.
-    c.title = it.overlap ? "前のセリフと重なっている" : it.url ? "" : "まだ声がないので、長さは見積もり";
+    c.title = it.overlap ? "前のセリフと重なっています" : it.url ? "" : "音声がまだないため、長さは目安です";
     c.dataset.i = it.i;
     c.addEventListener("pointerdown", e => dragClip(e, it, c));
     cv.appendChild(c);
@@ -455,7 +455,7 @@ function paintTimeline() {
   // In the row under the lanes, where a dropped sound makes a new one; kept at the left of the view.
   const hint = el("div", "tl-drop-hint");
   hint.id = "tl-drop-hint";
-  hint.append(icon("vol"), el("span", "", "音をここへドロップ"));
+  hint.append(icon("vol"), el("span", "", "音声ファイルをここにドロップ"));
   hint.style.top = `${LANE_TOP + tlLanes.length * LANE_H + 6}px`;
   cv.appendChild(hint);
   keepDropHint();
@@ -491,7 +491,7 @@ function laneName(ln) {
   if (ln.speaker) d.appendChild(avatar(ln.speaker));
   d.appendChild(el("span", "lane-n", ln.name));
   d.appendChild(laneLevelField(ln.key));
-  for (const [k, label, title] of [["mute", "M", "消音"], ["solo", "S", "この段だけ聴く"]]) {
+  for (const [k, label, title] of [["mute", "M", "消音"], ["solo", "S", "このトラックだけ再生"]]) {
     const b = el("button", "lane-b" + (l[k] ? " on" : ""), label);
     b.dataset.tip = `${title}：${l[k] ? "オン" : "オフ"}`;
     b.setAttribute("role", "switch");
@@ -523,10 +523,10 @@ function paintSelTools() {
   pin.toggleAttribute("aria-disabled", !pl.length);
   pin.classList.toggle("on", fixed);
   pin.setAttribute("aria-pressed", fixed ? "true" : "false");
-  pin.dataset.tip = !pl.length ? "位置を固定 · セリフを選ぶと使える" : fixed ? "固定を外す (P)" : "位置を固定 (P)";
+  pin.dataset.tip = !pl.length ? "位置を固定 · セリフを選ぶと使えます" : fixed ? "固定を解除 (P)" : "位置を固定 (P)";
   const b = $("tl-trash");
   b.toggleAttribute("aria-disabled", !lines.length && !sounds.length);
-  b.dataset.tip = lines.length || sounds.length ? "選んだものを消す (Del)" : "消す · クリップを選ぶと使える";
+  b.dataset.tip = lines.length || sounds.length ? "選択中のクリップを削除 (Del)" : "削除 · クリップを選ぶと使えます";
   const seat = $("tl-vol");
   seat.textContent = "";
   const gains = [...lines.map(lineGainOf), ...sounds.map(s => s.gain || 0)];
@@ -544,7 +544,7 @@ function paintSelTools() {
   });
   const f = numField({ k: "vol", value: g0, min: LV_MIN, max: LV_MAX, step: 0.1, dec: 1, unit: "dB", off: none }, live, commit);
   if (!none && !same) f.querySelector(".fld-v").textContent = "—";
-  f.dataset.tip = none ? "音量 · クリップを選ぶと使える" : "選んだクリップの音量 · 左右にドラッグ（Shift で細かく）、押して入力、ダブルクリックで 0dB";
+  f.dataset.tip = none ? "音量 · クリップを選ぶと使えます" : "選択中のクリップの音量 · 左右にドラッグで変更（Shift で微調整）、クリックで入力、ダブルクリックで 0dB";
   // Back to 0dB as a lane's level is: a double-click on the figure, not a button of its own.
   f.addEventListener("dblclick", e => { e.stopPropagation(); if (!none && gains.some(g => Math.abs(g) > 1e-6)) commit(0); });
   seat.appendChild(f);
@@ -573,7 +573,7 @@ function laneLevelField(key) {
   const f = numField({ k: key, value: g, min: LV_MIN, max: LV_MAX, step: 0.1, dec: 1, unit: "" }, v => f.classList.toggle("set", Math.abs(v) > 1e-6), v => setLane(key, { gain: v }));
   f.classList.add("lane-v");
   f.classList.toggle("set", Math.abs(g) > 1e-6);
-  f.dataset.tip = "この段の音量 dB";
+  f.dataset.tip = "このトラックの音量 dB";
   f.addEventListener("dblclick", e => { e.stopPropagation(); if (g) setLane(key, { gain: 0 }); });
   return f;
 }

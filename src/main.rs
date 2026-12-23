@@ -220,7 +220,7 @@ async fn run(args: Args, window: Option<window::Handle>) -> anyhow::Result<()> {
             // The first was started from a terminal, with no window: its page in the browser.
             return if front.is_ok_and(|r| r.status().is_success()) { Ok(()) } else { Ok(desktop::browse(&page)?) };
         }
-        Err(e) => return Err(anyhow::Error::new(e).context(format!("ポート {} はほかのソフトが使っている", args.port))),
+        Err(e) => return Err(anyhow::Error::new(e).context(format!("ポート {} は、ほかのソフトが使用しています", args.port))),
     };
     let data = data_dir();
     // Given on the command line, used this time only; else the settings page's choice.
@@ -432,7 +432,7 @@ async fn save_script(State(h): State<App>, Json(b): Json<SaveBody>) -> Response 
     let e2 = e.clone();
     match tokio::task::spawn_blocking(move || e2.save_text(b.text, &b.base, b.agent)).await.unwrap() {
         Ok(Some(saved)) => Json(saved).into_response(),
-        Ok(None) => (StatusCode::CONFLICT, "台本がほかで書き換えられた").into_response(),
+        Ok(None) => (StatusCode::CONFLICT, "台本がほかで書き換えられました").into_response(),
         Err(err) => (StatusCode::INTERNAL_SERVER_ERROR, format!("{err:#}")).into_response(),
     }
 }
@@ -465,7 +465,7 @@ fn load_server_commands(data: &std::path::Path) -> Option<backend::ServerCommand
             Some(c)
         }
         Err(e) => {
-            eprintln!("settings.json の irodori_server が読めない: {e}");
+            eprintln!("settings.json の irodori_server を読み取れません: {e}");
             None
         }
     }
@@ -481,13 +481,13 @@ fn make_backend(kind: &str, url: &str, data: &std::path::Path) -> anyhow::Result
         "irodori" => {
             let u = url.trim();
             if !(u.starts_with("http://") || u.starts_with("https://")) {
-                anyhow::bail!("接続先は http:// か https:// で始まる: {u}");
+                anyhow::bail!("接続先は http:// か https:// で始めてください: {u}");
             }
             // Beside the built-in one, never in its place: a persona's model chooses which makes its voice.
             let ir = backend::Backend::irodori(u, load_server_commands(data));
             if speech::Speech::supported() { backend::Backend::many(vec![backend::Backend::Speech(speech::Speech::new(data)), ir]) } else { ir }
         }
-        other => anyhow::bail!("知らない声のソフト: {other}"),
+        other => anyhow::bail!("不明な音声エンジンです: {other}"),
     })
 }
 
@@ -563,10 +563,10 @@ fn typed_dir(t: &str) -> Result<PathBuf, String> {
         PathBuf::from(t)
     };
     if !p.is_absolute() {
-        return Err(format!("フォルダは {} から始まる絶対パスで", if cfg!(windows) { r"C:\" } else { "/" }));
+        return Err(format!("フォルダは {} から始まる絶対パスで入力してください", if cfg!(windows) { r"C:\" } else { "/" }));
     }
     if !p.is_dir() {
-        return Err(format!("そのフォルダはない：{}", p.display()));
+        return Err(format!("フォルダが見つかりません：{}", p.display()));
     }
     Ok(p)
 }
@@ -623,7 +623,7 @@ async fn reveal(State(h): State<App>) -> Response {
     let split = read_settings(&h.set.data)["export"]["split"].as_bool().unwrap_or(false);
     match open_folder(&h.cur().export_into(split, &export_dir_of(&h))) {
         Ok(()) => StatusCode::NO_CONTENT.into_response(),
-        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, format!("フォルダを開けなかった：{e}")).into_response(),
+        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, format!("フォルダを開けませんでした：{e}")).into_response(),
     }
 }
 
@@ -651,10 +651,10 @@ async fn pick_folder(State(h): State<App>, Json(b): Json<PickAsk>) -> Response {
     return match tokio::task::spawn_blocking(move || desktop::pick_folder(&b.start)).await.unwrap() {
         Ok(Some(p)) => Json(p).into_response(),
         Ok(None) => StatusCode::NO_CONTENT.into_response(),
-        Err(e) => fail(StatusCode::INTERNAL_SERVER_ERROR, format!("フォルダを選ぶ窓を開けなかった：{e}")),
+        Err(e) => fail(StatusCode::INTERNAL_SERVER_ERROR, format!("フォルダの選択画面を開けませんでした：{e}")),
     };
     #[cfg(not(any(windows, target_os = "macos")))]
-    fail(StatusCode::NOT_IMPLEMENTED, format!("フォルダを選ぶ窓は Windows と Mac にある：{}", b.start.display()))
+    fail(StatusCode::NOT_IMPLEMENTED, format!("フォルダの選択画面は、Windows と Mac でのみ使えます：{}", b.start.display()))
 }
 
 fn open_folder(dir: &std::path::Path) -> std::io::Result<()> {
@@ -709,7 +709,7 @@ async fn patch_settings(State(h): State<App>, Json(b): Json<SettingsPatch>) -> R
                 })
         });
         if !ok {
-            return fail(StatusCode::BAD_REQUEST, "試し読みの組は、名前と、演技とセリフの組を1つ以上");
+            return fail(StatusCode::BAD_REQUEST, "サンプルセリフには、グループ名と、演技とセリフが1つ以上必要です");
         }
         if let Err(e) = write_setting(data, "samples", v) {
             return fail(StatusCode::INTERNAL_SERVER_ERROR, e);
@@ -749,7 +749,7 @@ async fn patch_settings(State(h): State<App>, Json(b): Json<SettingsPatch>) -> R
     }
     if let Some(v) = b.always_manual {
         let (Some(kind), Some(on)) = (v["kind"].as_str(), v["on"].as_bool()) else {
-            return fail(StatusCode::BAD_REQUEST, "always_manual は kind と on");
+            return fail(StatusCode::BAD_REQUEST, "always_manual には kind と on が必要です");
         };
         let mut all = read_settings(data)["always_manual"].clone();
         if !all.is_object() {
@@ -875,7 +875,7 @@ fn fail(code: StatusCode, err: impl std::fmt::Display) -> Response {
 }
 
 fn check_name(name: &str) -> Result<(), Response> {
-    if persona::valid_name(name) { Ok(()) } else { Err(fail(StatusCode::BAD_REQUEST, "その名前は使えない")) }
+    if persona::valid_name(name) { Ok(()) } else { Err(fail(StatusCode::BAD_REQUEST, "この名前は使えません")) }
 }
 
 #[derive(Deserialize)]
@@ -901,7 +901,7 @@ async fn persona_get(State(h): State<App>, Path(name): Path<String>) -> Response
     let e = h.cur();
     if let Err(r) = check_name(&name) { return r; }
     if !e.personas.exists(&name) {
-        return fail(StatusCode::NOT_FOUND, "そのペルソナはいない");
+        return fail(StatusCode::NOT_FOUND, "ペルソナが見つかりません");
     }
     let root = h.set.root();
     let who = name.clone();
@@ -1065,7 +1065,7 @@ async fn persona_voice(State(h): State<App>, Path(name): Path<String>, headers: 
     let e = h.cur();
     if let Err(r) = check_name(&name) { return r; }
     if !e.personas.exists(&name) {
-        return fail(StatusCode::NOT_FOUND, "そのペルソナはいない");
+        return fail(StatusCode::NOT_FOUND, "ペルソナが見つかりません");
     }
     let file = headers.get("x-file-name").and_then(|v| v.to_str().ok()).map(percent_decode).unwrap_or_default();
     match e.personas.set_voice(&name, &body, &file) {
@@ -1146,14 +1146,14 @@ async fn persona_image(State(h): State<App>, Path(name): Path<String>, headers: 
     let e = h.cur();
     if let Err(r) = check_name(&name) { return r; }
     if !e.personas.exists(&name) {
-        return fail(StatusCode::NOT_FOUND, "そのペルソナはいない");
+        return fail(StatusCode::NOT_FOUND, "ペルソナが見つかりません");
     }
     let ext = match headers.get(header::CONTENT_TYPE).and_then(|v| v.to_str().ok()).unwrap_or("") {
         "image/png" => "png",
         "image/jpeg" => "jpg",
         "image/webp" => "webp",
         "image/gif" => "gif",
-        _ => return fail(StatusCode::BAD_REQUEST, "画像は png、jpg、webp、gif のどれか"),
+        _ => return fail(StatusCode::BAD_REQUEST, "使える画像は png、jpg、webp、gif です"),
     };
     // Kept among the shared pictures, and worn.
     match e.personas.add_image(ext, &body).and_then(|id| e.personas.set_image(&name, &id)) {
@@ -1187,7 +1187,7 @@ async fn persona_delete(State(h): State<App>, Path(name): Path<String>) -> Respo
     let e = h.cur();
     if let Err(r) = check_name(&name) { return r; }
     if !e.personas.exists(&name) {
-        return fail(StatusCode::NOT_FOUND, "そのペルソナはいない");
+        return fail(StatusCode::NOT_FOUND, "ペルソナが見つかりません");
     }
     match e.personas.discard(&name) {
         Ok(()) => { e.personas_changed(); StatusCode::NO_CONTENT.into_response() }
@@ -1271,7 +1271,7 @@ async fn put_video(State(h): State<App>, Query(q): Query<VideoQuery>, body: axum
     use tokio::io::AsyncWriteExt;
     let name: String = q.name.chars().map(|c| if r#"\/:*?"<>|"#.contains(c) || c.is_control() { '_' } else { c }).collect();
     if name.is_empty() || name.starts_with('.') {
-        return fail(StatusCode::BAD_REQUEST, "その名前の映像は置けない");
+        return fail(StatusCode::BAD_REQUEST, "この名前の映像は配置できません");
     }
     let e = h.cur();
     let rel = format!("{}.media/{name}", e.script_stem());
@@ -1321,7 +1321,7 @@ async fn put_sound(State(h): State<App>, Query(q): Query<SoundQuery>, body: axum
     let stem = std::path::Path::new(&base).file_stem().map(|x| x.to_string_lossy().into_owned()).unwrap_or_default();
     let stem = stem.trim_start_matches('.');
     if stem.is_empty() || export::read_wav(&body).is_err() {
-        return fail(StatusCode::BAD_REQUEST, "その音は置けない");
+        return fail(StatusCode::BAD_REQUEST, "この音声は配置できません");
     }
     let e = h.cur();
     let dir = e.script_dir().join(format!("{}.media", e.script_stem()));
@@ -1457,7 +1457,7 @@ async fn export_wav(State(h): State<App>, ask: Option<Json<Option<ExportAsk>>>) 
         let made = if split { e.export_into(true, &d) } else { d.join(e.export_name()) };
         if !ask.replace && d != e.export_dir() && made.exists() {
             let name = made.file_name().unwrap_or_default().to_string_lossy().into_owned();
-            return fail(StatusCode::CONFLICT, if split { format!("フォルダ「{name}」はもうある") } else { format!("{name} はもうある") });
+            return fail(StatusCode::CONFLICT, if split { format!("「{name}」というフォルダはすでにあります") } else { format!("「{name}」はすでにあります") });
         }
         Some(d)
     } else {
@@ -1574,7 +1574,7 @@ async fn search(State(h): State<App>, Query(q): Query<SearchQuery>) -> Response 
 async fn rename_script(State(h): State<App>, Json(b): Json<NameBody>) -> Response {
     let stem = b.name.trim().trim_end_matches(".txt").to_string();
     if !library::valid_file_name(&stem) {
-        return fail(StatusCode::BAD_REQUEST, "その名前は使えない（/ や : などを含む）");
+        return fail(StatusCode::BAD_REQUEST, "この名前は使えません（/ や : などの記号は使えません）");
     }
     let old = h.cur();
     let from = old.script_path().to_path_buf();
@@ -1604,7 +1604,7 @@ async fn duplicate_script(State(h): State<App>, Json(b): Json<NameBody>) -> Resp
     let root = h.set.root();
     let from = match library::resolve(&root, &b.name) {
         Ok(p) if p.is_file() => p,
-        _ => return fail(StatusCode::NOT_FOUND, format!("{} がない", b.name)),
+        _ => return fail(StatusCode::NOT_FOUND, format!("「{}」が見つかりません", b.name)),
     };
     let src = from.clone();
     match tokio::task::spawn_blocking(move || Engine::copy_files(&src)).await.map_err(anyhow::Error::from).and_then(|r| r) {
@@ -1626,7 +1626,7 @@ struct MoveBody {
 async fn move_scripts(State(h): State<App>, Json(b): Json<MoveBody>) -> Response {
     let to = match library::resolve_dir(&h.set.root(), &b.to) {
         Ok(p) if p.is_dir() => p,
-        Ok(_) => return fail(StatusCode::NOT_FOUND, "そのフォルダはない"),
+        Ok(_) => return fail(StatusCode::NOT_FOUND, "フォルダが見つかりません"),
         Err(e) => return fail(StatusCode::BAD_REQUEST, e),
     };
     let mut errs = Vec::new();
@@ -1634,7 +1634,7 @@ async fn move_scripts(State(h): State<App>, Json(b): Json<MoveBody>) -> Response
         let from = match library::resolve(&h.set.root(), item) {
             Ok(p) if p.is_file() => p,
             _ => {
-                errs.push(format!("{item} がない"));
+                errs.push(format!("「{item}」が見つかりません"));
                 continue;
             }
         };
@@ -1667,7 +1667,7 @@ async fn new_folder(State(h): State<App>, Json(b): Json<NameBody>) -> Response {
         Err(e) => return fail(StatusCode::BAD_REQUEST, e),
     };
     if p == h.set.root() || p.exists() {
-        return fail(StatusCode::CONFLICT, "その名前のものがもうある");
+        return fail(StatusCode::CONFLICT, "同じ名前のものがすでにあります");
     }
     match std::fs::create_dir_all(&p) {
         Ok(()) => StatusCode::NO_CONTENT.into_response(),
@@ -1699,21 +1699,21 @@ async fn rename_any(State(h): State<App>, Json(b): Json<RenameBody>) -> Response
     let root = h.set.root();
     let name = b.name.trim().trim_end_matches(".txt").to_string();
     if !library::valid_file_name(&name) {
-        return fail(StatusCode::BAD_REQUEST, "その名前は使えない（/ や : などを含む）");
+        return fail(StatusCode::BAD_REQUEST, "この名前は使えません（/ や : などの記号は使えません）");
     }
     let old = h.cur();
     let cur = old.script_path().to_path_buf();
     if b.dir {
         let from = match library::resolve_dir(&root, &b.from) {
             Ok(p) if p.is_dir() && p != root => p,
-            _ => return fail(StatusCode::NOT_FOUND, "そのフォルダはない"),
+            _ => return fail(StatusCode::NOT_FOUND, "フォルダが見つかりません"),
         };
         let to = from.with_file_name(&name);
         if to == from {
             return StatusCode::NO_CONTENT.into_response();
         }
         if to.exists() {
-            return fail(StatusCode::CONFLICT, format!("「{name}」がもうある"));
+            return fail(StatusCode::CONFLICT, format!("「{name}」はすでにあります"));
         }
         let inside = cur.starts_with(&from);
         if inside {
@@ -1723,7 +1723,7 @@ async fn rename_any(State(h): State<App>, Json(b): Json<RenameBody>) -> Response
             if inside {
                 let _ = switch_to(&h, &old, cur);
             }
-            return fail(StatusCode::CONFLICT, format!("名前を変えられない: {e}"));
+            return fail(StatusCode::CONFLICT, format!("名前を変更できません: {e}"));
         }
         let (fr, tr) = (library::rel(&root, &from).unwrap_or_default(), library::rel(&root, &to).unwrap_or_default());
         library::order_moved_dir(&root, &fr, &tr);
@@ -1737,7 +1737,7 @@ async fn rename_any(State(h): State<App>, Json(b): Json<RenameBody>) -> Response
     }
     let from = match library::resolve(&root, &b.from) {
         Ok(p) if p.is_file() => p,
-        _ => return fail(StatusCode::NOT_FOUND, "その台本はない"),
+        _ => return fail(StatusCode::NOT_FOUND, "台本が見つかりません"),
     };
     let is_cur = from == cur;
     if is_cur {
@@ -1772,17 +1772,17 @@ async fn move_folder(State(h): State<App>, Json(b): Json<FolderMove>) -> Respons
     let root = h.set.root();
     let (from, to_dir) = match (library::resolve_dir(&root, &b.from), library::resolve_dir(&root, &b.to)) {
         (Ok(f), Ok(t)) if f.is_dir() && t.is_dir() && f != root => (f, t),
-        _ => return fail(StatusCode::NOT_FOUND, "そのフォルダはない"),
+        _ => return fail(StatusCode::NOT_FOUND, "フォルダが見つかりません"),
     };
     if to_dir.starts_with(&from) {
-        return fail(StatusCode::BAD_REQUEST, "フォルダを自分の中には入れられない");
+        return fail(StatusCode::BAD_REQUEST, "フォルダをそのフォルダ自身の中には移動できません");
     }
     let to = to_dir.join(from.file_name().unwrap());
     if to == from {
         return StatusCode::NO_CONTENT.into_response();
     }
     if to.exists() {
-        return fail(StatusCode::CONFLICT, "移す先に同じ名前のものがもうある");
+        return fail(StatusCode::CONFLICT, "移動先に同じ名前のものがすでにあります");
     }
     let old = h.cur();
     let cur = old.script_path().to_path_buf();
@@ -1794,7 +1794,7 @@ async fn move_folder(State(h): State<App>, Json(b): Json<FolderMove>) -> Respons
         if inside {
             let _ = switch_to(&h, &old, cur);
         }
-        return fail(StatusCode::CONFLICT, format!("動かせない: {e}"));
+        return fail(StatusCode::CONFLICT, format!("移動できません: {e}"));
     }
     library::order_moved_dir(&root, &library::rel(&root, &from).unwrap_or_default(), &library::rel(&root, &to).unwrap_or_default());
     if inside && let Err(e) = switch_to(&h, &old, to.join(cur.strip_prefix(&from).unwrap())) {
@@ -1821,7 +1821,7 @@ async fn trash_items(State(h): State<App>, Json(b): Json<TrashBody>) -> Response
         let p = if it.ends_with('/') { library::resolve_dir(&root, it) } else { library::resolve(&root, it) };
         match p {
             Ok(p) if p.exists() && p != root => paths.push((it.clone(), p)),
-            _ => return fail(StatusCode::NOT_FOUND, format!("{it} がない")),
+            _ => return fail(StatusCode::NOT_FOUND, format!("「{it}」が見つかりません")),
         }
     }
     let hits_cur = paths.iter().any(|(_, p)| cur == *p || (p.is_dir() && cur.starts_with(p)));
@@ -1891,7 +1891,7 @@ async fn restore_trash(State(h): State<App>, Json(b): Json<RestoreBody>) -> Resp
         let r = (|| -> anyhow::Result<()> {
             std::fs::create_dir_all(to.parent().unwrap())?;
             if it.ends_with('/') {
-                if to.exists() { anyhow::bail!("「{rel}」がもうある"); }
+                if to.exists() { anyhow::bail!("「{rel}」はすでにあります"); }
                 std::fs::rename(&from, &to)?;
             } else {
                 Engine::move_files(&from, to.parent().unwrap())?;

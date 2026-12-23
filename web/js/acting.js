@@ -15,9 +15,9 @@ function selectionIn(text) {
 // can: not an acting word, a bracket, a point or a reading. Acting goes on words outside any range
 // (ranges do not nest) and around whole readings; a reading goes on words with none yet.
 function canTake(body, start, end) {
-  const no = { acting: false, reading: false, why: "話す字だけを選んでください（演技の言葉や記号の上には入れられない）" };
+  const no = { acting: false, reading: false, why: "セリフの文字だけを選んでください" };
   let inRange = false, readings = [];
-  if (start < headLen(body)) return { ...no, why: "セリフの字を選んでください" };
+  if (start < headLen(body)) return { ...no, why: "セリフの文字を選んでください" };
   const ps = pieces(body);
   const q = ps.find(q => q.t === "range" && start >= q.to && end <= q.to + q.wl);
   if (q) { inRange = true; readings = q.words.filter(r => r.t === "reading"); }
@@ -32,7 +32,7 @@ function canTake(body, start, end) {
   return {
     acting: !inRange && !cut,
     reading: !over,
-    why: inRange ? "演技の範囲の中に演技は重ねられない（名札を押すと替えられる）" : cut ? "読みの途中で切れている" : over ? "もう読みが付いている" : "",
+    why: inRange ? "演技は重ねて付けられません。変更するには、付いている演技を押してください" : cut ? "読みの付いた言葉は、全体を選んでください" : over ? "すでに読みが付いています" : "",
   };
 }
 
@@ -174,8 +174,8 @@ function paintSelbar(row, sel) {
     if (can) b.onclick = fn;
     selbar.appendChild(b);
   };
-  btn("演技", "選んだところの演技（[範囲](演技)）。行を全部選ぶと、その行の演技になる", askActing, ok.acting);
-  btn("読み", "選んだ字の読み（[漢字 =よみ]）", askReading, ok.reading);
+  btn("演技", "選んだ範囲に演技を付ける（[範囲](演技)）。行をすべて選ぶと、行全体の演技になります", askActing, ok.acting);
+  btn("読み", "選んだ文字に読みを付ける（[漢字 =よみ]）", askReading, ok.reading);
   selbar.hidden = false;
   selbar.anchor = { left: sel.rect.left, right: sel.rect.right, top: sel.rect.top, bottom: sel.rect.bottom };
   placeSelbar();
@@ -350,7 +350,7 @@ async function candidatePicker(box, want, cap, onPick, onRemove, current, extra 
   // × empties the field, as in any search box; it is there only while something is written.
   const clear = el("button", "pk-clear");
   clear.innerHTML = svg("x");
-  clear.title = "検索を消す";
+  clear.title = "検索をクリア";
   clear.hidden = true;
   clear.onmousedown = e => e.preventDefault();
   clear.onclick = () => { inp.value = ""; inp.dispatchEvent(new Event("input")); inp.focus(); };
@@ -361,7 +361,7 @@ async function candidatePicker(box, want, cap, onPick, onRemove, current, extra 
   if (onRemove) {
     const x = el("button", "pk-remove");
     x.innerHTML = svg("trash");
-    x.title = want === "sound" ? "この点を消す" : "この演技を外す（字は残る）";
+    x.title = want === "sound" ? "この音を削除" : "演技を外す（文字は残ります）";
     x.onmousedown = e => e.preventDefault();
     x.onclick = onRemove;
     top.appendChild(x);
@@ -455,7 +455,7 @@ async function candidatePicker(box, want, cap, onPick, onRemove, current, extra 
     };
     // Until the search by meaning is ready, only names with these letters are found.
     if (soon) grid.appendChild(el("div", "pk-empty", "似た言葉の検索を準備中…"));
-    if (!found.length) { const f = free(); if (f || !soon) grid.appendChild(f || el("div", "pk-empty", "近いものがない")); return; }
+    if (!found.length) { const f = free(); if (f || !soon) grid.appendChild(f || el("div", "pk-empty", "近いものが見つかりません")); return; }
     const g = el("div", "pk-grid near");
     for (const x of found) g.appendChild(x[1]);
     grid.appendChild(g);
@@ -597,11 +597,11 @@ function openMark(row, mark) {
   const back = { onCancel: () => closeSelbar() };
   if (p.t === "point") {
     const put = w => { closeSelbar(true); selTarget = { row, start: p.o, end: p.o + p.len }; editSel((a, x, b) => [`${a}(${escWords(w)})${b}`, 0], true); };
-    candidatePicker(selbar, "sound", `点「${p.w}」を替える`, c => pickStay(row, p.o, (a, x, b) => [`${a}(${escWords(c.label)})${b}`, 0], c),
+    candidatePicker(selbar, "sound", `音「${p.w}」を変更`, c => pickStay(row, p.o, (a, x, b) => [`${a}(${escWords(c.label)})${b}`, 0], c),
       () => editSel((a, x, b) => [a + b, 0], true), p.w, { ...back, onFree: put });
   } else {
     const put = w => { closeSelbar(true); selTarget = { row, start: p.o, end: p.o + p.len }; editSel((a, x, b) => [`${a}[${p.text}](${escWords(w)})${b}`, 0], true); };
-    candidatePicker(selbar, "acting", `「${plainWords(p.text)}」の演技を替える`, c => pickStay(row, p.o, (a, x, b) => [`${a}[${p.text}](${escWords(c.label)})${b}`, 0], c),
+    candidatePicker(selbar, "acting", `「${plainWords(p.text)}」の演技を変更`, c => pickStay(row, p.o, (a, x, b) => [`${a}[${p.text}](${escWords(c.label)})${b}`, 0], c),
       () => editSel((a, x, b) => [a + p.text + b, 0], true), p.acting, { ...back, onFree: put });
   }
 }
@@ -642,7 +642,7 @@ function openReading(row, rb) {
   head.innerHTML = `<span>「${esc(base)}」の読み</span>`;
   const inp = el("input");
   inp.value = rb.dataset.y;
-  inp.placeholder = "空にすると外す";
+  inp.placeholder = "空にすると読みを外します";
   const put = y => {
     editSel((a, x, b) => [`${a}${y ? `[${escWords(base)} =${escWords(y)}]` : escWords(base)}${b}`, 0], true);
   };

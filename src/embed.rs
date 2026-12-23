@@ -72,7 +72,7 @@ impl Embeddings {
     /// Starts loading in the background. `data` is the app's data folder.
     pub fn start(data: PathBuf, enabled: bool) -> Arc<Self> {
         let s = Arc::new(Self {
-            status: RwLock::new(if enabled { Status::Loading("準備中".into()) } else { Status::Off("切ってある".into()) }),
+            status: RwLock::new(if enabled { Status::Loading("準備中".into()) } else { Status::Off("オフ".into()) }),
             model: RwLock::new(None),
             data,
         });
@@ -100,7 +100,7 @@ impl Embeddings {
 
     /// Unit vectors of `texts`. `query` marks them as search queries (Ruri's prefixes).
     pub fn embed(&self, texts: &[String], query: bool) -> Result<Vec<Vec<f32>>> {
-        let m = self.model.read().unwrap().clone().ok_or_else(|| anyhow!("まだ準備中"))?;
+        let m = self.model.read().unwrap().clone().ok_or_else(|| anyhow!("まだ準備中です"))?;
         let pre = if query { "検索クエリ: " } else { "検索文書: " };
         let t: Vec<String> = texts.iter().map(|s| format!("{pre}{s}")).collect();
         m.embed(&t)
@@ -150,7 +150,7 @@ impl Embeddings {
             if path.exists() {
                 continue;
             }
-            self.set(&format!("モデルを取ってきている（{f}、初回だけ）"));
+            self.set(&format!("モデルをダウンロードしています（{f}、初回のみ）"));
             let url = format!("https://huggingface.co/{REPO}/resolve/main/{f}");
             let bytes = client.get(&url).send().await?.error_for_status()?.bytes().await?;
             let tmp = path.with_extension("part");
