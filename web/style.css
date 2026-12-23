@@ -522,31 +522,23 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
 .p-sec h2 .dim { font-weight: 400; color: var(--faint); margin-left: 4px; }
 .p-sec.dis { opacity: .45; }
 .trow .prog { position: absolute; left: 0; bottom: 0; height: 2px; width: 0; background: var(--fg); transform-origin: left; }
-#p-caption { width: 100%; background: var(--seg); border: 0; border-radius: 10px; padding: 12px 14px; font-size: 14px; line-height: 1.7; resize: vertical; outline: none; min-height: 72px; }
+#p-caption { width: 100%; background: var(--seg); border: 0; border-radius: 10px; padding: 12px 14px; font-size: 14px; line-height: 1.7; resize: none; outline: none; height: 236px; display: block; }
 #p-caption:disabled { color: var(--dim); }
 .words-open { display: inline-flex; align-items: center; gap: 4px; margin-top: 8px; font-size: 13px; color: var(--sub); padding: 4px 6px 4px 2px; border-radius: 6px; }
 .words-open:hover { color: var(--fg); }
 .words-open .ic { width: 14px; height: 14px; transition: transform .15s; }
 .words-open.open .ic { transform: rotate(90deg); }
-.own { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 12px; background: var(--side); transition: background .15s; }
-.own.over { background: var(--fill); }
-.own.busy .own-name, .own.busy #p-own-swap { animation: pulse 1.2s ease-in-out infinite; }
-/* No voice yet: only the two ways to have one. */
-.own.none:not(.over) { padding: 0; background: none; }
-.own.none :is(.pb, .own-id) { display: none; }
-.own [aria-disabled] { opacity: .35; cursor: default; }
-/* Its voice being made: a page with nothing else on it. */
-.p-make { display: none; }
-.making .person { max-width: 720px; }
-.making :is(.p-head, .p-cols, #p-dup, #p-delete) { display: none; }
-.making .p-make { display: block; }
-.p-make h1 { font-size: 22px; margin: 14px 0 20px; }
-#p-decide { margin-left: auto; flex-shrink: 0; }
-.own-id { flex: 1; min-width: 0; }
-.own-name { font-size: 14px; line-height: 1.5; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
-.own .swap { flex-shrink: 0; font-size: 13px; padding: 7px 12px; border-radius: 8px; background: var(--fill); }
-.own .swap:hover:not([aria-disabled]) { background: var(--mark); }
-.own-len { font-size: 12px; color: var(--sub); margin-top: 2px; }
+/* The voice: said in words on the left, heard on the right, side by side so that nothing moves
+   from the first word to the voice decided on. */
+.p-voice { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: start; margin-bottom: 56px; }
+@media (max-width: 900px) { .p-voice { grid-template-columns: minmax(0, 1fr); } }
+.p-say { border-radius: 14px; }
+.p-say.over #p-caption { background: var(--fill); }
+.p-say.busy #p-own-swap { animation: pulse 1.2s ease-in-out infinite; }
+.p-say > :is(.err, .note):not(:empty) { margin-top: 12px; font-size: 12px; }
+.own:not([hidden]) { display: flex; align-items: center; gap: 10px; margin-top: 14px; font-size: 13px; }
+.own-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.own-len { color: var(--sub); white-space: nowrap; }
 /* Under the description, the words to build it from: the acting window's picker, laid in the page. */
 .pk-inline { margin-top: 10px; background: var(--side); border-radius: 12px; padding: 10px 0 6px; font-feature-settings: "palt"; letter-spacing: .02em; }
 .pk-inline .pk-search input { background: transparent; padding: 0; margin: 0; height: 26px; font-size: 13px; border: 0; outline: 0; flex: 1; min-width: 0; color: var(--fg); }
@@ -566,23 +558,27 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
 .make.again:hover:not(:disabled) { background: var(--fill); }
 .make:disabled { opacity: .35; }
 .row-actions .err { font-size: 12px; color: var(--orange); }
-/* Four places from the first press on, so nothing below moves when candidates arrive. */
-.cands:not([hidden]) { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 16px; }
-.cand { position: relative; height: 44px; border-radius: 10px; background: var(--side); }
-.cand.none { display: flex; align-items: center; padding: 0 14px; font-size: 13px; color: var(--sub); }
-.cand .hear { width: 100%; height: 100%; display: flex; align-items: center; gap: 10px; padding: 0 14px; border-radius: inherit; font-size: 13px; color: var(--sub); font-variant-numeric: tabular-nums; }
-.cand .hear:hover { background: var(--seg); color: var(--fg); }
-.cand .hear.sounding { color: var(--blue); }
-.cand .hold { position: absolute; right: 6px; top: 6px; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; border-radius: 7px; color: var(--ghost); }
-.cand .hold .ic { width: 15px; height: 15px; }
-.cand .hold:hover { color: var(--fg); }
-.cand .hold.on { color: var(--fg); }
+.make.quiet { background: none; color: var(--sub); font-weight: 400; padding: 0 10px; }
+.make.quiet:hover { color: var(--fg); }
+/* Four places always. A press takes one in hand; the button under them makes it the voice. */
+.cands { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.cand { position: relative; height: 132px; border-radius: 14px; background: var(--side); }
+.cand.none { display: flex; align-items: center; justify-content: center; font-size: 13px; color: var(--sub); }
+.cand .hear { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; border-radius: inherit; }
+.cand .hear:hover { background: var(--seg); }
+.wave { display: flex; align-items: center; gap: 2px; width: 66%; height: 56px; }
+.wave i { flex: 1; height: 6%; border-radius: 2px; background: currentColor; opacity: .32; transition: height 240ms ease-out; }
+.wave i.past { opacity: 1; }
+.cand .hold { position: absolute; right: 4px; top: 4px; width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; border-radius: 9px; color: var(--ghost); }
+.cand .hold .ic { width: 16px; height: 16px; }
+.cand .hold:hover, .cand .hold.on { color: var(--fg); }
 .cand .hold.on .ic { fill: currentColor; }
-.cand .hear span { margin-left: auto; font-size: 12px; }
+.cand .in-use { position: absolute; left: 14px; top: 12px; font-size: 12px; font-weight: 600; pointer-events: none; }
 .cand.sel, .cand.sel .hear, .cand.sel .hear:hover { background: var(--fg); color: var(--page); }
-.cand.sel .hear { font-weight: 700; }
+.cand.sel .wave i:not(.past) { opacity: .5; }
 .cand.sel .hold { color: var(--mute); }
 .cand.sel .hold:hover, .cand.sel .hold.on { color: var(--page); }
+#p-decide { display: flex; margin: 16px 0 0 auto; }
 .param { display: grid; grid-template-columns: 128px auto auto 1fr; align-items: center; column-gap: 4px; margin-bottom: 6px; font-size: 13px; min-height: 36px; }
 .param > span:first-child { color: var(--sub); }
 .param .pick { grid-column: 2 / -1; justify-self: start; display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 10px 0 12px; border-radius: 8px; background: var(--seg); font-size: 13px; font-weight: 600; color: var(--fg); max-width: 100%; }

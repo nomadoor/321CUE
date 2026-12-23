@@ -223,30 +223,30 @@
           <div class="p-meta" id="p-meta"></div>
         </div>
       </div>
-      <div class="p-make">
-        <h1 id="p-make-title"></h1>
-        <textarea id="p-caption" rows="3" aria-label="どんな声か" placeholder="どんな声か、ふつうの文で。例：二十代の女性、やや高めで澄んだ声、少し息まじり"></textarea>
-        <button id="p-words-open" class="words-open"><svg class="ic"><use href="#i-chev"/></svg>言葉の例</button>
-        <div class="asking pk-inline" id="p-words" hidden></div>
-        <div class="cands" id="p-cands"></div>
-        <div class="row-actions"><button id="p-make" class="make"></button><span class="err" id="p-error"></span><span class="note" id="p-ref-note"></span><button id="p-decide" class="make">この声にする</button></div>
-        <div class="prep" id="p-prep" hidden></div>
+      <div class="p-voice">
+        <div class="p-say" id="p-say">
+          <textarea id="p-caption" aria-label="どんな声か" placeholder="どんな声か、ふつうの文で。例：二十代の女性、やや高めで澄んだ声、少し息まじり"></textarea>
+          <button id="p-words-open" class="words-open"><svg class="ic"><use href="#i-chev"/></svg>言葉の例</button>
+          <div class="asking pk-inline" id="p-words" hidden></div>
+          <div class="row-actions"><button id="p-make" class="make"></button><button id="p-own-swap" class="make quiet" data-tip="一人の声だけ、雑音の少ないもの、120秒まで。ここへドロップもできる"><svg class="ic"><use href="#i-upload"/></svg>音声から</button><input type="file" id="p-audio-file" accept="audio/*,video/*" hidden></div>
+          <div class="own" id="p-own" hidden>
+            <button class="pb" id="p-own-play" aria-label="いまの声を聞く"><svg class="ic"><use href="#i-play"/></svg></button>
+            <span class="own-name" id="p-own-name"></span><span class="own-len" id="p-own-len"></span>
+            <button class="tb" id="p-own-drop" data-tip="この音声をやめる" aria-label="この音声をやめる"><svg class="ic"><use href="#i-x"/></svg></button>
+          </div>
+          <div class="err" id="p-error"></div>
+          <div class="err" id="p-audio-error"></div>
+          <div class="err" id="p-refused"></div>
+          <div class="note" id="p-ref-note"></div>
+          <div class="prep" id="p-prep" hidden></div>
+        </div>
+        <div class="p-hear">
+          <div class="cands" id="p-cands"></div>
+          <button id="p-decide" class="make">この声にする</button>
+        </div>
       </div>
       <div class="p-cols">
         <div class="p-left">
-          <section class="p-sec">
-            <h2>声</h2>
-            <div class="own" id="p-own">
-              <button class="pb" id="p-own-play" aria-label="いまの声を聞く"><svg class="ic"><use href="#i-play"/></svg></button>
-              <div class="own-id"><div class="own-name" id="p-own-name"></div><div class="own-len" id="p-own-len"></div></div>
-              <button id="p-to-make"></button>
-              <button id="p-own-swap" data-tip="一人の声だけ、雑音の少ないもの、120秒まで。ここへドロップもできる"></button>
-              <button class="tb" id="p-own-drop" data-tip="この音声をやめる" aria-label="この音声をやめる"><svg class="ic"><use href="#i-x"/></svg></button>
-              <input type="file" id="p-audio-file" accept="audio/*,video/*" hidden>
-            </div>
-            <div class="err" id="p-audio-error"></div>
-            <div class="err" id="p-refused"></div>
-          </section>
           <section class="p-sec">
             <h2>モデルと調整</h2>
             <div class="param"><span>モデル</span><button id="p-model" class="pick" aria-haspopup="menu"></button></div>
