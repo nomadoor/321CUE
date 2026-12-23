@@ -20,7 +20,7 @@ const GUIDE = [
   { at: () => $("tl-play"), side: "above", pass: () => !layoutTimeline().some(x => x.url),
     say: () => scene ? "読みあげています。" : "まず、全部を聴いてみましょう。ここを押してください。",
     done: () => { if (scene) guideHeard = true; return guideHeard && !scene; } },
-  { at: () => guideRow.el.querySelector(".side"), pass: () => !guideTakes(),
+  { at: () => guideRow.el.querySelector(".side"), align: "right", pass: () => !guideTakes(),
     say: () => "1行だけ聴くこともできます。太い数字に、カーソルをのせてください。",
     done: () => { const on = !scene && current && !audio.paused; if (on) guideHeard = true; return guideHeard && !on; } },
   { typed: true, at: () => guideRow.el.querySelector(".text"),
@@ -40,7 +40,7 @@ const GUIDE = [
   { typed: true, at: () => (rows[focusedIndex()] || guideRow).el.querySelector(".text"),
     say: () => spoken().length > guideFrom.count ? "続きのセリフを書いてください。" : "行を足しましょう。セリフの終わりで Enter を押してください。",
     done: () => spoken().filter(wordsOf).length > guideFrom.written },
-  { at: () => guideRow.el.querySelector(".side"), prep: true, pass: () => !state.auto && !guideTakes(),
+  { at: () => guideRow.el.querySelector(".side"), align: "right", prep: true, pass: () => !state.auto && !guideTakes(),
     say: () => guideTakes() ? "声ができました。聴きくらべて、気に入った数字を押してください。"
       : (lineState(rows.indexOf(guideRow)) || {}).error ? "声を作れませんでした。" : "声を作っています。",
     done: () => guideChose },

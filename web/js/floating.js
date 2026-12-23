@@ -43,8 +43,8 @@ function pressedElsewhere(e) {
   if (!e.target.closest("#selbar") && !$("selbar").hidden && $("selbar").classList.contains("asking")) {
     closeSelbar(!!(selTarget && selTarget.row.el.contains(e.target)));
   }
-  // The portrait, the volume and 並べ替え open and close their own.
-  if (e.target.closest("#pop, .menu, .submenu, #selbar, #p-avatar, #tl-master, .v-sort")) return;
+  // These open and close their own: a second press on them closes it.
+  if (e.target.closest("#pop, .menu, .submenu, #selbar, #p-avatar, #tl-master, .v-sort, #gen, #p-model")) return;
   if (floating()) hidePop();
 }
 document.addEventListener("mousedown", pressedElsewhere);
