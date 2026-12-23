@@ -609,7 +609,7 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
 .tl-thumb .e.r::after { right: 4px; }
 .tl-bar:hover .tl-thumb .e::after, .tl-thumb.held .e::after { opacity: .9; }
 .tl-body { display: flex; height: var(--tl-h, 232px); min-height: 0; flex-shrink: 0; }
-.tl-lanes { flex: 1; min-width: 0; display: flex; height: 100%; overflow-y: auto; overflow-x: hidden; }
+.tl-lanes { flex: 1; min-width: 0; display: flex; height: 100%; overflow-y: auto; overflow-x: hidden; scrollbar-gutter: stable; }
 .tl-names { width: calc(var(--words) - var(--tl-lead)); flex-shrink: 0; align-self: flex-start; padding-top: 40px; }
 .tl-names .lane { position: relative; height: 44px; display: flex; align-items: center; gap: 2px; padding-right: 8px; font-size: 12px; font-weight: 500; white-space: nowrap; }
 .tl-names .av { margin-right: 6px; }
@@ -664,6 +664,8 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
 /* Under the lanes: where a sound is dropped to make a new one. Held over it: where it will go. */
 .tl-drop-hint { position: absolute; padding-left: 8px; height: 36px; display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--faint); pointer-events: none; white-space: nowrap; }
 #timeline.dropping:not(.dropping-video) .tl-drop-hint { color: var(--blue); }
+/* The place it goes to is shown there instead. */
+.tl-canvas:has(> .tl-ghost) .tl-drop-hint { visibility: hidden; }
 .tl-ghost { position: absolute; width: 96px; height: 36px; border-radius: 6px; padding: 0 8px; font-size: 11px; line-height: 36px; font-weight: 500; color: var(--blue); background: var(--blue-bg); opacity: .85; pointer-events: none; z-index: 5; white-space: nowrap; }
 /* The part between IN and OUT: a tint over the timeline, under the clips; a bracket at each end, held by
    a wider strip around it. */
