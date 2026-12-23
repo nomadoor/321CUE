@@ -355,7 +355,7 @@ function paintPerson(fillInputs) {
     $("p-own-dir").value = own.dir;
     $("p-own-text").value = own.text;
   }
-  markVoiceWords();
+  for (const b of $("p-words").children) b.disabled = capOff;
   paintMake();
   const lines = p.used.reduce((n, x) => n + x.lines, 0);
   paintPrep($("p-prep"), h);
@@ -819,9 +819,9 @@ $("p-delete").onclick = async () => {
   if (!confirm(`「${person.name}」を削除しますか？\n声のファイルは保管され、台本の行もそのまま残ります。`)) return;
   if (await api("DELETE", personApi(person.name))) location.hash = "#/people";
 };
-// Help with writing the voice: words under the field, by kind, in the order Irodori's guide
+// Help with writing the voice: words to put in the field, by kind, in the order Irodori's guide
 // (docs/inference.md, "Voice caption") names them by weight. How it is spoken (feelings, pace) is
-// not the voice's, and is left out, as the guide asks. [what stands on the button, what is written].
+// not the voice's, and is left out, as the guide asks. [what stands in the menu, what is written].
 const VOICE_WORDS = [
   ["性別", ["女性", "男性", "中性的"].map(w => [w, w])],
   ["年齢", ["子ども", "若い", "大人", "中年", "年配"].map(w => [w, w])],
@@ -840,9 +840,19 @@ function whoWord(sex, age) {
 const VOICE_KIND = new Map(VOICE_WORDS.slice(2).flatMap(([kind, ws], k) => ws.map(([b, w]) => [w, { at: k + 2, on: { [kind]: b } }])));
 for (const [sex] of [[""], ...VOICE_WORDS[0][1]]) for (const [age] of [[""], ...VOICE_WORDS[1][1]]) if (sex || age) VOICE_KIND.set(whoWord(sex, age), { at: 1, on: { 性別: sex, 年齢: age } });
 const CAPTION_SEP = /([、。,，\s]+)/;
+// A 性別 inside a sentence written by hand: 二十代の女性の声.
+const SEX_BY_HAND = /(女性|男性|少女|少年)(の?)/, SEX_OF = { 女性: "女性", 少女: "女性", 男性: "男性", 少年: "男性" };
+const sexByHand = text => !text.split(CAPTION_SEP).some(w => VOICE_KIND.has(w) && VOICE_KIND.get(w).at === 1) && text.match(SEX_BY_HAND);
+// The words standing in a description, each as "kind word".
+function voiceWordsIn(text) {
+  const own = sexByHand(text);
+  return new Set([...(own ? [`性別 ${SEX_OF[own[1]]}`] : []), ...text.split(CAPTION_SEP).flatMap(w => (VOICE_KIND.has(w) ? Object.entries(VOICE_KIND.get(w).on).map(x => x.join(" ")) : []))]);
+}
 // The description with a button pressed: its word put in its kind's place, or taken out if it is
 // there. A voice has one 性別, one 年齢 and one 高さ, so another takes the place of the one there.
 function pressVoiceWord(text, kind, button) {
+  // Written by hand, it is changed where it stands, and never taken out of its sentence.
+  if (kind === "性別" && sexByHand(text)) return text.replace(SEX_BY_HAND, (all, word, no) => (SEX_OF[word] === button ? all : button === "中性的" ? (no ? "中性的な" : "中性的な声") : whoWord(button, word.startsWith("少") ? "子ども" : "") + no));
   const parts = text.trim().split(CAPTION_SEP), find = f => parts.findIndex(w => VOICE_KIND.has(w) && f(VOICE_KIND.get(w)));
   let at, word, k;
   if (kind === "性別" || kind === "年齢") {
@@ -869,27 +879,33 @@ function pressVoiceWord(text, kind, button) {
   return parts.join("");
 }
 // ^ tools/voice_words_check.mjs reads down to here.
+// A kind to a button at the foot of the field; its words in a menu under it, those written ticked.
 for (const [kind, ws] of VOICE_WORDS) {
-  const r = el("div", "vw");
-  r.setAttribute("role", "group");
-  r.setAttribute("aria-label", kind);
-  r.append(el("span", "", kind), ...ws.map(([button]) => {
-    const b = el("button", "", button);
-    b.dataset.kind = kind;
-    // The caret stays in the field.
-    b.onmousedown = e => e.preventDefault();
-    b.onclick = () => { $("p-caption").value = pressVoiceWord($("p-caption").value, kind, button); captionWritten(); savePersonFields(); };
-    return b;
-  }));
-  $("p-words").append(r);
-}
-// The buttons whose words stand in the description are lit.
-function markVoiceWords() {
-  const on = $("p-caption").value.split(CAPTION_SEP).flatMap(w => (VOICE_KIND.has(w) ? Object.entries(VOICE_KIND.get(w).on).map(String) : []));
-  for (const b of $("p-words").querySelectorAll("button")) {
-    b.setAttribute("aria-pressed", on.includes(`${b.dataset.kind},${b.textContent}`));
-    b.disabled = $("p-caption").disabled;
-  }
+  const b = el("button");
+  b.innerHTML = svg("plus") + kind;
+  b.setAttribute("aria-haspopup", "menu");
+  // The caret stays in the field.
+  b.onmousedown = e => e.preventDefault();
+  b.onclick = () => {
+    const open = document.querySelector(".menu");
+    hidePop();
+    if (open && open.of === b) return;
+    const fill = menu => {
+      const on = voiceWordsIn($("p-caption").value);
+      menu.replaceChildren();
+      for (const [word] of ws) opt(menu, word, () => {
+        $("p-caption").value = pressVoiceWord($("p-caption").value, kind, word);
+        captionWritten();
+        savePersonFields();
+        // Of 響き and 質感 there can be several.
+        if (kind === "響き" || kind === "質感") fill(menu); else hidePop();
+      }, { tick: on.has(`${kind} ${word}`) });
+    };
+    const menu = showMenu(b.getBoundingClientRect(), fill);
+    menu.of = b;
+    menu.onmousedown = e => e.preventDefault();
+  };
+  $("p-words").append(b);
 }
 function captionWritten() {
   makeError = "";

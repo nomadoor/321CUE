@@ -234,12 +234,11 @@
           <div class="from-box">
             <div class="seg how" id="p-how" role="tablist" aria-label="声の作り方"><button role="tab" data-how="words"><svg class="ic"><use href="#i-pencil"/></svg>テキストから作る</button><button role="tab" data-how="audio"><svg class="ic"><use href="#i-wave"/></svg>音声から作る</button></div>
             <div class="from" id="p-by-words">
-              <textarea id="p-caption" aria-label="声の特徴" placeholder="どんな声か書いてください。下の言葉を押しても書けます"></textarea>
-              <div id="p-words"></div>
-              <div class="from-foot"><button id="p-model" class="pick" aria-haspopup="menu"></button><button id="p-make" class="btn"></button></div>
+              <textarea id="p-caption" aria-label="声の特徴" placeholder="どんな声か書いてください（例：落ち着いた低い声の、年配の男性）"></textarea>
+              <div class="from-foot"><div id="p-words"></div><button id="p-model" class="pick" aria-haspopup="menu"></button><button id="p-make" class="btn"></button></div>
             </div>
             <div class="from" id="p-by-audio">
-              <div class="from-say"><svg class="ic"><use href="#i-wave"/></svg>音声ファイルをここにドロップ<span class="note">話者1人、120秒まで</span></div>
+              <div class="from-say"><span><svg class="ic"><use href="#i-wave"/></svg>音声ファイルをここにドロップ</span><span class="note">話者1人、120秒まで</span></div>
               <div class="from-foot"><button id="p-own-swap" class="btn"><svg class="ic"><use href="#i-upload"/></svg>ファイルを選択</button><input type="file" id="p-audio-file" accept="audio/*,video/*" hidden></div>
             </div>
           </div>
