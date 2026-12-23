@@ -162,6 +162,14 @@ mod view {
                             Ask::Open { .. } | Ask::End => {}
                         }
                     }
+                    // Pressed in the Dock while it is put away there.
+                    #[cfg(target_os = "macos")]
+                    Event::Reopen { .. } => {
+                        if let Some(s) = &shown {
+                            s.frame.set_minimized(false);
+                            s.frame.set_focus();
+                        }
+                    }
                     Event::WindowEvent { event: WindowEvent::CloseRequested, .. } => {
                         if let Some(s) = &mut shown { s.close() }
                     }

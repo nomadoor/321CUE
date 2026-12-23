@@ -368,7 +368,11 @@ impl Worker {
                 let mut voices = self.voices.lock().await;
                 if !voices.contains(&name) {
                     let mut rx = self.send(json!({ "type": "add_voice", "name": name, "path": native(Path::new(path), self.wsl) })).await?;
-                    Self::finish(&mut rx).await?;
+                    match Self::finish(&mut rx).await {
+                        // Asked before by a line given up while it was being read.
+                        Err(GenError::UnsupportedInput(e) | GenError::GenerationFailed(e)) if e.contains("already a voice") => {}
+                        r => drop(r?),
+                    }
                     voices.insert(name.clone());
                 }
                 name

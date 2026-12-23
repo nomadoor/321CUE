@@ -30,6 +30,9 @@ pub struct Config {
     pub always_manual: bool,
     /// Turns acting words into what the backend reads.
     pub acting: Arc<Acting>,
+    /// Tells the pages that something changed. One for the whole run, so a page goes on hearing
+    /// when the open script is opened again.
+    pub changed: broadcast::Sender<()>,
 }
 
 #[derive(Clone)]
@@ -79,6 +82,10 @@ struct Inner {
     /// Whether words outside the palette could be turned at the last check.
     acting_ready: bool,
     ref_hash_cache: HashMap<PathBuf, (SystemTime, String)>,
+    /// The script as another program left it at the last look, until it is the same twice.
+    seen: Option<String>,
+    /// How often the engine went down while making a take.
+    downs: HashMap<(String, u64), u32>,
 }
 
 pub struct Engine {
@@ -334,7 +341,7 @@ impl Engine {
         }
         let text = read_script(&cfg.script)
             .with_context(|| format!("台本を読み込めません: {}", cfg.script.display()))?;
-        let (changed, _) = broadcast::channel(64);
+        let changed = cfg.changed.clone();
         let personas = cfg.personas.clone();
         let e = Arc::new(Engine {
             cfg,
@@ -346,7 +353,7 @@ impl Engine {
             closed: AtomicBool::new(false),
             holds: Default::default(),
         });
-        let sc = e.read_sidecar();
+        let sc = e.read_sidecar()?;
         {
             let mut g = e.inner.lock().unwrap();
             let lines = dialogue_raws(&g.text);
@@ -372,11 +379,20 @@ impl Engine {
         self.dir().join(format!("{}.json", self.stem()))
     }
 
-    fn read_sidecar(&self) -> Sidecar {
-        std::fs::read(self.sidecar_path())
-            .ok()
-            .and_then(|b| serde_json::from_slice(&b).ok())
-            .unwrap_or_default()
+    fn read_sidecar(&self) -> Result<Sidecar> {
+        let p = self.sidecar_path();
+        let b = match std::fs::read(&p) {
+            Ok(b) => b,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Sidecar::default()),
+            Err(e) => return Err(e).with_context(|| format!("{} を読み込めません", p.display())),
+        };
+        serde_json::from_slice(&b).or_else(|e| {
+            // The next change writes a new one: what cannot be read is put aside, not lost.
+            let aside = p.with_extension("json.broken");
+            eprintln!("{} を読み取れません（{e}）。{} に残します", p.display(), aside.display());
+            std::fs::rename(&p, aside)?;
+            Ok(Sidecar::default())
+        })
     }
 
     fn save_sidecar(&self, g: &Inner) -> Result<()> {
@@ -435,14 +451,33 @@ impl Engine {
         json!({ "script": self.cfg.script, "version": version, "text": text, "changed_since_agent": since })
     }
 
-    /// Called by the watcher: pick up edits made outside the UI.
-    pub fn reload_if_changed(&self) {
+    /// Called by the watcher: pick up edits made outside the UI, once they are the same at two looks.
+    /// A file being written may be seen empty or cut short, and the lines' choices would go with it.
+    pub fn reload_when_settled(&self) {
         let Ok(text) = read_script(&self.cfg.script) else { return };
         {
             let mut g = self.inner.lock().unwrap();
             if text == g.text {
+                g.seen = None;
                 return;
             }
+            if g.seen.as_ref() != Some(&text) {
+                g.seen = Some(text);
+                return;
+            }
+        }
+        self.reload_if_changed();
+    }
+
+    pub fn reload_if_changed(&self) {
+        let Ok(text) = read_script(&self.cfg.script) else { return };
+        {
+            let mut g = self.inner.lock().unwrap();
+            // Empty all at once: more likely being written (`reload_when_settled` takes it if it stays so).
+            if text == g.text || (text.is_empty() && g.seen.as_ref() != Some(&text)) {
+                return;
+            }
+            g.seen = None;
             self.apply_text(&mut g, text);
         }
         self.reconcile();
@@ -468,6 +503,13 @@ impl Engine {
                 .and_then(|l| self.request_for(&mut g, &l).ok())
                 .map(|(req, _)| Self::key_of(&req));
             let e = g.sidecar.get_mut(dialogue).context("no such line")?;
+            // A line put in above meanwhile makes the number another line's: its takes are not this one's.
+            if let (Some(t), Some(key)) = (&take, &key) {
+                let of = |x: &str| x.split('/').next().unwrap_or_default().to_string();
+                if of(t) != *key && ![&e.take, &e.old].into_iter().flatten().any(|x| of(x) == of(t)) {
+                    anyhow::bail!("このテイクは、このセリフのものではありません");
+                }
+            }
             if let (Some(prev), Some(key)) = (&e.take, &key) {
                 if !prev.starts_with(&format!("{key}/")) && take.as_ref() != Some(prev) {
                     e.old = Some(prev.clone());
@@ -594,11 +636,10 @@ impl Engine {
         Ok(())
     }
 
-    /// A file of a sound, by its path relative to the script's folder, if it is in `<台本>.media/`.
+    /// A file of a sound, by its path relative to the script's folder, if it is in a `<台本>.media/`
+    /// there: this script's, or that of the name it had, or of the one it was copied from.
     pub fn media_path(&self, rel: &str) -> Option<PathBuf> {
-        let base = format!("{}.media/", self.stem());
-        let name = rel.strip_prefix(&base)?;
-        if name.is_empty() || name.contains('/') || name.contains('\\') || name.starts_with('.') {
+        if !is_media(rel) {
             return None;
         }
         let p = self.dir().join(rel);
@@ -637,14 +678,28 @@ impl Engine {
     /// Take away the takes no line uses: of lines that are gone or changed, the ones not adopted,
     /// and every one redone away. `dry`: only count them. Returns (takes, files, bytes).
     pub fn cleanup(&self, dry: bool) -> Result<(usize, usize, u64)> {
-        let (adopted, wanted): (HashSet<String>, HashSet<String>) = {
-            let g = self.inner.lock().unwrap();
+        let (adopted, wanted, unsure): (HashSet<String>, HashSet<String>, Vec<Vec<String>>) = {
+            let mut g = self.inner.lock().unwrap();
             // Which takes belong to the lines now is known only from what would be sent,
             // and that needs the backend. Without it, every take would look unused.
             if !g.health.as_ref().is_some_and(|h| h.ok || h.switchable) {
                 anyhow::bail!("音声エンジンが動いていないため、使われていないテイクを判別できません。接続してから、もう一度お試しください");
             }
-            (g.sidecar.iter().filter_map(|e| e.take.clone()).collect(), g.wanted.clone())
+            // Lines whose takes cannot be told now (the persona's voice is missing, their acting cannot be
+            // turned yet): takes that say their words are left.
+            let text = g.text.clone();
+            let unsure = script::parse(&text)
+                .iter()
+                .filter(|l| l.kind == Kind::Dialogue && self.request_for(&mut g, l).is_err_and(|why| !why.is_empty()))
+                .map(|l| script::segments(&l.body).iter().map(|s| s.spoken().trim().to_string()).filter(|s| !s.is_empty()).collect())
+                .collect();
+            (g.sidecar.iter().flat_map(|e| [e.take.clone(), e.old.clone()]).flatten().collect(), g.wanted.clone(), unsure)
+        };
+        let says = |key_dir: &Path, words: &Vec<String>| {
+            let made = std::fs::read_dir(key_dir).into_iter().flatten().flatten().map(|f| f.path()).find(|f| f.extension().is_some_and(|x| x == "json"));
+            let Some(v) = made.and_then(|f| std::fs::read(f).ok()).and_then(|b| serde_json::from_slice::<Value>(&b).ok()) else { return false };
+            let mut rest = v["request"]["input"].as_str().unwrap_or_default();
+            words.iter().all(|w| rest.find(w.as_str()).map(|i| rest = &rest[i + w.len()..]).is_some())
         };
         let mut takes = 0;
         let mut files = 0;
@@ -670,7 +725,7 @@ impl Engine {
             if discarded.exists() {
                 gone(&discarded)?;
             }
-            if wanted.contains(&key) {
+            if wanted.contains(&key) || unsure.iter().any(|w| says(&d, w)) {
                 continue;
             }
             let mut kept = 0;
@@ -888,7 +943,7 @@ impl Engine {
         }
         let file = format!("{}.wav", Self::key_of(&req));
         let path = self.personas.dir.join(format!("{name}.trial")).join(&file);
-        Ok((req, path, format!("/personas/{name}.trial/{file}")))
+        Ok((req, path, format!("/personas/{}.trial/{file}", crate::persona::in_url(name))))
     }
 
     /// The address of a trial line already made, if it is.
@@ -1183,6 +1238,22 @@ impl Engine {
         if pairs.iter().any(|(_, to)| to.exists()) {
             anyhow::bail!("移動先に「{stem}」という台本がすでにあります");
         }
+        // Its sounds and video come along: put there first, and taken from here last, unless another
+        // script here uses them too (a copy does).
+        let media: Vec<String> = media_of(&dir.join(format!("{stem}.json"))).into_iter().filter(|f| dir.join(f).is_file()).collect();
+        let len = |p: &Path| std::fs::metadata(p).map(|m| m.len()).ok();
+        for f in &media {
+            let (from, to) = (dir.join(f), to_dir.join(f));
+            // shortcut: told apart by their lengths alone (a video is long to read); by their bytes if two ever meet.
+            if to.exists() && len(&to) != len(&from) {
+                anyhow::bail!("移動先に「{f}」という別のファイルがすでにあります");
+            }
+            if !to.exists() {
+                std::fs::create_dir_all(to.parent().unwrap())
+                    .and_then(|_| std::fs::hard_link(&from, &to).or_else(|_| std::fs::copy(&from, &to).map(drop)))
+                    .with_context(|| format!("{} を移動できません", from.display()))?;
+            }
+        }
         for (k, (from, to)) in pairs.iter().enumerate() {
             if let Err(e) = std::fs::rename(from, to) {
                 for (f, t) in pairs[..k].iter().rev() {
@@ -1190,6 +1261,12 @@ impl Engine {
                 }
                 return Err(e).with_context(|| format!("{} を移動できません", from.display()));
             }
+        }
+        let others: HashSet<String> = std::fs::read_dir(&dir).into_iter().flatten().flatten().map(|f| f.path()).filter(|f| f.extension().is_some_and(|x| x == "json")).flat_map(|f| media_of(&f)).collect();
+        for f in media.iter().filter(|f| !others.contains(*f)) {
+            let _ = std::fs::remove_file(dir.join(f));
+            // Only when nothing is left in it.
+            let _ = std::fs::remove_dir(dir.join(f).parent().unwrap());
         }
         Ok(to_dir.join(format!("{stem}.txt")))
     }
@@ -1345,8 +1422,16 @@ impl Engine {
             if let Err(GenError::BackendDown(_)) = &result {
                 {
                     let mut g = self.inner.lock().unwrap();
-                    g.running.remove(&(job.key.clone(), job.seed));
-                    if g.wanted.contains(&job.key) {
+                    let id = (job.key.clone(), job.seed);
+                    g.running.remove(&id);
+                    let downs = g.downs.entry(id).or_default();
+                    *downs += 1;
+                    // The built-in engine starts again each time: a take it goes down over twice is given up, and said.
+                    if *downs > 1 && self.backend.kind_of(&job.req.model) == "speech" {
+                        g.downs.remove(&(job.key.clone(), job.seed));
+                        let why = GenError::GenerationFailed("音声エンジンが、このセリフの生成中に2回止まりました".into());
+                        g.take_failures.entry(job.key.clone()).or_insert_with(|| (HashSet::new(), why)).0.insert(job.seed);
+                    } else if g.wanted.contains(&job.key) {
                         g.queue.push_front(job);
                     }
                 }
@@ -1385,6 +1470,7 @@ impl Engine {
             {
                 let mut g = self.inner.lock().unwrap();
                 g.running.remove(&(job.key.clone(), job.seed));
+                g.downs.remove(&(job.key.clone(), job.seed));
                 match outcome {
                     Err(e) => {
                         if let (GenError::UnsupportedInput(d), Some(who)) = (&e, &job.speaker) {
@@ -1608,7 +1694,9 @@ impl Engine {
         let mut end: Option<f64> = None;
         let tl = st.timeline.clone();
         // A lane's level as a factor; a muted lane, or one not soloed while another is, is silent.
-        let solo = tl.lanes.values().any(|l| l.solo);
+        // One left soloed on a lane that is gone does not count.
+        let here: HashSet<String> = st.lines.iter().filter(|l| l.line.kind == Kind::Dialogue).filter_map(|l| l.line.speaker.as_ref().map(|s| format!("@{s}"))).chain(tl.sounds.iter().map(|s| format!("s{}", s.lane))).collect();
+        let solo = tl.lanes.iter().any(|(k, l)| l.solo && here.contains(k));
         let level = |key: &str| {
             let l = tl.lanes.get(key).cloned().unwrap_or_default();
             if l.mute || (solo && !l.solo) { 0.0 } else { db(l.gain) }
@@ -1647,9 +1735,12 @@ impl Engine {
         }
         // The sounds that are not in the script, on lanes of their own.
         let mut extra = Vec::new();
+        let mut missing_sounds = Vec::new();
         for snd in &tl.sounds {
-            let Some(file) = self.media_path(&snd.file) else { continue };
-            let Ok(b) = std::fs::read(&file) else { continue };
+            let Some((file, b)) = self.media_path(&snd.file).and_then(|f| std::fs::read(&f).ok().map(|b| (f, b))) else {
+                missing_sounds.push(snd.name.clone());
+                continue;
+            };
             let (rate, channels) = crate::export::read_wav(&b).map(|(f, _)| (f.rate, f.channels)).unwrap_or((48_000, 2));
             extra.push(crate::export::Clip { speaker: format!("音{}", snd.lane + 1), text: snd.name.clone(), file, start: snd.start, seconds: snd.len, rate, from: snd.from, total: snd.seconds, channels });
             parts.push(crate::export::Part { wav: b, start: snd.start, from: snd.from, len: Some(snd.len), gain: db(snd.gain) * level(&format!("s{}", snd.lane)), fade_in: snd.fade_in, fade_out: snd.fade_out });
@@ -1680,6 +1771,7 @@ impl Engine {
             seconds: backend::wav_seconds(&wav).unwrap_or(0.0),
             lines,
             missing,
+            missing_sounds,
             turned_down: (turned_down < 1.0).then(|| (20.0 * (turned_down as f64).log10() * 10.0).round() / 10.0),
         })
     }
@@ -1716,12 +1808,35 @@ impl Engine {
                     e.line = r.clone();
                 }
             }
+            rename_lane(&mut g.lanes, old, new);
             write_atomic(&self.cfg.script, text.as_bytes())?;
             self.apply_text(&mut g, text);
         }
         self.reconcile();
         Ok(n)
     }
+}
+
+/// A speaker's lane goes on under the new name, with its level.
+fn rename_lane(lanes: &mut std::collections::BTreeMap<String, sidecar::Lane>, old: &str, new: &str) {
+    if let Some(l) = lanes.remove(&format!("@{old}")) {
+        lanes.insert(format!("@{new}"), l);
+    }
+}
+
+/// Whether a path of a sidecar's is a file right in a `<台本>.media/` beside the script.
+fn is_media(rel: &str) -> bool {
+    let plain = |s: &str| !s.is_empty() && !s.starts_with('.') && !s.contains(['/', '\\']);
+    rel.split_once('/').is_some_and(|(dir, file)| dir.strip_suffix(".media").is_some_and(plain) && plain(file))
+}
+
+/// The sounds and the video a sidecar names, relative to its folder.
+fn media_of(side: &Path) -> Vec<String> {
+    let sc: Sidecar = std::fs::read(side).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+    let mut v: Vec<String> = sc.sounds.into_iter().map(|s| s.file).chain(sc.video).filter(|f| is_media(f)).collect();
+    v.sort();
+    v.dedup();
+    v
 }
 
 /// A name made safe to be part of a file name on Windows too.
@@ -1770,6 +1885,7 @@ pub fn rename_speaker_in_file(script: &Path, old: &str, new: &str) -> Result<usi
                 e.line = r.clone();
             }
         }
+        rename_lane(&mut sc.lanes, old, new);
         let mut s = serde_json::to_string_pretty(&sc)?;
         s.push('\n');
         write_atomic(&side, s.as_bytes())?;
@@ -1787,6 +1903,8 @@ pub struct Exported {
     pub lines: usize,
     /// Dialogue lines with no take yet; left out of the file.
     pub missing: Vec<String>,
+    /// Sounds whose file is not there; left out too.
+    pub missing_sounds: Vec<String>,
     /// How many dB the whole was turned down so as not to go past full scale, if it was.
     pub turned_down: Option<f64>,
 }
@@ -1862,6 +1980,33 @@ mod rename_tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// Sounds are named from the script's folder, by the name the script had when they were put in.
+    #[test]
+    fn sounds_go_with_a_script_that_is_moved_and_stay_for_its_copy() {
+        let dir = std::env::temp_dir().join(format!("321cue-media-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("話.media")).unwrap();
+        std::fs::create_dir_all(dir.join("奥")).unwrap();
+        let sound = |f: &str| format!(r#"{{"id":"1","file":"{f}","name":"雨","seconds":1,"lane":0,"start":0,"from":0,"len":1}}"#);
+        std::fs::write(dir.join("話.txt"), "@A やあ\n").unwrap();
+        std::fs::write(dir.join("話.json"), format!(r#"{{"version":1,"lines":[],"sounds":[{}]}}"#, sound("話.media/雨.wav"))).unwrap();
+        std::fs::write(dir.join("話.media/雨.wav"), "rain").unwrap();
+
+        let copy = Engine::copy_files(&dir.join("話.txt")).unwrap();
+        let moved = Engine::move_files(&dir.join("話.txt"), &dir.join("奥")).unwrap();
+        assert_eq!(std::fs::read_to_string(dir.join("奥/話.media/雨.wav")).unwrap(), "rain");
+        assert!(dir.join("話.media/雨.wav").exists(), "the copy still uses it");
+        Engine::rename_files(&moved, "別").unwrap();
+        Engine::move_files(&copy, &dir.join("奥")).unwrap();
+        assert!(!dir.join("話.media").exists(), "the last one takes it along");
+        assert_eq!(media_of(&dir.join("奥/別.json")), ["話.media/雨.wav"]);
+        assert!(is_media("話.media/雨.wav"));
+        for f in ["../話.media/雨.wav", "話.media/../話.txt", "話.media/.x", ".media/x", "話.txt", "/etc/passwd", "話.media/a\\b"] {
+            assert!(!is_media(f), "{f}");
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     #[test]
     fn renaming_a_speaker_in_a_closed_script_keeps_its_adoptions() {
         let dir = std::env::temp_dir().join(format!("321cue-speaker-{}", std::process::id()));
@@ -1869,12 +2014,13 @@ mod rename_tests {
         std::fs::create_dir_all(&dir).unwrap();
         let txt = dir.join("第2話.txt");
         std::fs::write(&txt, "# 駅\n@あいこ やあ\n@レン おう\n").unwrap();
-        std::fs::write(dir.join("第2話.json"), r#"{"version":1,"lines":[{"line":"@あいこ やあ","take":"k/1"},{"line":"@レン おう"}]}"#).unwrap();
+        std::fs::write(dir.join("第2話.json"), r#"{"version":1,"lines":[{"line":"@あいこ やあ","take":"k/1"},{"line":"@レン おう"}],"lanes":{"@あいこ":{"gain":-3}}}"#).unwrap();
 
         assert_eq!(rename_speaker_in_file(&txt, "あいこ", "愛子").unwrap(), 1);
         assert_eq!(std::fs::read_to_string(&txt).unwrap(), "# 駅\n@愛子 やあ\n@レン おう\n");
         let sc: Sidecar = serde_json::from_slice(&std::fs::read(dir.join("第2話.json")).unwrap()).unwrap();
         assert_eq!(sc.lines[0], Entry { line: "@愛子 やあ".into(), take: Some("k/1".into()), ..Default::default() });
+        assert_eq!(sc.lanes["@愛子"].gain, -3.0);
         assert_eq!(rename_speaker_in_file(&txt, "いない人", "x").unwrap(), 0);
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -1997,6 +2143,7 @@ mod model_tests {
             auto: Arc::new(AtomicBool::new(false)),
             always_manual: false,
             acting: Acting::new(crate::embed::Embeddings::off()),
+            changed: broadcast::channel(64).0,
         };
         (dir.clone(), Engine::new(cfg, Arc::new(Backend::mock())).unwrap())
     }
@@ -2129,6 +2276,70 @@ mod model_tests {
         e.close();
         assert_eq!(order[0], 4, "the cursor's line first: {order:?}");
         assert!(order[1] == 3 || order[1] == 5, "then a line next to it: {order:?}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Another editor empties a file before it writes it: the takes chosen are not lost to that moment.
+    #[tokio::test]
+    async fn a_script_half_written_is_not_taken_in() {
+        let (dir, e) = setup("half", 1);
+        let txt = dir.join("話.txt");
+        let whole = std::fs::read_to_string(&txt).unwrap();
+        e.refresh_health().await;
+        e.adopt(0, Some("k/1".into())).expect_err("no take of this line");
+        e.set_gap(1, Some(2.0)).unwrap();
+        for half in ["", "@A こん"] {
+            std::fs::write(&txt, half).unwrap();
+            e.reload_when_settled();
+            assert_eq!(e.state().text, whole);
+            std::fs::write(&txt, &whole).unwrap();
+            e.reload_when_settled();
+        }
+        assert_eq!(e.state().timeline.lines[1].gap, Some(2.0));
+        // Left so, it is what the person wants.
+        std::fs::write(&txt, "").unwrap();
+        e.reload_when_settled();
+        e.reload_when_settled();
+        assert_eq!(e.state().text, "");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn choices_that_cannot_be_read_are_put_aside_not_written_over() {
+        let (dir, e) = setup("broken", 1);
+        std::fs::write(dir.join("話.json"), "{ \"lines\": [").unwrap();
+        let cfg = Config { script: dir.join("話.txt"), personas: e.personas.clone(), takes_per_line: 1, workers: 1, auto: Default::default(), always_manual: false, acting: Acting::new(crate::embed::Embeddings::off()), changed: broadcast::channel(1).0 };
+        let e = Engine::new(cfg, Arc::new(Backend::mock())).unwrap();
+        e.set_gap(1, Some(2.0)).unwrap();
+        assert_eq!(std::fs::read_to_string(dir.join("話.json.broken")).unwrap(), "{ \"lines\": [");
+        assert!(std::fs::read_to_string(dir.join("話.json")).unwrap().contains("2.0"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A speaker soloed, then taken out of the script: the others are heard.
+    #[tokio::test]
+    async fn a_solo_on_a_lane_that_is_gone_silences_nothing() {
+        let (dir, e) = setup("solo", 1);
+        e.refresh_health().await;
+        e.reconcile();
+        for k in e.state().lines.iter().filter_map(|l| l.key.clone()) {
+            std::fs::create_dir_all(e.takes_dir().join(&k)).unwrap();
+            std::fs::write(e.takes_dir().join(&k).join("1.wav"), backend::wav_bytes(&[0, 32].repeat(2400), 24_000)).unwrap();
+        }
+        let heard = |e: &Engine| {
+            let b = std::fs::read(e.export(Some((false, &dir))).unwrap().path).unwrap();
+            b[b.len() - 200..].iter().any(|x| *x != 0)
+        };
+        let solo = |who: &str| {
+            let mut g = e.inner.lock().unwrap();
+            g.lanes.clear();
+            g.lanes.insert(who.into(), sidecar::Lane { solo: true, ..Default::default() });
+        };
+        // The last line is A's.
+        solo("@B");
+        assert!(!heard(&e));
+        solo("@いない人");
+        assert!(heard(&e));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

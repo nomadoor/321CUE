@@ -100,6 +100,8 @@ struct Settings {
     /// The folder the sidebar tree starts at. Changed from the settings page.
     root: std::sync::RwLock<PathBuf>,
     acting: Arc<acting::Acting>,
+    /// Tells the pages that something changed, whichever script is open.
+    changed: tokio::sync::broadcast::Sender<()>,
 }
 
 impl Hub {
@@ -129,7 +131,7 @@ impl Settings {
         let script: PathBuf = script.components().collect();
         let path = script.clone();
         let engine = Engine::new(
-            Config { script, personas: self.personas(), takes_per_line: self.takes.load(std::sync::atomic::Ordering::Relaxed), workers: self.workers, auto: self.auto.clone(), always_manual: self.always_manual(), acting: self.acting.clone() },
+            Config { script, personas: self.personas(), takes_per_line: self.takes.load(std::sync::atomic::Ordering::Relaxed), workers: self.workers, auto: self.auto.clone(), always_manual: self.always_manual(), acting: self.acting.clone(), changed: self.changed.clone() },
             self.backend(),
         )?;
         std::fs::create_dir_all(engine.takes_dir())?;
@@ -151,7 +153,7 @@ impl Settings {
             while !e.is_closed() {
                 tokio::time::sleep(Duration::from_millis(500)).await;
                 let e2 = e.clone();
-                let _ = tokio::task::spawn_blocking(move || e2.reload_if_changed()).await;
+                let _ = tokio::task::spawn_blocking(move || e2.reload_when_settled()).await;
             }
         });
         Ok(engine)
@@ -265,6 +267,7 @@ async fn run(args: Args, window: Option<window::Handle>) -> anyhow::Result<()> {
         data: data.clone(),
         root: std::sync::RwLock::new(root),
         acting: acting.clone(),
+        changed: tokio::sync::broadcast::channel(64).0,
     };
     let script_shown = script.clone();
     let engine = set.start(script)?;
@@ -312,7 +315,8 @@ async fn run(args: Args, window: Option<window::Handle>) -> anyhow::Result<()> {
         .route("/faces/{file}", get(face))
         .route("/mcp", post(mcp_post).get(|| async { StatusCode::METHOD_NOT_ALLOWED }))
         .route("/api/pin", post(set_pin))
-        .route("/api/sounds", post(put_sound))
+        // A song of some minutes, as the page sends it: a wav.
+        .route("/api/sounds", post(put_sound).layer(axum::extract::DefaultBodyLimit::max(1 << 30)))
         .route("/api/sounds/{id}", axum::routing::patch(patch_sound).delete(delete_sound))
         .route("/api/lane", post(set_lane))
         .route("/api/linegain", post(set_line_gain))
@@ -334,7 +338,7 @@ async fn run(args: Args, window: Option<window::Handle>) -> anyhow::Result<()> {
         .route("/api/search", get(search))
         .route("/takes/{*path}", get(take_file))
         .route("/api/acting", get(acting_candidates))
-        .nest_service("/personas", ServeDir::new(personas.clone()))
+        .nest("/personas", Router::new().fallback(persona_file))
         .layer(axum::middleware::from_fn(local_only))
         .with_state(hub.clone());
 
@@ -421,6 +425,9 @@ struct SaveBody {
     /// Sent by an agent: on a line both changed, the person's stands.
     #[serde(default)]
     agent: bool,
+    /// The script the sender has open.
+    #[serde(default)]
+    path: Option<PathBuf>,
 }
 
 async fn read_script(State(h): State<App>) -> Response {
@@ -431,6 +438,18 @@ async fn read_script(State(h): State<App>) -> Response {
 async fn save_script(State(h): State<App>, Json(b): Json<SaveBody>) -> Response {
     let e = h.cur();
     let e2 = e.clone();
+    // Another script was opened (by an agent, in another tab) while a line was being written in the
+    // one before: the line goes into its own file, never into the script open now.
+    if let Some(p) = b.path.filter(|p| p != e.script_path()) {
+        let known = p.starts_with(h.set.root()) && p.extension().is_some_and(|x| x == "txt") && engine::read_script(&p).is_ok_and(|t| engine::version_of(&t) == b.base);
+        if !known {
+            return fail(StatusCode::CONFLICT, "台本がほかで書き換えられました");
+        }
+        return match engine::write_atomic(&p, b.text.as_bytes()) {
+            Ok(()) => Json(serde_json::json!({ "version": engine::version_of(&b.text), "merged": null, "lost": [] })).into_response(),
+            Err(err) => fail(StatusCode::INTERNAL_SERVER_ERROR, format!("{err:#}")),
+        };
+    }
     match tokio::task::spawn_blocking(move || e2.save_text(b.text, &b.base, b.agent)).await.unwrap() {
         Ok(Some(saved)) => Json(saved).into_response(),
         Ok(None) => (StatusCode::CONFLICT, "台本がほかで書き換えられました").into_response(),
@@ -496,9 +515,12 @@ fn make_backend(kind: &str, url: &str, data: &std::path::Path) -> anyhow::Result
 fn read_settings(data: &std::path::Path) -> serde_json::Value {
     std::fs::read(data.join("settings.json"))
         .ok()
-        .and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok())
-        .filter(|v| v.is_object())
+        .and_then(|b| settings_in(&b))
         .unwrap_or_else(|| serde_json::json!({}))
+}
+/// Windows' own editor may put a mark before the first letter.
+fn settings_in(b: &[u8]) -> Option<serde_json::Value> {
+    serde_json::from_slice::<serde_json::Value>(b.strip_prefix(b"\xef\xbb\xbf").unwrap_or(b)).ok().filter(|v| v.is_object())
 }
 
 /// A folder chosen on the settings page, if it is still there.
@@ -573,11 +595,18 @@ fn typed_dir(t: &str) -> Result<PathBuf, String> {
 }
 
 /// Sets one key of settings.json, keeping the others (the server commands, for instance).
+/// A file that cannot be read (a slip of a hand that edited it) is left as it is.
 fn write_setting(data: &std::path::Path, key: &str, value: serde_json::Value) -> std::io::Result<()> {
+    static ONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _one = ONE.lock().unwrap();
+    let p = data.join("settings.json");
+    if std::fs::read(&p).is_ok_and(|b| !b.is_empty() && settings_in(&b).is_none()) {
+        return Err(std::io::Error::other(format!("{} の内容を読み取れないため、設定を保存できません", p.display())));
+    }
     let mut v = read_settings(data);
     v[key] = value;
     std::fs::create_dir_all(data)?;
-    std::fs::write(data.join("settings.json"), serde_json::to_vec_pretty(&v).unwrap_or_default())
+    engine::write_atomic(&p, &serde_json::to_vec_pretty(&v).unwrap_or_default()).map_err(std::io::Error::other)
 }
 
 /// The sets of lines a persona is tried with. Editable in the settings; these are the defaults.
@@ -1024,7 +1053,8 @@ async fn persona_trials(State(h): State<App>, Path(name): Path<String>, Json(b):
 async fn persona_trial(State(h): State<App>, Path(name): Path<String>, Json(b): Json<TrialBody>) -> Response {
     let e = h.cur();
     if let Err(r) = check_name(&name) { return r; }
-    match e.trial(&name, b.seed, &b.direction, &b.text).await {
+    // Goes on though the page that asked is closed: left halfway, it would hold the queue for good.
+    match tokio::spawn(async move { e.trial(&name, b.seed, &b.direction, &b.text).await }).await.unwrap_or_else(|e| Err(e.to_string())) {
         Ok(url) => Json(serde_json::json!({ "url": url })).into_response(),
         Err(why) => fail(StatusCode::SERVICE_UNAVAILABLE, why),
     }
@@ -1119,25 +1149,28 @@ async fn persona_rename(State(h): State<App>, Path(name): Path<String>, Json(b):
     let e2 = e.clone();
     let root = h.set.root();
     // The open script, then every other script under the root: one persona, one name everywhere.
-    let r = tokio::task::spawn_blocking(move || -> anyhow::Result<(usize, usize)> {
+    let r = tokio::task::spawn_blocking(move || -> anyhow::Result<(usize, usize, Vec<String>)> {
         let mut lines = e2.rename_speaker(&name, &new)?;
+        let mut left = Vec::new();
         let mut scripts = usize::from(lines > 0);
         let open = e2.script_path().to_path_buf();
         for f in library::list(&root) {
-            let p = root.join(f);
+            let p = root.join(&f);
             if p == open {
                 continue;
             }
-            let n = engine::rename_speaker_in_file(&p, &name, &new)?;
+            // One that cannot be read (in another encoding, say) does not keep the name from the others.
+            let Ok(n) = engine::rename_speaker_in_file(&p, &name, &new) else { left.push(f); continue };
             lines += n;
             scripts += usize::from(n > 0);
         }
-        Ok((lines, scripts))
+        Ok((lines, scripts, left))
     })
     .await
     .unwrap();
+    e.personas_changed();
     match r {
-        Ok((lines, scripts)) => Json(serde_json::json!({ "lines": lines, "scripts": scripts })).into_response(),
+        Ok((lines, scripts, left)) => Json(serde_json::json!({ "lines": lines, "scripts": scripts, "left": left })).into_response(),
         Err(err) => fail(StatusCode::INTERNAL_SERVER_ERROR, format!("{err:#}")),
     }
 }
@@ -1853,7 +1886,9 @@ async fn trash_items(State(h): State<App>, Json(b): Json<TrashBody>) -> Response
             match library::list(&root).first() {
                 Some(f) => root.join(f),
                 None => {
-                    let p = root.join("無題.txt");
+                    // Not the name of what was just taken out: it could not be put back.
+                    let name = (1..).map(|k| if k == 1 { "無題.txt".to_string() } else { format!("無題{k}.txt") }).find(|n| !bin.join(n).exists() && !root.join(n).exists()).unwrap();
+                    let p = root.join(name);
                     let _ = std::fs::write(&p, "");
                     p
                 }
@@ -1952,6 +1987,14 @@ async fn open_script(State(h): State<App>, Json(b): Json<NameBody>) -> Response 
 
 /// A take, served as a file: the player can ask for a part of it (Range) and ask whether it changed
 /// (Last-Modified), so playing a take again does not read and send the whole file again.
+/// A persona's voice, candidate or picture, from the folder the personas are in now.
+async fn persona_file(State(h): State<App>, req: axum::extract::Request) -> Response {
+    match ServeDir::new(&h.set.personas().dir).try_call(req).await {
+        Ok(r) => r.into_response(),
+        Err(_) => StatusCode::NOT_FOUND.into_response(),
+    }
+}
+
 async fn take_file(State(h): State<App>, Path(path): Path<String>, req: axum::extract::Request) -> Response {
     if path.split('/').any(|p| p.is_empty() || p == "." || p == "..") || !path.ends_with(".wav") {
         return StatusCode::NOT_FOUND.into_response();
@@ -2006,6 +2049,23 @@ mod tests {
             }
         }
         assert!(seen.len() > 100);
+    }
+
+    #[test]
+    fn settings_that_cannot_be_read_are_not_written_over() {
+        let dir = std::env::temp_dir().join(format!("321cue-settings-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        write_setting(&dir, "takes", 3.into()).unwrap();
+        write_setting(&dir, "nsfw", false.into()).unwrap();
+        assert_eq!(read_settings(&dir), serde_json::json!({ "takes": 3, "nsfw": false }));
+        let p = dir.join("settings.json");
+        std::fs::write(&p, "\u{feff}{ \"takes\": 2 }").unwrap();
+        write_setting(&dir, "nsfw", true.into()).unwrap();
+        assert_eq!(read_settings(&dir), serde_json::json!({ "takes": 2, "nsfw": true }));
+        std::fs::write(&p, "{ \"takes\": 2, }").unwrap();
+        assert!(write_setting(&dir, "nsfw", true.into()).is_err());
+        assert_eq!(std::fs::read_to_string(&p).unwrap(), "{ \"takes\": 2, }");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
