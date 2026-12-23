@@ -352,7 +352,7 @@ function paintPerson(fillInputs) {
   if (fillInputs) {
     $("p-caption").value = p.voice_caption;
     [own.dir = "", own.text = ""] = p.free || [];
-    $("p-own-dir").value = own.dir;
+    paintOwnDir();
     $("p-own-text").value = own.text;
   }
   for (const b of $("p-words").children) b.disabled = capOff;
@@ -597,17 +597,38 @@ function saveOwn() {
 }
 // Written: what was made of the words before is not theirs any more. Once the hand rests, it is kept,
 // looked up, and spoken by the candidates.
-for (const x of ["p-own-dir", "p-own-text"]) {
-  $(x).oninput = () => {
-    if (!person || !ownCell) return;
-    own.dir = $("p-own-dir").value.trim();
-    own.text = $("p-own-text").value.replace(/\s*\n\s*/g, " ").trim();
-    ownCell.ask();
-    clearTimeout(ownWait);
-    ownWait = setTimeout(settleOwn, 400);
-  };
-  $(x).onkeydown = e => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); settleOwn(); ownCell.firstChild.click(); } };
+$("p-own-text").oninput = () => {
+  if (!person || !ownCell) return;
+  own.text = $("p-own-text").value.replace(/\s*\n\s*/g, " ").trim();
+  ownCell.ask();
+  clearTimeout(ownWait);
+  ownWait = setTimeout(settleOwn, 400);
+};
+$("p-own-text").onkeydown = e => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); settleOwn(); ownCell.firstChild.click(); } };
+// Its acting is shown and chosen as a script line's is, in the same window.
+function paintOwnDir() {
+  const b = $("p-own-dir");
+  if (own.dir) b.replaceChildren(actingName(own.dir));
+  else b.innerHTML = `${svg("plus")}演技`;
+  b.setAttribute("aria-label", own.dir ? `演技：${own.dir}` : "演技を付ける");
 }
+loadPalette("acting").then(paintOwnDir);
+// The press is kept from the page, which would close the window before a second press on this does.
+$("p-own-dir").onmousedown = e => { e.preventDefault(); e.stopPropagation(); };
+$("p-own-dir").onclick = e => {
+  const b = $("p-own-dir"), open = selbar.classList.contains("asking");
+  hidePop();
+  closeSelbar(true);
+  if (open || !person) return;
+  const close = () => { closeSelbar(true); if (!e.detail) b.focus(); };
+  const done = label => { close(); own.dir = label; paintOwnDir(); ownCell.ask(); settleOwn(); };
+  selbar.textContent = "";
+  selbar.className = "asking picker";
+  // Around the acting and its words together, so the window covers neither.
+  const r = b.getBoundingClientRect();
+  selbar.anchor = { left: r.left + 6, right: r.right, top: r.top, bottom: $("p-own-text").getBoundingClientRect().bottom };
+  candidatePicker(selbar, "acting", "このセリフの演技", c => done(c.label), own.dir ? () => done("") : null, own.dir, { alone: true, onFree: done, onCancel: close, onBack: close });
+};
 function settleOwn() {
   if (!person) return;
   saveOwn();

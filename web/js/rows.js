@@ -454,16 +454,19 @@ function paintLineActing(row, p) {
   lab.classList.toggle("none", !p.acting);
   lab.textContent = "";
   if (!p.acting) { lab.appendChild(el("span", "in", "＋演技")); lab.title = ""; lab.classList.remove("err"); return; }
-  // As written, put together or not (得意げに、早口で): one name, its dot the first one's colour.
   const conv = state && state.acting && state.acting.acting;
   const known = !!conv && (conv[p.acting] || splitActing(p.acting).every(w => pickedGroup.has(w)));
-  const g = actingGroup(p.acting) || actingGroup(splitActing(p.acting)[0]);
-  const inner = lab.appendChild(el("span", "in"));
-  const one = inner.appendChild(el("span", "w", p.acting));
-  one.style.setProperty("--acdot", g ? groupDot(g) : "var(--mark)");
+  lab.appendChild(el("span", "in")).appendChild(actingName(p.acting));
   lab.classList.toggle("err", !!conv && !known);
   // Cut short when long: the whole is told to the hand on it.
   lab.title = conv && !known ? "演技タグに変換できません" : p.acting;
+}
+// An acting as written, put together or not (得意げに、早口で): one name, its dot the first one's colour.
+function actingName(acting) {
+  const g = actingGroup(acting) || actingGroup(splitActing(acting)[0]);
+  const w = el("span", "acw", acting);
+  w.style.setProperty("--acdot", g ? groupDot(g) : "var(--mark)");
+  return w;
 }
 function setLineActing(row, label) {
   const i = rows.indexOf(row);
