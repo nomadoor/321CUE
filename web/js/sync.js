@@ -61,6 +61,7 @@ async function refresh(forceRebuild, given) {
   paintMarks();
   if (view === "text") paintPlainSideSoon();
   paintTimeline();
+  paintNext();
   paintVideo();
   paintSide();
   if (personName && !$("view-person").hidden) reloadPerson();

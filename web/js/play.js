@@ -102,6 +102,8 @@ async function playFrom(rowIndex) {
   const todo = items.filter(x => x.end > t0 + 0.01);
   const todoS = sounds.filter(x => x.end > t0 + 0.01);
   const my = { items: todo, nodes: [], lanes: {}, t0, at: 0, end: total, from };
+  // From the first line to the last: heard through, once it comes to its end.
+  if (items.length && t0 <= items[0].start + 0.05 && total >= last - 0.05) my.whole = wholeOf(items);
   scene = my;
   setPlayIcon(true);
   const bufs = await Promise.all(todo.map(x => bufferOf(x.url)));

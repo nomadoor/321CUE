@@ -672,6 +672,7 @@ function paintPlayhead() {
     tlTime = sceneTime();
     markPlaying();
     if (tlTime >= scene.end) {
+      if (scene.whole) { heardWhole = scene.whole; paintNext(); }
       if (tlLoop) { tlTime = scene.from; playFrom(null); }
       else { const back = scene.from; stopAll(); if (areaOut() !== null) tlTime = back; }
     }
