@@ -328,48 +328,10 @@ function paintPerson(fillInputs) {
     if (pb) requestAnimationFrame(() => pb.dispatchEvent(new Event("scroll")));
   }
   // candidates
-  const box = $("p-cands");
-  box.textContent = "";
-  for (let k = 0; k < 4; k++) {
-    const making = p.making.includes(k);
-    const c = making ? null : p.candidates.find(x => x.seed % 10 === k);
-    const d = el("div");
-    if (c) {
-      d.className = "cand" + (p.chosen === c.seed ? " chosen" : "");
-      const l = el("button", "listen");
-      l.innerHTML = `${svg("play")}候補${k + 1}`;
-      l.onclick = () => toggleOrPlay(c.url, d);
-      const pick = el("button", "pick", p.chosen === c.seed ? "いまの声" : "この声にする");
-      if (p.chosen === c.seed) {
-        pick.title = "この声をやめる";
-        pick.onclick = async () => { await api("POST", personApi(p.name, "unfix")); reloadPerson(); };
-      } else pick.onclick = async () => {
-        await api("POST", personApi(p.name, "fix"), { seed: c.seed });
-        flash(`「${p.name}」の声を決めた。セリフは作り直される`);
-        reloadPerson();
-      };
-      d.append(l);
-      // The voice in use stays by itself; any other is kept by holding it.
-      if (p.chosen !== c.seed) {
-        const hold = el("button", "hold" + (c.held ? " on" : ""));
-        hold.innerHTML = `${svg("pin")}保留`;
-        hold.setAttribute("aria-pressed", c.held);
-        hold.onclick = async () => { await api("POST", personApi(p.name, "hold"), { seed: c.seed, on: !c.held }); reloadPerson(); };
-        d.append(hold);
-      }
-      d.append(pick, el("span", "prog"));
-    } else if (making) {
-      d.className = "cand busy";
-      d.textContent = h && h.preparing ? "準備中" : "生成中…";
-    } else {
-      // Four places always, so what is below never moves when candidates arrive.
-      d.className = "cand empty";
-      d.textContent = `候補${k + 1}`;
-    }
-    box.appendChild(d);
-  }
+  paintCandidates(p, h);
   const again = p.candidates.length > 0;
   $("p-make").innerHTML = `${svg(again ? "shuffle" : "sparkles")}${again ? "シャッフル" : "声を作る"}`;
+  $("p-make").classList.toggle("again", again);
   $("p-make").disabled = p.generating > 0 || capOff || p.candidates.filter(c => c.held || c.seed === p.chosen).length === 4;
   paintPrep($("p-prep"), h);
   $("p-model-state").textContent = !h || h.preparing || !can(chosen) ? "" : h.loaded === chosen ? "読み込み済み" : "声を作るときに読み込む";
@@ -433,6 +395,50 @@ function paintPerson(fillInputs) {
 // by itself once the persona is changed here (not when it is only opened), if takes are made
 // by themselves. Built again only
 // when what decides them changes, so a take being made or a line being typed is left alone.
+// Four voices in a row. As with takes, resting on one plays it and a press chooses it; the pin
+// keeps it when the others are shuffled. The voice in use stays by itself.
+function paintCandidates(p, h) {
+  const box = $("p-cands"), wait = h && h.preparing ? "準備中" : "生成中…";
+  // Left as it is when nothing changed: the hand may be resting on one that sounds.
+  const key = JSON.stringify([p.name, p.candidates, p.making, p.chosen, p.making.length && wait]);
+  if (box.dataset.key === key) return;
+  box.dataset.key = key;
+  box.textContent = "";
+  for (let k = 0; k < 4; k++) {
+    const making = p.making.includes(k);
+    const c = making ? null : p.candidates.find(x => x.seed % 10 === k);
+    const d = el("div", "cand");
+    box.append(d);
+    if (!c) {
+      d.classList.add("none");
+      d.classList.toggle("busy", making);
+      d.textContent = making ? wait : k + 1;
+      continue;
+    }
+    const chosen = p.chosen === c.seed;
+    d.classList.toggle("chosen", chosen);
+    const hear = el("button", "hear", String(k + 1));
+    hear.setAttribute("aria-label", `候補${k + 1}${chosen ? "、いまの声" : "をこの声にする"}`);
+    hear.dataset.url = c.url;
+    hearOnHover(hear, c.url);
+    d.append(hear);
+    if (chosen) { hear.append(el("span", "", "いまの声")); continue; }
+    hear.dataset.tip = "この声にする";
+    hear.onclick = async () => {
+      await api("POST", personApi(p.name, "fix"), { seed: c.seed });
+      flash(`「${p.name}」の声を決めた。セリフは作り直される`);
+      reloadPerson();
+    };
+    const hold = el("button", "hold" + (c.held ? " on" : ""));
+    hold.innerHTML = svg("pin");
+    hold.dataset.tip = "保留";
+    hold.setAttribute("aria-label", "保留");
+    hold.setAttribute("aria-pressed", c.held);
+    hold.onclick = async () => { await api("POST", personApi(p.name, "hold"), { seed: c.seed, on: !c.held }); reloadPerson(); };
+    d.append(hold);
+  }
+}
+
 function paintTrials(p, set) {
   const tr = $("p-trial");
   const lines = [...set[1].map(([dir, text]) => ({ dir, text })), ...(p.free || []).map(text => ({ dir: "", text, own: true }))];

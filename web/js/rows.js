@@ -551,14 +551,8 @@ function paintSideCol(i) {
 // stays (its take was just chosen) does not sound again.
 let handOn = null, handWait = 0;
 document.addEventListener("mouseover", e => { if (!e.target.closest(".cell")) handOn = null; });
-function takeCell(label, url, cls) {
-  const c = el("button", `cell ready ${cls || ""}`);
-  c.dataset.url = url;
-  c.dataset.label = label;
-  c.appendChild(el("span", "lbl", label));
-  c.appendChild(el("span", "prog"));
-  if (heard && !heard.has(url)) c.classList.add("unheard");
-  // Resting on a take plays it, leaving stops it; a pass over the row on the way elsewhere is silent.
+// Resting on it plays it, leaving stops it; a pass over it on the way elsewhere is silent.
+function hearOnHover(c, url) {
   c.addEventListener("mouseenter", () => {
     clearTimeout(handWait);
     if (scene || (handOn && handOn.url === url && handOn.begun)) return;
@@ -570,6 +564,15 @@ function takeCell(label, url, cls) {
     handOn = null;
     if (current && current.url === url && !current.kept && !audio.paused) audio.pause();
   });
+}
+function takeCell(label, url, cls) {
+  const c = el("button", `cell ready ${cls || ""}`);
+  c.dataset.url = url;
+  c.dataset.label = label;
+  c.appendChild(el("span", "lbl", label));
+  c.appendChild(el("span", "prog"));
+  if (heard && !heard.has(url)) c.classList.add("unheard");
+  hearOnHover(c, url);
   if (current && current.url === url) { current.el = c; if (!audio.paused) c.classList.add("sounding"); }
   return c;
 }
