@@ -51,21 +51,21 @@ api POST /api/pick-folder "{\"start\":\"$HOME\"}" > "$shown/../picked" & sleep 4
 cat "$shown/../picked"; echo; ok "the folder" "$(cat "$shown/../picked")" "\"$HOME\""
 
 api PATCH /api/settings '{"takes":1,"guide":false}'
-osascript -e 'tell application "System Events" to tell process "321cue" to set size of window 1 to {1000, 680}' -e 'tell application "System Events" to tell process "321cue" to set position of window 1 to {15, 45}' 2>&1; sleep 1
+osascript -e 'tell application "System Events" to tell process "321cue" to set size of window 1 to {980, 640}' -e 'tell application "System Events" to tell process "321cue" to set position of window 1 to {10, 40}' 2>&1; sleep 1
 quit; until_is 15 up gone
 ok "it ends" "$(up)" gone
 
 echo "== writing"
 open "$app"; until_is 30 answers yes; sleep 4; shot 5-again
-ok "it stands where it stood" "$(osascript -e 'tell application "System Events" to tell process "321cue" to get {position, size} of window 1' 2>&1)" "15, 45, 1000, 680"
+ok "it stands where it stood" "$(osascript -e 'tell application "System Events" to tell process "321cue" to get {position, size} of window 1' 2>&1)" "10, 40, 980, 640"
 if [ -n "${LINE:-}" ]; then
-  "$hand" click 125 258; sleep 2; "$hand" click $LINE; sleep 1; shot 5-line
+  "$hand" click 120 253; sleep 2; "$hand" click $LINE; sleep 1; shot 5-line
   key 'keystroke "abc"'; key 'keystroke "a" using command down'; key 'keystroke "c" using command down'
   echo "copied: $(pbpaste)"; case "$(pbpaste)" in *abc*) ok copy yes yes;; *) ok copy no yes;; esac
   key 'key code 124'; key 'keystroke "v" using command down' 1; shot 6-pasted
   key 'keystroke "z" using command down' 1; shot 7-undone
   "$hand" ime com.apple.inputmethod.Kotoeri.RomajiTyping; sleep 2
-  before=$(script | wc -l)
+  key 'key code 124'; before=$(script | wc -l)
   key 'keystroke "nihongo"' 1; shot 8-converting; key 'keystroke " "' 1; shot 9-candidates
   key 'key code 36' 1; shot 10-settled
   quit; until_is 15 up gone; ok "it ends with a line being written" "$(up)" gone
@@ -73,8 +73,9 @@ if [ -n "${LINE:-}" ]; then
   case "$(script)" in *日本語*) ok "the line is kept" yes yes;; *) ok "the line is kept" no yes;; esac
   script
 fi
-open "$app"; until_is 30 answers yes; sleep 4
 echo "== voices"
+printf '@ニナ 今日はマックで話しています。\n@イチ(驚いて) ちゃんと声になった！\n' >> ~/321CUE/*.txt
+open "$app"; until_is 30 answers yes; sleep 4
 api POST /api/generate '{}'; echo
 began=$(date +%s)
 for _ in $(seq 120); do
