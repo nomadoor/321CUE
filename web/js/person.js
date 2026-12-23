@@ -334,14 +334,15 @@ function paintPerson(fillInputs) {
   }
   // candidates
   paintCandidates(p, h);
-  const again = p.candidates.length > 0;
-  const now = picked(p);
-  $("p-cands").hidden = !again && !p.generating;
-  $("p-decide").hidden = $("p-cands").hidden;
-  $("p-decide").disabled = now === null || now === p.chosen;
-  $("p-make").innerHTML = `${svg(again ? "shuffle" : "sparkles")}${again ? "シャッフル" : "声を作る"}`;
-  $("p-make").classList.toggle("again", again);
-  $("p-make").disabled = p.generating > 0 || capOff || p.candidates.filter(c => c.held || c.seed === p.chosen || c.seed === now).length === 4;
+  paintMake();
+  // Another in hand than the voice in use: what taking it changes is said beside the button that does.
+  const now = picked(p), other = now !== null && now !== p.chosen;
+  const lines = p.used.reduce((n, x) => n + x.lines, 0);
+  $("p-cands").hidden = !p.candidates.length && !p.generating;
+  $("p-end").hidden = $("p-cands").hidden;
+  $("p-decide").hidden = !other;
+  $("p-decide").textContent = p.voice_url ? "この声に替える" : "この声にする";
+  $("p-changes").textContent = other && lines ? `台本${p.used.length}本の${lines}行が、この声になる` : "";
   paintPrep($("p-prep"), h);
   $("p-model-state").textContent = !h || h.preparing || !can(chosen) ? "" : h.loaded === chosen ? "読み込み済み" : "声を作るときに読み込む";
   const refused = (persona(p.name) || {}).refused;
@@ -420,6 +421,15 @@ function paintWave(box, url) {
     };
     step();
   });
+}
+// The same words drawn again are a shuffle; words written anew make voices, and the button says so
+// as they are written.
+function paintMake() {
+  const p = person;
+  const again = p.candidates.length > 0 && !p.error && (p.drawn_from === null || p.drawn_from.trim() === $("p-caption").value.trim());
+  $("p-make").innerHTML = again ? `${svg("shuffle")}シャッフル` : `${svg("sparkles")}声を作る`;
+  $("p-make").classList.toggle("again", again);
+  $("p-make").disabled = p.generating > 0 || p.candidates.filter(c => c.held || c.seed === p.chosen || c.seed === picked(p)).length === 4;
 }
 // The candidate in hand: the one pressed, else the one that is the voice now.
 function picked(p) {
@@ -745,6 +755,7 @@ function toggleCaptionWord(w) {
     const v = t.value.trim();
     t.value = v ? `${v.replace(/[、。]$/, "")}、${w}` : w;
   }
+  paintMake();
   savePersonFields();
 }
 // Words for a voice description, in the order Irodori's guide (docs/inference.md, "Voice caption")
@@ -771,7 +782,7 @@ function markVoiceWords() {
 }
 candidatePicker($("p-words"), "voice", "声の言葉", c => { if (person && !$("p-caption").disabled) { toggleCaptionWord(c.label); markVoiceWords(); } }, null, null,
   { inline: true, onFree: q => { if (person) { toggleCaptionWord(q); markVoiceWords(); } }, onCancel: () => document.activeElement.blur() }).then(markVoiceWords);
-$("p-caption").addEventListener("input", markVoiceWords);
+$("p-caption").addEventListener("input", () => { markVoiceWords(); if (person) paintMake(); });
 const personHow = new Map();
 for (const b of $("p-how").children) b.onclick = () => {
   if (!person || b.hasAttribute("aria-disabled")) return;
