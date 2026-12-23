@@ -70,8 +70,9 @@ foldVideo(localStorage.getItem("cue.vidFolded") === "1");
   });
 }
 $("tv-swap").onclick = pickVideo;
-$("tv-drop").onclick = () => api("DELETE", "/api/video");
-$("tv-big").onclick = () => $("tl-video").classList.toggle("big");
+$("tv-drop").onclick = () => { $("tl-video").classList.remove("big"); api("DELETE", "/api/video"); };
+$("tv-big").onclick = () => $("tl-video").classList.add("big");
+$("tv-small").onclick = () => $("tl-video").classList.remove("big");
 $("tv-file").onchange = () => { const f = $("tv-file").files[0]; if (f) putVideo(f); };
 async function putVideo(f) {
   // The length is read here, so the export knows it without reading the video itself.
@@ -86,7 +87,7 @@ async function putVideo(f) {
   const q = `name=${encodeURIComponent(f.name)}` + (seconds ? `&seconds=${seconds}` : "");
   const r = await fetch(`/api/video?${q}`, { method: "POST", body: f });
   if (!r.ok) flash(await r.text(), 5000);
-  else flash(`「${f.name}」を映像トラックに配置しました`);
+  else flash(`「${f.name}」を配置しました`);
 }
 // Each line starts its gap after the end of the line above (the first, its gap from the start);
 // a line held at a time starts there, and the lines after it go on from it. `over`: lines' gaps

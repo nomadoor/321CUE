@@ -378,7 +378,7 @@ function paintPerson(fillInputs) {
     f.dataset.tip = `${d.label} · ${fmtParam(d.min, d)}〜${fmtParam(d.max, d)}、既定 ${fmtParam(d.default, d)} · 左右にドラッグで変更（Shift で微調整）、クリックで入力`;
     f.classList.toggle("set", set);
     const reset = el("button", "tb sm");
-    reset.appendChild(icon("redo"));
+    reset.appendChild(icon("undo"));
     reset.setAttribute("aria-label", "既定に戻す");
     reset.dataset.tip = `既定（${fmtParam(d.default, d)}）に戻す`;
     reset.toggleAttribute("aria-disabled", !set);

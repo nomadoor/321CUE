@@ -21,13 +21,13 @@ function paintHome() {
     box.appendChild(c);
   }
   if (!recentScripts.length) box.appendChild(el("div", "h-empty", "台本はまだありません"));
+  // Said only when it cannot speak or is being made ready; its place is kept, so the page does not move.
   const h = state && state.health;
   const b = $("home-backend");
-  b.classList.toggle("bad", !(h && (h.ok || h.switchable)));
-  // The detail only when it says more than the name (the fake voice's detail is its own name).
-  const who = h && h.software;
-  const more = h && (h.ok ? (h.detail && h.detail !== who && h.model !== "mock" ? `接続中・${h.detail}` : "接続中") : h.detail);
-  b.innerHTML = h ? `<b>${who}</b>${esc(more)}` : "…";
+  const bad = h && !h.ok && !h.switchable;
+  b.classList.toggle("bad", !!bad);
+  b.style.visibility = bad || (h && h.preparing) ? "" : "hidden";
+  b.innerHTML = h ? `<b>${esc(h.software)}</b>${esc(h.detail)}` : "…";
 }
 // In the folder open now (the open script's), at its top.
 $("home-new-script").onclick = () => newScript(scriptDirs.includes(dirOf(currentRel)) ? dirOf(currentRel) : "");
@@ -170,10 +170,11 @@ function paintGen() {
   const typed = rows.some(r => r.dirty);
   const n = state.auto ? 0 : state.lines_waiting;
   $("gen-go").querySelector("span").textContent = state.auto ? "自動生成" : n ? `生成 ${n}行` : "生成";
-  $("gen-go").disabled = !typed && !n;
+  $("gen-go").disabled = !state.auto && !typed && !n;
   $("gen-go").dataset.tip = state.auto ? "行を離れると生成します。クリックすると、入力中の行もすぐに生成します" : "クリックで生成";
 }
 $("gen-go").onclick = async () => {
+  if (state.auto && !rows.some(r => r.dirty)) { $("gen-mode").click(); return; }   // nothing to make now: 自動 or 手動
   for (const r of rows) if (r.dirty) commitRow(r);
   await saving;
   if (!state.auto) await api("POST", "/api/generate", {});

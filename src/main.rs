@@ -1274,7 +1274,7 @@ async fn put_video(State(h): State<App>, Query(q): Query<VideoQuery>, body: axum
     use tokio::io::AsyncWriteExt;
     let name: String = q.name.chars().map(|c| if r#"\/:*?"<>|"#.contains(c) || c.is_control() { '_' } else { c }).collect();
     if name.is_empty() || name.starts_with('.') {
-        return fail(StatusCode::BAD_REQUEST, "この名前の映像は配置できません");
+        return fail(StatusCode::BAD_REQUEST, "この名前の動画は配置できません");
     }
     let e = h.cur();
     let rel = format!("{}.media/{name}", e.script_stem());
@@ -1533,7 +1533,7 @@ async fn scripts(State(h): State<App>) -> Response {
         by_time.sort_by(|a, b| b.cmp(a));
         let recent = by_time
             .into_iter()
-            .take(3)
+            .take(4)
             .map(|(_, n)| {
                 let text = engine::read_script(&root.join(&n)).unwrap_or_default();
                 let lines = script::parse(&text)

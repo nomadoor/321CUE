@@ -1,7 +1,8 @@
 /* 321CUE's look, by a few rules:
    - Letters: 11 (small marks) 12 (beside) 13 (the page) 15 (what is read aloud) 18 (titles) 24 (a persona's name);
      regular, medium on buttons, bold on titles and on what is chosen.
-   - Ink: --fg, --sub beside it, --faint for hints, --dim for what is not there yet.
+   - Ink: --fg, --read a little softer for the words of the lines, so a scene's heading stands over them;
+     --sub beside it, --faint for hints, --dim for what is not there yet.
    - Corners: 6 inside a box, 8 a control, 12 a window or a picture.
    - Controls are 32px high, rows of a menu and small ones 28px. One button (.btn), one of them black
      (.main): the next step. One switch (.seg). One icon button (.tb).
@@ -11,6 +12,7 @@
    - Nothing that arrives late or changes may move what is already on the screen: its place is kept. */
 :root {
   --fg: #1a1a1a;
+  --read: #3a3a3a;
   --sub: #6a6a6a;
   --faint: #929292;
   --dim: #c2c2c2;
@@ -47,6 +49,7 @@
    into one of them before anything is drawn. */
 :root[data-theme="dark"] {
   --fg: #e8e8e8;
+  --read: #c6c6c6;
   --sub: #a0a0a0;
   --faint: #727272;
   --dim: #4c4c4c;
@@ -104,9 +107,11 @@ input, textarea { font: inherit; color: inherit; border: 0; outline: 0; backgrou
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 32px; padding: 0 14px; border-radius: 8px; background: var(--seg); color: var(--fg); font-size: 13px; font-weight: 500; white-space: nowrap; flex-shrink: 0; transition: background 120ms, color 120ms; }
 .btn .ic { width: 14px; height: 14px; }
 .btn:hover:not(:disabled) { background: var(--fill); }
+.btn:active:not(:disabled) { background: var(--mark); }
 .btn:disabled { color: var(--sub); }
 .btn.main { background: var(--fg); color: var(--page); }
 .btn.main:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 86%, var(--page)); }
+.btn.main:active:not(:disabled) { background: color-mix(in srgb, var(--fg) 72%, var(--page)); }
 .btn.main:disabled { opacity: .3; }
 .btn.small { height: 28px; padding: 0 10px; font-size: 12px; border-radius: 6px; }
 /* Only an icon: round under the hand. */
@@ -130,7 +135,8 @@ input, textarea { font: inherit; color: inherit; border: 0; outline: 0; backgrou
 :is(.themes, .bar .views) button.on { color: var(--fg); cursor: default; }
 /* 生成 and its ▾: one button, two presses. */
 .split { display: inline-flex; flex-shrink: 0; }
-.split .btn:first-child { border-radius: 8px 0 0 8px; padding-right: 10px; }
+/* As wide with 自動生成 as with 生成 12行, so what is beside it stays. */
+.split .btn:first-child { border-radius: 8px 0 0 8px; padding-right: 10px; min-width: 104px; }
 .split .btn:last-child { border-radius: 0 8px 8px 0; padding: 0 8px 0 4px; }
 .split .btn:last-child .ic { transform: rotate(90deg); }
 /* A figure: dragged sideways, or pressed to type. */
@@ -178,14 +184,14 @@ input, textarea { font: inherit; color: inherit; border: 0; outline: 0; backgrou
 .item .caret:hover { background: var(--fill); color: var(--fg); }
 .item .caret .ic { width: 10px; height: 10px; transition: transform 120ms; }
 .item.open .caret .ic { transform: rotate(90deg); }
-.sec { display: flex; align-items: center; height: 32px; margin-top: 10px; padding: 0 4px 0 10px; border-radius: 6px; font-size: 12px; color: var(--sub); }
-.sec .add { width: 26px; height: 26px; display: grid; place-items: center; border-radius: 6px; color: var(--faint); }
+.sec { display: flex; align-items: center; height: 32px; margin-top: 10px; padding: 0 2px 0 10px; border-radius: 6px; font-size: 12px; color: var(--sub); }
+.sec .add { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 6px; color: var(--faint); }
 .sec .name + .add { margin-left: auto; }
 .sec .add:hover { background: var(--fill); color: var(--fg); }
 #scripts-head { cursor: pointer; }
 #scripts-head:hover > .name { color: var(--fg); }
 .rail-only { display: none; }
-.side-foot { display: flex; align-items: center; gap: 4px; }
+.side-foot { display: flex; align-items: center; gap: 4px; padding-right: 2px; }
 .side-foot #to-settings { flex: 1; min-width: 0; }
 #results .sec { margin-top: 0; }
 #results .snip { color: var(--faint); font-size: 11px; font-weight: 400; overflow: hidden; text-overflow: ellipsis; }
@@ -292,7 +298,7 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
    removing one never changes its height. That room belongs to the words, not to the row: a press there
    lands in the words where the hand is, never at the head of the line. */
 .row.dialogue { contain-intrinsic-block-size: auto 45px; }
-.row.dialogue .text { padding-top: 14px; line-height: 24px; }
+.row.dialogue .text { padding-top: 14px; line-height: 24px; color: var(--read); }
 /* Drawn, that room is made by letters of no width, on the first line and on every line where a range
    begins, so the name of a range further down does not lie on the words above it. */
 .row.dialogue .text[data-rendered]:not(.ph) { padding-top: 0; }
@@ -315,11 +321,10 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
 .row.cont.run::after { top: 0; bottom: 0; }
 .row.cont:not(.run)::after { top: 0; bottom: 18px; border-radius: 0 0 1px 1px; }
 
-/* A scene reads as a heading, with the same room above every one, its # hanging to the left of the words. */
+/* A scene reads as a heading: larger, with the same room above every one. */
 .row.heading > :is(.handle, .who) { height: 40px; }
 .row.heading:not(:first-child) { margin-top: 28px; }
-.row.heading .text { position: relative; font-size: 18px; font-weight: 700; line-height: 40px; min-height: 40px; padding-top: 0; padding-bottom: 0; }
-.row.heading .text::before { content: "#"; position: absolute; right: 100%; color: var(--dim); font-weight: 400; }
+.row.heading .text { font-size: 18px; font-weight: 700; line-height: 40px; min-height: 40px; padding-top: 0; padding-bottom: 0; }
 .row.heading.focus .text:empty::after { content: attr(data-ph); color: var(--dim); font-weight: 400; }
 .row.memo .text { font-size: 13px; color: var(--faint); }
 
@@ -397,7 +402,7 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
 .cell.old { opacity: .5; font-size: 11px; }
 .cell.old:is(:hover, .adopted) { opacity: .8; }
 /* Not heard yet: a dot in the corner, gone once it has sounded. */
-.cell.unheard::after { content: ""; position: absolute; top: 4px; right: 4px; width: 4px; height: 4px; border-radius: 50%; background: var(--blue); }
+.cell.unheard::after { content: ""; position: absolute; top: 4px; right: 4px; width: 4px; height: 4px; border-radius: 50%; background: var(--faint); }
 /* The bar under what sounds grows by a transform on a layer of its own (will-change, set only on the
    one that sounds): moved every frame, it is neither laid out nor painted again. */
 .cell .prog { position: absolute; left: 0; bottom: 0; height: 2px; width: 0; background: var(--fg); transform-origin: left; display: none; }
@@ -411,14 +416,15 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
 /* The file as it is, one text to write in; its marks are drawn faint behind it. */
 .plain-wrap { position: relative; flex: 1; overflow-y: auto; scrollbar-width: none; padding: 8px calc(var(--pad) + var(--side-col) + 12px) 40vh var(--pad); }
 .plain-back, .plain-ta { font-family: inherit; font-size: 15px; line-height: 30px; white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere; tab-size: 4; letter-spacing: 0; padding: 0; margin: 0; border: 0; }
-.plain-back { position: absolute; left: var(--pad); right: calc(var(--pad) + var(--side-col) + 12px); top: 8px; pointer-events: none; }
+.plain-back { position: absolute; color: var(--read); left: var(--pad); right: calc(var(--pad) + var(--side-col) + 12px); top: 8px; pointer-events: none; }
 .plain-ta { position: relative; display: block; width: 100%; min-height: 60vh; resize: none; color: transparent; caret-color: var(--fg); overflow: hidden; }
 .plain-ta::selection { background: var(--sel); color: transparent; }
 .plain-back :is(.m, .memo) { color: var(--faint); }
 .plain-back :is(.n, .a) { color: var(--sub); }
-.plain-back .h { font-weight: 700; }
+.plain-back .h { font-weight: 700; color: var(--fg); }
 .plain-back .bad { text-decoration: underline wavy color-mix(in oklab, var(--orange) 70%, transparent); text-decoration-thickness: 1px; text-underline-offset: 5px; text-decoration-skip-ink: none; }
 .plain-side { position: absolute; top: 0; right: var(--pad); width: var(--side-col); height: 0; }
+.plain-side .btn { height: 28px; }
 .plain-side .ps { position: absolute; right: 0; height: 30px; display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
 
 /* ---------- what floats over the page ---------- */
@@ -534,7 +540,7 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
 .menu.vol::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 6px; }
 .menu.vol .n { font-size: 11px; line-height: 14px; font-variant-numeric: tabular-nums; color: var(--sub); }
 /* The persona's picture and colour: the chosen one as it is, the others dimmed. */
-#pop.faces { width: 248px; max-width: none; padding: 10px; }
+#pop.faces { width: 240px; max-width: none; padding: 10px; }
 #pop.faces .faces-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
 #pop.faces .faces-colors { display: flex; justify-content: space-between; padding: 0 2px; }
 #pop.faces .faces-grid + .faces-grid, #pop.faces .faces-colors { margin-top: 10px; }
@@ -569,7 +575,7 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
 #tl-play:hover { background: var(--mark); }
 #tl-play.main { background: var(--fg); color: var(--page); }
 .tl-time { display: inline-flex; align-items: baseline; gap: 6px; margin-right: 20px; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.now { font-size: 15px; font-weight: 700; color: var(--fg); min-width: 4.4em; }
+.now { font-size: 15px; font-weight: 700; color: var(--fg); }
 #tl-total { min-width: 5em; }
 .tl-group { display: flex; align-items: center; margin-right: 20px; }
 #tl-in.on, #tl-out.on { color: var(--blue); }
@@ -621,8 +627,7 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
    whole. Down to the timeline's bottom, lanes or not, so the playhead goes all the way. */
 .tl-canvas { position: relative; height: 120px; min-height: 120px; margin-left: var(--tl-lead); flex: 1 0 auto; align-self: flex-start; }
 .tl-tick { position: absolute; top: 2px; font-size: 11px; color: var(--faint); font-variant-numeric: tabular-nums; pointer-events: none; }
-.tl-scene { position: absolute; top: 21px; font-size: 11px; font-weight: 700; white-space: nowrap; }
-.tl-scene span { color: var(--faint); font-weight: 400; }
+.tl-scene { position: absolute; top: 21px; padding-left: 8px; font-size: 11px; font-weight: 700; white-space: nowrap; }
 /* A clip: its words along the top, its sound under them. */
 .clip { position: absolute; height: 36px; border-radius: 6px; font-size: 11px; font-weight: 500; line-height: 17px; padding: 1px 8px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: grab; user-select: none; }
 .clip .wave { position: absolute; left: 0; bottom: 2px; width: 100%; height: 16px; opacity: .5; pointer-events: none; transform-origin: center; }
@@ -655,7 +660,7 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
 .playhead { position: absolute; left: -1px; top: 26px; bottom: 0; width: 2px; will-change: transform; background: var(--red); pointer-events: none; z-index: 4; }
 .playhead::before { content: ""; position: absolute; left: -5px; top: -10px; width: 12px; height: 10px; background: var(--red); clip-path: polygon(0 0, 100% 0, 100% 45%, 50% 100%, 0 45%); }
 /* Under the lanes: where a sound is dropped to make a new one. Held over it: where it will go. */
-.tl-drop-hint { position: absolute; height: 36px; display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--faint); pointer-events: none; white-space: nowrap; }
+.tl-drop-hint { position: absolute; padding-left: 8px; height: 36px; display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--faint); pointer-events: none; white-space: nowrap; }
 #timeline.dropping:not(.dropping-video) .tl-drop-hint { color: var(--blue); }
 .tl-ghost { position: absolute; width: 96px; height: 36px; border-radius: 6px; padding: 0 8px; font-size: 11px; line-height: 36px; font-weight: 500; color: var(--blue); background: var(--blue-bg); opacity: .85; pointer-events: none; z-index: 5; white-space: nowrap; }
 /* The part between IN and OUT: a tint over the timeline, under the clips; a bracket at each end, held by
@@ -686,6 +691,7 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
 .tv-frame video { width: 100%; height: 100%; object-fit: contain; display: block; }
 .tv-empty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; color: var(--faint); font-size: 11px; background: var(--seg); }
 .tv-empty:hover { color: var(--fg); }
+.tv-time { position: absolute; right: 8px; bottom: 6px; font-size: 11px; color: #fff; font-variant-numeric: tabular-nums; pointer-events: none; }
 .tv-head { position: absolute; top: 4px; right: 4px; z-index: 2; display: flex; gap: 2px; }
 .tv-head .tb { width: 28px; height: 28px; color: #fff; background: rgba(0, 0, 0, .35); }
 .tv-head .tb:hover { background: rgba(0, 0, 0, .55); }
@@ -703,19 +709,25 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
 .tl-video.folded > :not(.tv-unfold) { display: none; }
 .tl-video.folded .tv-unfold { display: flex; justify-content: center; padding-top: 10px; width: 28px; height: 100%; border-radius: 8px; color: var(--faint); }
 .tl-video.folded .tv-unfold:hover { background: var(--seg); color: var(--fg); }
-.tl-video.big { position: fixed; z-index: 50; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(960px, 86vw); background: var(--raise); padding: 12px 16px 16px; border-radius: 12px; box-shadow: var(--float); }
+.tl-video.big { position: fixed; z-index: 50; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(960px, 86vw); background: var(--raise); padding: 12px; border-radius: 12px; box-shadow: var(--float); }
+/* Enlarged, it is as tall as its picture, and never taller than the window. Its seat is kept,
+   so the lanes stay as wide as they were. */
+.tl-body:has(> .tl-video.big)::after { content: ""; flex-shrink: 0; width: var(--vid-w, min(260px, 20vw)); }
+.tl-video.big .tv-frame { flex: none; }
+.tl-video.big video { height: auto; max-height: calc(86vh - 60px); }
+.tl-video.big #tv-big, .tl-video.big #tv-fold, .tl-video:not(.big) #tv-small { display: none; }
 
 /* ---------- home ---------- */
 /* In the middle of the page's height; taller than the page, it scrolls from its top. */
 .home { display: flex; flex-direction: column; justify-content: center; min-height: 100%; max-width: 880px; margin: 0 auto; padding: 48px var(--pad); }
 .h-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.big { display: flex; align-items: center; gap: 14px; height: 80px; padding: 0 24px; border-radius: 12px; background: var(--side); font-size: 15px; text-align: left; }
-.big .ic { width: 22px; height: 22px; stroke-width: 1.4; }
+.h-actions .big { display: flex; align-items: center; gap: 14px; height: 80px; padding: 0 24px; border-radius: 12px; background: var(--side); font-size: 15px; text-align: left; }
+.h-actions .big .ic { width: 22px; height: 22px; stroke-width: 1.4; }
 .home h2 { color: var(--sub); margin: 40px 0 12px; }
-.h-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; min-height: 160px; }
+.h-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; min-height: 160px; }
 .card { background: var(--side); border-radius: 12px; padding: 18px 20px 14px; display: flex; flex-direction: column; min-height: 160px; text-align: left; }
-:is(.big, .card) { transition: background 120ms; }
-:is(.big, .card):hover { background: var(--seg); }
+:is(.h-actions .big, .card) { transition: background 120ms; }
+:is(.h-actions .big, .card):hover { background: var(--seg); }
 .card .c-title { font-size: 15px; font-weight: 700; margin-bottom: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .card .c-line { font-size: 12px; line-height: 22px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .card .c-line span { color: var(--sub); margin-right: 6px; }
@@ -811,9 +823,9 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
 #p-lines .wave { flex: 0 0 34px; height: 18px; gap: 1px; }
 #p-lines :is(.busy, .failed) > span:last-child { flex: 0 0 60px; font-size: 11px; }
 #p-lines.mute .ask > .ic { visibility: hidden; }
-/* Making a voice. The switch is in the box it changes, and as wide. */
-.from-box { border-radius: 12px; background: var(--side); }
-.seg.how { display: flex; height: 40px; padding: 4px; border-radius: 12px; }
+/* Making a voice. The switch is in the box it changes, as wide and on one ground with it. */
+.from-box { border-radius: 12px; background: var(--seg); }
+.seg.how { display: flex; height: 40px; padding: 4px; border-radius: 12px; background: none; }
 .seg.how button { flex: 1; border-radius: 8px; }
 .seg.how button[aria-disabled] { color: var(--dim); }
 .from { position: relative; display: flex; flex-direction: column; height: 128px; border-radius: 12px; transition: background 120ms; }
@@ -825,9 +837,13 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
 #p-by-audio.busy .from-say { animation: pulse 1.2s ease-in-out infinite; }
 .from-foot { display: flex; align-items: center; gap: 8px; padding: 0 12px 12px 16px; }
 .from-foot > :first-child { margin-right: auto; }
+/* Whatever it says, as wide: the model beside it stays. */
+.from-foot .btn { width: 140px; }
+.from-foot .btn:not(.main) { background: var(--fill); }
+.from-foot .btn:not(.main):hover:not(:disabled) { background: var(--mark); }
 .words-open, .pick { display: inline-flex; align-items: center; gap: 4px; height: 32px; padding: 0 8px; border-radius: 8px; font-size: 12px; color: var(--sub); min-width: 0; }
 .words-open { margin-left: -8px; }
-:is(.words-open, .pick):hover:not(:disabled) { background: var(--seg); color: var(--fg); }
+:is(.words-open, .pick):hover:not(:disabled) { background: var(--fill); color: var(--fg); }
 :is(.words-open, .pick) .ic { width: 14px; height: 14px; transition: transform 120ms; }
 .words-open.open .ic, .pick .ic { transform: rotate(90deg); }
 .pick span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -860,11 +876,12 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
 .p-sec { min-width: 0; }
 .p-sec h2 { height: 24px; line-height: 20px; margin-bottom: 4px; }
 .p-sec h2 .dim { margin-left: 4px; }
-.param { display: grid; grid-template-columns: 1fr 72px 24px; align-items: center; column-gap: 4px; min-height: 40px; }
+.param { display: grid; grid-template-columns: 1fr 72px 19px; align-items: center; column-gap: 4px; min-height: 40px; }
 .param > span:first-child { color: var(--sub); }
 .param .fld { height: 28px; padding: 0 8px; justify-content: flex-end; }
 .param .fld.set .fld-v { font-weight: 700; }
-.param .p-model-name { grid-column: 2 / -1; justify-self: end; margin-right: 6px; white-space: nowrap; font-weight: 500; }
+.param .tb { margin-right: -5px; }
+.param .p-model-name { grid-column: 2 / -1; justify-self: end; white-space: nowrap; font-weight: 500; }
 .param.model { grid-template-columns: 1fr auto; }
 /* Its own lines, each with its takes. */
 .trial { margin: 0 -12px; }
@@ -883,7 +900,7 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
 .trial-add { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; color: var(--sub); border-radius: 8px; }
 .trial-add:hover { background: var(--side); color: var(--fg); }
 .trial-add .ic { width: 14px; height: 14px; }
-#p-used .u { display: flex; align-items: baseline; gap: 6px; line-height: 40px; padding: 0 12px; margin: 0 -12px; border-radius: 8px; cursor: pointer; }
+#p-used .u { display: flex; align-items: center; gap: 6px; height: 40px; padding: 0 12px; margin: 0 -12px; border-radius: 8px; cursor: pointer; }
 #p-used .u:hover { background: var(--side); }
 #p-used .u span { font-size: 12px; color: var(--sub); }
 #p-used .u b { font-weight: 500; }

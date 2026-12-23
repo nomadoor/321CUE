@@ -413,7 +413,7 @@ function paintTimeline() {
     const it = tlItems.find(x => x.i === i);
     if (it && lastHeading !== null) {
       const lab = el("span", "tl-scene");
-      lab.innerHTML = `<span>#</span> ${esc(lastHeading)}`;
+      lab.textContent = lastHeading;
       lab.style.left = `${it.start * PPS}px`;
       lab.dataset.i = it.i;
       cv.appendChild(lab);
@@ -470,7 +470,7 @@ function paintTimeline() {
 }
 function keepDropHint() {
   const h = $("tl-drop-hint");
-  if (h) h.style.left = `${$("tl-scroll").scrollLeft + 4}px`;
+  if (h) h.style.left = `${$("tl-scroll").scrollLeft}px`;
 }
 $("tl-scroll").addEventListener("scroll", keepDropHint);
 // A sound clip's box, its fades and the handles of the fades, where `s` says.
