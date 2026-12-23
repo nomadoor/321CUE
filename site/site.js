@@ -1,0 +1,166 @@
+"use strict";
+const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const ICON = {
+  again: '<path d="M19.9 13A8 8 0 1 1 18 6.7L20 9"/><path d="M20 4v5h-5"/>',
+  stop: '<rect x="6" y="6" width="12" height="12" rx="1.5"/>',
+};
+
+// ---------- sound: asked when the page is opened, as a browser lets nothing sound before a press ----------
+let loud = false, vol = .8;
+const file = url => `app/${url}`;
+const box = document.getElementById("sound"), slide = box.querySelector("input"), mute = box.querySelector("button");
+function paintSound() {
+  const v = loud ? vol : 0;
+  slide.value = v;
+  slide.style.setProperty("--v", v);
+  box.classList.toggle("off", !loud);
+  box.classList.toggle("low", v < .5);
+  mute.setAttribute("aria-label", loud ? "音を消す" : "音を出す");
+}
+function setLoud(on) {
+  const was = loud;
+  loud = on;
+  paintSound();
+  for (const f of figs) {
+    if (!f.cue() || !f.cue().ready) continue;
+    f.cue().volume(vol);
+    if (on === was) continue;
+    // Shown on a clock without sound, it cannot be given any on the way: shown again from its start.
+    if (on && f.state === "show") f.show(); else f.cue().sound(on);
+  }
+}
+slide.oninput = () => { const v = +slide.value; if (v) vol = v; setLoud(v > 0); };
+mute.onclick = () => setLoud(!loud);
+// The first voice comes at once, so how loud the page is is known before anything else.
+const hello = new Audio();
+async function greet() {
+  if (new URLSearchParams(location.search).has("mute")) return;
+  hello.src = file("voices/001.mp3");
+  hello.volume = vol * vol;
+  slide.addEventListener("input", () => { hello.volume = loud ? vol * vol : 0; });
+  mute.addEventListener("click", () => { hello.volume = loud ? vol * vol : 0; });
+  await new Promise(done => { hello.onended = hello.onerror = done; hello.play().catch(done); });
+}
+
+// ---------- the figures: 321CUE itself in a frame, first shown by a hand, then given over ----------
+const figs = [...document.querySelectorAll("figure")].map(box => {
+  const kind = box.dataset.fig;
+  box.innerHTML = `<div class="frame"><button class="veil" aria-label="実演を止めて、自分で動かす"></button></div>
+    <figcaption><span class="now" aria-live="polite"></span><button class="again"></button></figcaption>`;
+  const veil = box.querySelector(".veil"), now = box.querySelector(".now"), again = box.querySelector(".again");
+  const frame = document.createElement("iframe");
+  frame.dataset.fig = kind;
+  frame.title = `321CUE の画面：${box.parentElement.querySelector("h2").textContent}`;
+  frame.src = `app/index.html${location.search}#/`;
+  veil.before(frame);
+  const f = { box, frame, seen: false, inView: false, state: "wait", cue: () => frame.contentWindow && frame.contentWindow.CUE };
+  const button = (icon, text) => { again.innerHTML = `<svg viewBox="0 0 24 24">${ICON[icon]}</svg>${text}`; };
+  const say = (text, over) => { now.textContent = text; now.classList.toggle("over", !!over); };
+  f.idle = () => {
+    f.state = "yours";
+    veil.hidden = true;
+    say("ここからは、自分で動かせます", true);
+    button("again", "もう一度見る");
+  };
+  f.show = async () => {
+    const cue = f.cue();
+    if (!cue || !cue.ready) return;
+    for (const o of figs) if (o !== f && o.state === "show") o.stop();
+    f.state = "show";
+    f.seen = true;
+    const me = f.turn = Symbol();
+    veil.hidden = false;
+    button("stop", "止める");
+    cue.volume(vol);
+    if (kind !== "write") hello.pause();
+    const how = await cue.play({ loud, onsay: t => { if (f.turn === me) say(t); } });
+    if (f.turn === me && how !== "stopped") f.idle();
+  };
+  f.stop = () => { f.turn = null; f.cue().end(); f.idle(); };
+  veil.onclick = () => { if (f.state === "show") f.stop(); };
+  again.onclick = () => f.state === "show" ? f.stop() : f.show();
+  button("again", "実演を見る");
+  if (still) veil.hidden = true;
+  return f;
+});
+
+const eye = new IntersectionObserver(es => {
+  for (const e of es) {
+    const f = figs.find(x => x.box === e.target);
+    f.inView = e.intersectionRatio >= .4;
+    // Scrolled away before its end: shown again from the start the next time.
+    if (f.state === "show" && e.intersectionRatio < .15) { f.stop(); f.seen = false; }
+  }
+}, { threshold: [0, .15, .4] });
+for (const f of figs) eye.observe(f.box);
+const ask = document.getElementById("ask");
+ask.addEventListener("close", () => { ask.remove(); });
+let greeting = false;
+for (const b of ask.querySelectorAll("[data-loud]")) b.addEventListener("click", async () => {
+  ask.close();
+  if (b.dataset.loud === "0") return;
+  greeting = true;
+  setLoud(true);
+  greet();
+  // It goes on while the hand writes; the first voice of the figure comes after it.
+  setTimeout(() => { greeting = false; }, 900);
+});
+ask.showModal();
+ask.focus();   // neither button looks chosen already
+paintSound();
+// Shown once each, when the figure is in view and nothing else goes on.
+if (!still) setInterval(() => {
+  if (ask.open || greeting || document.hidden || figs.some(f => f.state === "show")) return;
+  const f = figs.find(f => f.inView && !f.seen && f.cue() && f.cue().ready);
+  if (f) f.show();
+}, 300);
+
+// ---------- the dots at the sides: still, until a voice spreads through them ----------
+const LOUD = {};         // url → the loudness of each 1/50 s, once read
+function loudness({ url, t }) {
+  if (!(url in LOUD)) {
+    LOUD[url] = null;
+    fetch(file(url)).then(r => r.arrayBuffer()).then(b => new OfflineAudioContext(1, 1, 24000).decodeAudioData(b)).then(b => {
+      const d = b.getChannelData(0), n = b.sampleRate / 50, out = [];
+      for (let i = 0; i < d.length; i += n) { let s = 0; for (let k = i | 0; k < i + n && k < d.length; k++) s += d[k] * d[k]; out.push(Math.min(1, Math.sqrt(s / n) * 4)); }
+      LOUD[url] = out;
+    }).catch(() => {});
+  }
+  return (LOUD[url] && LOUD[url][t * 50 | 0]) || 0;
+}
+const heard = new Float32Array(240);   // the loudness of the last frames, the newest at `head`
+let head = 0, quiet = 240, from = null;
+function drawDots() {
+  const c = $("dots"), r = devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight;
+  if (c.width !== Math.round(w * r) || c.height !== Math.round(h * r)) { c.width = Math.round(w * r); c.height = Math.round(h * r); }
+  const g = c.getContext("2d");
+  g.setTransform(r, 0, 0, r, 0, 0);
+  g.clearRect(0, 0, w, h);
+  const m = document.querySelector("main").getBoundingClientRect();
+  const L = m.left - 8, R = m.right + 8, step = 22;
+  if (L < 40) return;
+  const at = from && from.getBoundingClientRect(), sy = at ? Math.min(h, Math.max(0, at.top + at.height / 2)) : h / 2;
+  for (const side of [-1, 1]) for (let i = 0; i * step < L; i++) for (let y = step / 2; y < h; y += step) {
+    const x = side < 0 ? L - i * step : R + i * step, far = Math.hypot(i * step, y - sy);
+    const v = heard[(head - Math.min(239, Math.round(far / 9)) + 240) % 240] * Math.max(0, 1 - far / 900);
+    g.fillStyle = `rgba(236,236,236,${(.10 + v * .42) * Math.min(1, (i + 1) / 4)})`;
+    g.beginPath();
+    g.arc(x, y, .9 + v * 2.4, 0, 7);
+    g.fill();
+  }
+}
+function $(id) { return document.getElementById(id); }
+function listen() {
+  let level = 0;
+  if (!hello.paused) { quiet = 0; level = loudness({ url: "voices/001.mp3", t: hello.currentTime }); }
+  for (const f of figs) {
+    const now = f.cue() && f.cue().ready ? f.cue().sounding() : [];
+    if (now.length) { from = f.box; quiet = 0; }
+    for (const s of now) level = Math.max(level, loudness(s));
+  }
+  if (quiet < 240) { quiet++; head = (head + 1) % 240; heard[head] = level; drawDots(); }
+  requestAnimationFrame(listen);
+}
+if (!still) listen();
+addEventListener("resize", drawDots);
+drawDots();

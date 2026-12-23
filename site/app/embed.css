@@ -1,0 +1,36 @@
+/* The app's page as a figure: what the figure is not about is left out. */
+#demo-hand { position: fixed; left: -2px; top: -1px; z-index: 9999; pointer-events: none; filter: drop-shadow(0 2px 5px #0009); }
+#demo-hand svg { display: block; transform-origin: 2px 2px; transition: transform .12s; }
+#demo-hand.down svg { transform: scale(.82); }
+.redo, .tl-drop-hint, #tl-video, #vid-grip { display: none !important; }
+[data-fig="write"] :is(#side, #side-grip, #tl-grip) { display: none !important; }
+[data-fig="write"] #timeline { height: 206px !important; }
+#export, #gen-go { white-space: nowrap; }
+[data-fig="acting"] .row > .lineact.none { opacity: 1; }
+[data-fig="acting"] .row > .lineact.none > .in { color: var(--fg2); }
+:is([data-fig="acting"], [data-fig="filler"]) :is(#side, #side-grip, #timeline, header.bar) { display: none !important; }
+[data-fig="timeline"] :is(#side, #side-grip, .editor-wrap, header.bar, #tl-grip) { display: none !important; }
+[data-fig="timeline"] #timeline { height: 100% !important; flex: 1; border: 0; }
+/* On a phone: the columns closer together, the face without the name. The app itself is for a wide window. */
+@media (max-width: 560px) {
+  header.bar .views, #gen, .tools, .status, #export, .row .handle, .row .who .nm span:first-child:not(.av), .row.heading .kind,
+  .tl-names :is(button, [role="switch"]), .tl-sep, .tl-zoom, .tl-vol, #tl-in, #tl-out, #tl-inout-x, #tl-pin, #tl-trash, #tl-loop, #tl-master, #tl-note { display: none !important; }
+  #view-script { padding-left: 12px !important; padding-right: 12px !important; }
+  [data-fig="write"] #timeline { display: none !important; }
+  .bar, #timeline { margin-left: 0; }
+  #editor { padding-right: 4px; }
+  #scrollbar { margin-left: 4px; }
+  .row { grid-template-columns: 0 0 24px 0 minmax(0, 1fr) 100px; }
+  .row .who { padding-left: 0; }
+  .row .lineact { display: none; }
+  [data-fig="acting"] .row .lineact { display: block; grid-column: 5; align-self: start; justify-self: start; position: relative; z-index: 1; margin-left: 6px; padding-top: 6px; }
+  [data-fig="acting"] .row.dialogue .text { padding-top: 26px !important; }
+  #ac.wide { grid-template-columns: repeat(2, 128px); }
+  .row .side { padding-left: 4px; }
+  .row.dialogue .text { font-size: 13px; }
+  .takes { gap: 0; }
+  .takes .cell { width: 24px; }
+  .row::after { display: none !important; }
+  #timeline { padding-inline: 12px; }
+  .tl-names { width: 60px; }
+}

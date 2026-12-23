@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>321CUE</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23111'/%3E%3Ctext x='32' y='40' font-family='sans-serif' font-weight='700' font-size='24' fill='%23fff' text-anchor='middle'%3E321%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="/style.css">
+<script>
+// The theme chosen is put on before the page is drawn, so a dark page never shows white first.
+(function () { var t = localStorage.getItem("cue.theme"); document.documentElement.dataset.theme = t === "light" || t === "dark" ? t : matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"; })();
+</script>
+</head>
+<body class="loading">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-panel" viewBox="0 0 24 24" stroke-width="1.75"><path d="M4 6a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2z"/><path d="M9 4l0 16"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24" stroke-width="1.75"><path d="M3 10a7 7 0 1 0 14 0a7 7 0 1 0 -14 0"/><path d="M21 21l-6 -6"/></symbol>
+    <symbol id="i-person" viewBox="0 0 24 24" stroke-width="1.75"><path d="M8 7a4 4 0 1 0 8 0a4 4 0 0 0 -8 0"/><path d="M6 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2"/></symbol>
+    <symbol id="i-person-add" viewBox="0 0 24 24" stroke-width="1.75"><path d="M8 7a4 4 0 1 0 8 0a4 4 0 0 0 -8 0"/><path d="M16 19h6"/><path d="M19 16v6"/><path d="M6 21v-2a4 4 0 0 1 4 -4h4"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24" stroke-width="1.75"><path d="M5 4h4l3 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24" stroke-width="1.75"><path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2z"/></symbol>
+    <symbol id="i-file-add" viewBox="0 0 24 24" stroke-width="1.75"><path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2z"/><path d="M12 11l0 6"/><path d="M9 14l6 0"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24" stroke-width="1.75"><path d="M9 6l6 6l-6 6"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24" stroke-width="1.75"><path d="M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065z"/><path d="M9 12a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24" stroke-width="1.75"><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2"/><path d="M7 11l5 5l5 -5"/><path d="M12 4l0 12"/></symbol>
+    <symbol id="i-redo" viewBox="0 0 24 24" stroke-width="1.75"><path d="M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4"/><path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"/></symbol>
+    <symbol id="i-grip" viewBox="0 0 16 16" stroke-width="1.5"><circle cx="6" cy="4" r="1" fill="currentColor"/><circle cx="10" cy="4" r="1" fill="currentColor"/><circle cx="6" cy="8" r="1" fill="currentColor"/><circle cx="10" cy="8" r="1" fill="currentColor"/><circle cx="6" cy="12" r="1" fill="currentColor"/><circle cx="10" cy="12" r="1" fill="currentColor"/></symbol>
+    <symbol id="i-play" viewBox="0 0 16 16" stroke-width="1.5"><path d="M5 3.5v9l7.5-4.5z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 16 16" stroke-width="1.5"><rect x="4" y="4" width="8" height="8" rx="1" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 16 16" stroke-width="1.5"><path d="M5 3.5v9M11 3.5v9" stroke-width="2.2"/></symbol>
+    <symbol id="i-vol" viewBox="0 0 24 24" stroke-width="1.75"><path d="M15 8a5 5 0 0 1 0 8"/><path d="M17.7 5a9 9 0 0 1 0 14"/><path d="M6 15h-2a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h2l3.5 -4.5a.8 .8 0 0 1 1.5 .5v14a.8 .8 0 0 1 -1.5 .5l-3.5 -4.5"/></symbol>
+    <symbol id="i-vol-1" viewBox="0 0 24 24" stroke-width="1.75"><path d="M15 8a5 5 0 0 1 0 8"/><path d="M6 15h-2a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h2l3.5 -4.5a.8 .8 0 0 1 1.5 .5v14a.8 .8 0 0 1 -1.5 .5l-3.5 -4.5"/></symbol>
+    <symbol id="i-vol-x" viewBox="0 0 24 24" stroke-width="1.75"><path d="M16 10l4 4m0 -4l-4 4"/><path d="M6 15h-2a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h2l3.5 -4.5a.8 .8 0 0 1 1.5 .5v14a.8 .8 0 0 1 -1.5 .5l-3.5 -4.5"/></symbol>
+    <symbol id="i-in" viewBox="0 0 24 24" stroke-width="1.75"><path d="M9 5h-3v14h3"/><path d="M11 12h9"/><path d="M17 9l3 3l-3 3"/></symbol>
+    <symbol id="i-out" viewBox="0 0 24 24" stroke-width="1.75"><path d="M15 5h3v14h-3"/><path d="M4 12h9"/><path d="M10 9l3 3l-3 3"/></symbol>
+    <!-- Tabler (as Panorama Studio uses them): drawn on 24, shown at 16 with a 1.75 line. -->
+    <symbol id="i-sun" viewBox="0 0 24 24" stroke-width="1.75"><path d="M12 12m-4 0a4 4 0 1 0 8 0a4 4 0 1 0 -8 0"/><path d="M3 12h1m8 -9v1m8 8h1m-9 8v1m-6.4 -15.4l.7 .7m12.1 -.7l-.7 .7m0 11.4l.7 .7m-12.1 -.7l-.7 .7"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24" stroke-width="1.75"><path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z"/></symbol>
+    <symbol id="i-zoom-in" viewBox="0 0 24 24" stroke-width="1.75"><path d="M10 10m-7 0a7 7 0 1 0 14 0a7 7 0 1 0 -14 0"/><path d="M7 10l6 0"/><path d="M10 7l0 6"/><path d="M21 21l-6 -6"/></symbol>
+    <symbol id="i-zoom-out" viewBox="0 0 24 24" stroke-width="1.75"><path d="M10 10m-7 0a7 7 0 1 0 14 0a7 7 0 1 0 -14 0"/><path d="M7 10l6 0"/><path d="M21 21l-6 -6"/></symbol>
+    <symbol id="i-repeat" viewBox="0 0 24 24" stroke-width="1.75"><path d="M4 12v-3a3 3 0 0 1 3 -3h13m-3 -3l3 3l-3 3"/><path d="M20 12v3a3 3 0 0 1 -3 3h-13m3 3l-3 -3l3 -3"/></symbol>
+    <symbol id="i-repeat-off" viewBox="0 0 24 24" stroke-width="1.75"><path d="M4 12v-3c0 -1.336 .873 -2.468 2.08 -2.856m3.92 -.144h10m-3 -3l3 3l-3 3"/><path d="M20 12v3a3 3 0 0 1 -.133 .886m-1.99 1.984a3 3 0 0 1 -.877 .13h-13m3 3l-3 -3l3 -3"/><path d="M3 3l18 18"/></symbol>
+    <symbol id="i-tplay" viewBox="0 0 24 24" stroke-width="1.75"><path d="M7 4v16l13 -8l-13 -8"/></symbol>
+    <symbol id="i-tpause" viewBox="0 0 24 24" stroke-width="1.75"><path d="M6 6a1 1 0 0 1 1 -1h2a1 1 0 0 1 1 1v12a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1l0 -12"/><path d="M14 6a1 1 0 0 1 1 -1h2a1 1 0 0 1 1 1v12a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1l0 -12"/></symbol>
+    <symbol id="i-tstop" viewBox="0 0 24 24" stroke-width="1.75"><path d="M5 7a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2l0 -10"/></symbol>
+    <symbol id="i-tx" viewBox="0 0 24 24" stroke-width="1.75"><path d="M18 6l-12 12"/><path d="M6 6l12 12"/></symbol>
+    <symbol id="i-ttrash" viewBox="0 0 24 24" stroke-width="1.75"><path d="M4 7l16 0"/><path d="M10 11l0 6"/><path d="M14 11l0 6"/><path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12"/><path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3"/></symbol>
+    <symbol id="i-tmax" viewBox="0 0 24 24" stroke-width="1.75"><path d="M4 8v-2a2 2 0 0 1 2 -2h2"/><path d="M4 16v2a2 2 0 0 0 2 2h2"/><path d="M16 4h2a2 2 0 0 1 2 2v2"/><path d="M16 20h2a2 2 0 0 0 2 -2v-2"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24" stroke-width="1.75"><path d="M5 12l14 0"/><path d="M5 12l6 6"/><path d="M5 12l6 -6"/></symbol>
+    <symbol id="i-tcollapse" viewBox="0 0 24 24" stroke-width="1.75"><path d="M4 6a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2z"/><path d="M15 4v16"/><path d="M9 10l2 2l-2 2"/></symbol>
+    <symbol id="i-texpand" viewBox="0 0 24 24" stroke-width="1.75"><path d="M4 6a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2z"/><path d="M15 4v16"/><path d="M10 10l-2 2l2 2"/></symbol>
+    <symbol id="i-tchev" viewBox="0 0 24 24" stroke-width="1.75"><path d="M9 6l6 6l-6 6"/></symbol>
+    <symbol id="i-tplus" viewBox="0 0 24 24" stroke-width="1.75"><path d="M12 5l0 14"/><path d="M5 12l14 0"/></symbol>
+    <symbol id="i-tmovie" viewBox="0 0 24 24" stroke-width="1.75"><path d="M4 6a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2z"/><path d="M8 4l0 16"/><path d="M16 4l0 16"/><path d="M4 8l4 0"/><path d="M4 16l4 0"/><path d="M4 12l16 0"/><path d="M16 8l4 0"/><path d="M16 16l4 0"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24" stroke-width="1.75"><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2"/><path d="M7 9l5 -5l5 5"/><path d="M12 4l0 12"/></symbol>
+    <symbol id="i-sparkles" viewBox="0 0 24 24" stroke-width="1.75"><path d="M16 18a2 2 0 0 1 2 2a2 2 0 0 1 2 -2a2 2 0 0 1 -2 -2a2 2 0 0 1 -2 2zm0 -12a2 2 0 0 1 2 2a2 2 0 0 1 2 -2a2 2 0 0 1 -2 -2a2 2 0 0 1 -2 2zm-7 12a6 6 0 0 1 6 -6a6 6 0 0 1 -6 -6a6 6 0 0 1 -6 6a6 6 0 0 1 6 6z"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24" stroke-width="1.75"><path d="M9 4v6l-2 4v2h10v-2l-2 -4v-6"/><path d="M12 16l0 5"/><path d="M8 4l8 0"/></symbol>
+    <symbol id="i-expand" viewBox="0 0 24 24" stroke-width="1.75"><path d="M4 8v-2a2 2 0 0 1 2 -2h2"/><path d="M4 16v2a2 2 0 0 0 2 2h2"/><path d="M16 4h2a2 2 0 0 1 2 2v2"/><path d="M16 20h2a2 2 0 0 0 2 -2v-2"/></symbol>
+    <symbol id="i-film" viewBox="0 0 24 24" stroke-width="1.75"><path d="M4 6a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2z"/><path d="M8 4l0 16"/><path d="M16 4l0 16"/><path d="M4 8l4 0"/><path d="M4 16l4 0"/><path d="M4 12l16 0"/><path d="M16 8l4 0"/><path d="M16 16l4 0"/></symbol>
+    <symbol id="i-g-joy" viewBox="0 0 16 16" stroke-width="1.5"><circle cx="8" cy="8" r="5.5"/><path d="M5.6 9.2c.6 1 1.4 1.5 2.4 1.5s1.8-.5 2.4-1.5"/><path d="M6 6.3h.01M10 6.3h.01" stroke-width="2"/></symbol>
+    <symbol id="i-g-trust" viewBox="0 0 16 16" stroke-width="1.5"><path d="M8 13.2S2.8 10.2 2.8 6.4A2.6 2.6 0 0 1 8 5.2a2.6 2.6 0 0 1 5.2 1.2c0 3.8-5.2 6.8-5.2 6.8z"/></symbol>
+    <symbol id="i-g-fear" viewBox="0 0 16 16" stroke-width="1.5"><path d="M8 2.5l5.8 10H2.2z"/><path d="M8 6.5v2.6M8 11h.01"/></symbol>
+    <symbol id="i-g-surprise" viewBox="0 0 16 16" stroke-width="1.5"><path d="M9 2L4 9h4l-1 5 5-7H8z"/></symbol>
+    <symbol id="i-g-sadness" viewBox="0 0 16 16" stroke-width="1.5"><path d="M8 2.5S4 7 4 9.6a4 4 0 0 0 8 0C12 7 8 2.5 8 2.5z"/></symbol>
+    <symbol id="i-g-disgust" viewBox="0 0 16 16" stroke-width="1.5"><circle cx="8" cy="8" r="5.5"/><path d="M5.6 10.8c.6-.9 1.4-1.3 2.4-1.3s1.8.4 2.4 1.3"/><path d="M6 6.5h.01M10 6.5h.01" stroke-width="2"/></symbol>
+    <symbol id="i-g-anger" viewBox="0 0 16 16" stroke-width="1.5"><path d="M8 14c2.6 0 4.2-1.7 4.2-4 0-2.6-2.2-3.9-2.6-6.5C8.2 4.8 7.6 6.2 7.8 7.6 6.8 7 6.2 6 6.2 5 4.8 6.2 3.8 7.8 3.8 10c0 2.3 1.6 4 4.2 4z"/></symbol>
+    <symbol id="i-g-anticipation" viewBox="0 0 16 16" stroke-width="1.5"><path d="M1.8 8S4 3.8 8 3.8 14.2 8 14.2 8 12 12.2 8 12.2 1.8 8 1.8 8z"/><circle cx="8" cy="8" r="1.8"/></symbol>
+    <symbol id="i-g-none" viewBox="0 0 16 16" stroke-width="1.5"><path d="M2.5 8h1.5l1.5-3 2 6 2-8 1.5 5H13.5"/></symbol>
+    <symbol id="i-g-nsfw" viewBox="0 0 16 16" stroke-width="1.5"><path d="M2.5 8.2c1.5-2.3 3.4-3 5.5-1.4 2.1-1.6 4-.9 5.5 1.4-1.5 2.4-3.4 3.4-5.5 3.4S4 10.6 2.5 8.2z"/><path d="M2.5 8.2h11"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24" stroke-width="1.75"><path d="M12 5l0 14"/><path d="M5 12l14 0"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24" stroke-width="1.75"><path d="M18 6l-12 12"/><path d="M6 6l12 12"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24" stroke-width="1.75"><path d="M5 12l5 5l10 -10"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24" stroke-width="1.75"><path d="M9 14l-4 -4l4 -4"/><path d="M5 10h11a4 4 0 1 1 0 8h-1"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24" stroke-width="1.75"><path d="M4 7l16 0"/><path d="M10 11l0 6"/><path d="M14 11l0 6"/><path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12"/><path d="M9 7v-3a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v3"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24" stroke-width="1.75"><path d="M7 9.667a2.667 2.667 0 0 1 2.667 -2.667h8.666a2.667 2.667 0 0 1 2.667 2.667v8.666a2.667 2.667 0 0 1 -2.667 2.667h-8.666a2.667 2.667 0 0 1 -2.667 -2.667l0 -8.666"/><path d="M4.012 16.737a2.005 2.005 0 0 1 -1.012 -1.737v-10c0 -1.1 .9 -2 2 -2h10c.75 0 1.158 .385 1.5 1"/></symbol>
+    <symbol id="i-folder-add" viewBox="0 0 24 24" stroke-width="1.75"><path d="M12 19h-7a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2h4l3 3h7a2 2 0 0 1 2 2v3.5"/><path d="M16 19h6"/><path d="M19 16v6"/></symbol>
+    <symbol id="i-sort" viewBox="0 0 24 24" stroke-width="1.75"><path d="M3 9l4 -4l4 4m-4 -4v14"/><path d="M21 15l-4 4l-4 -4m4 4v-14"/></symbol>
+    <symbol id="i-large" viewBox="0 0 24 24" stroke-width="1.75"><path d="M4 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z"/><path d="M14 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z"/><path d="M4 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z"/><path d="M14 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z"/></symbol>
+    <symbol id="i-small" viewBox="0 0 24 24" stroke-width="1.75"><path d="M4 4h2v2h-2zM11 4h2v2h-2zM18 4h2v2h-2zM4 11h2v2h-2zM11 11h2v2h-2zM18 11h2v2h-2zM4 18h2v2h-2zM11 18h2v2h-2zM18 18h2v2h-2z"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24" stroke-width="1.75"><path d="M9 6h11"/><path d="M9 12h11"/><path d="M9 18h11"/><path d="M5 6v.01"/><path d="M5 12v.01"/><path d="M5 18v.01"/></symbol>
+    <symbol id="i-rich" viewBox="0 0 24 24" stroke-width="1.75"><path d="M4 6h16"/><path d="M4 12h11"/><path d="M4 18h14"/></symbol>
+    <symbol id="i-code" viewBox="0 0 24 24" stroke-width="1.75"><path d="M7 8l-4 4l4 4"/><path d="M17 8l4 4l-4 4"/><path d="M14 4l-4 16"/></symbol>
+    <symbol id="i-pencil" viewBox="0 0 24 24" stroke-width="1.75"><path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4"/><path d="M13.5 6.5l4 4"/></symbol>
+  </defs>
+</svg>
+
+<aside id="side">
+  <div class="top">
+    <a class="brand" href="#/home"><span class="long">321CUE</span><span class="short">321</span></a>
+    <button id="fold" class="fold tb" data-tip="サイドバーを畳む" aria-label="サイドバーを畳む"><svg class="ic"><use href="#i-panel"/></svg></button>
+  </div>
+  <label class="search">
+    <svg class="ic"><use href="#i-search"/></svg>
+    <input id="search" placeholder="検索" spellcheck="false">
+  </label>
+  <button id="search-ico" class="item rail-only" data-tip="検索" aria-label="検索"><svg class="ic"><use href="#i-search"/></svg></button>
+  <div id="results"></div>
+  <div class="tree">
+    <a id="nav-people" class="item" href="#/people"><svg class="ic"><use href="#i-person"/></svg><span class="name">ペルソナ</span></a>
+    <div class="sec" id="scripts-head"><span class="name">台本</span><button id="new-folder" class="add" data-tip="新しいフォルダ" aria-label="新しいフォルダ"><svg class="ic"><use href="#i-folder-add"/></svg></button><button id="new-script" class="add" data-tip="新しい台本" aria-label="新しい台本"><svg class="ic"><use href="#i-file-add"/></svg></button></div>
+    <button id="nav-scripts" class="item rail-only" data-tip="台本" aria-label="台本"><svg class="ic"><use href="#i-folder"/></svg></button>
+    <div id="scripts"></div>
+  </div>
+  <div class="grow"></div>
+  <div class="side-foot">
+    <a id="to-settings" class="item" href="#/settings" role="button"><svg class="ic"><use href="#i-gear"/></svg><span class="name">設定</span></a>
+    <div class="themes" id="side-theme" role="group" aria-label="テーマ"><button data-theme="light" data-tip="ライト" aria-label="ライト"><svg class="ic"><use href="#i-sun"/></svg></button><button data-theme="dark" data-tip="ダーク" aria-label="ダーク"><svg class="ic"><use href="#i-moon"/></svg></button></div>
+  </div>
+</aside>
+<div id="side-grip" aria-hidden="true"></div>
+
+<div id="main">
+  <section id="view-script">
+    <header class="bar">
+      <div class="title-wrap">
+        <h1 class="title" id="title" spellcheck="false"></h1>
+        <button class="tb sm" id="title-edit" data-tip="名前を変える" aria-label="名前を変える"><svg class="ic"><use href="#i-pencil"/></svg></button>
+      </div>
+      <div class="views" id="view" role="group" aria-label="表示">
+        <button data-view="rich"><svg class="ic"><use href="#i-rich"/></svg>リッチ</button><button data-view="text"><svg class="ic"><use href="#i-code"/></svg>テキスト</button>
+      </div>
+      <div class="grow"></div>
+      <span id="status" class="status"></span>
+      <div class="tools">
+        <button class="tb" id="undo" data-tip="元に戻す (Ctrl+Z)" aria-label="元に戻す"><svg class="ic"><use href="#i-undo"/></svg></button>
+        <button class="tb flip" id="redo" data-tip="やり直す (Ctrl+Y)" aria-label="やり直す"><svg class="ic"><use href="#i-undo"/></svg></button>
+      </div>
+      <div class="split" id="gen">
+        <button id="gen-go"><svg class="ic"><use href="#i-play"/></svg><span></span></button><button id="gen-mode" aria-label="生成のしかた" data-tip="生成のしかた"><svg class="ic"><use href="#i-chev"/></svg></button>
+      </div>
+      <button id="export" class="primary" aria-haspopup="dialog"><svg class="ic"><use href="#i-download"/></svg>書き出し</button>
+    </header>
+    <div class="prep" id="prep" hidden></div>
+    <div class="editor-wrap">
+      <main id="editor" aria-label="台本"></main>
+      <div class="plain-wrap" id="plain-wrap" hidden><div class="plain-back" id="plain-back" aria-hidden="true"></div><textarea class="plain-ta" id="plain" spellcheck="false" aria-label="台本（テキスト）"></textarea></div>
+      <div id="scrollbar" aria-hidden="true"><span class="thumb"></span></div>
+    </div>
+    <section id="timeline" aria-label="タイムライン">
+      <div class="grip-y" id="tl-grip" title="ドラッグで高さを変える" aria-hidden="true"></div>
+      <div class="tl-head">
+        <button id="tl-play" class="tb" aria-label="再生" data-tip="再生 (Space, Alt+Enter)"><svg class="ic"><use href="#i-tplay"/></svg></button>
+        <button id="tl-stop" class="tb" aria-label="止める" data-tip="止めて、頭（IN）に戻る"><svg class="ic"><use href="#i-tstop"/></svg></button>
+        <button id="tl-loop" class="tb" role="switch" aria-label="くり返す"><svg class="ic"><use href="#i-repeat"/></svg></button>
+        <span class="tl-time"><span id="tl-now" class="now">00:00.0</span><span id="tl-total" class="dim"></span></span>
+        <button id="tl-master" class="tb" aria-label="再生音量"><svg class="ic"><use href="#i-vol"/></svg></button>
+        <span class="tl-sep"></span>
+        <button id="tl-in" class="tb" aria-label="IN"><svg class="ic"><use href="#i-in"/></svg></button>
+        <button id="tl-out" class="tb" aria-label="OUT"><svg class="ic"><use href="#i-out"/></svg></button>
+        <button id="tl-inout-x" class="tb" aria-label="IN と OUT を外す" aria-disabled="true"><svg class="ic"><use href="#i-tx"/></svg></button>
+        <span class="tl-sep"></span>
+        <button id="tl-pin" class="tb" aria-label="位置を固定" aria-disabled="true"><svg class="ic"><use href="#i-pin"/></svg></button>
+        <button id="tl-trash" class="tb" aria-label="選んだものを消す" aria-disabled="true"><svg class="ic"><use href="#i-ttrash"/></svg></button>
+        <span class="tl-vol idle" id="tl-vol"></span>
+        <div class="grow"></div>
+        <span class="tl-note" id="tl-note"></span>
+        <div class="tl-zoom">
+          <button id="tl-zout" class="tb" aria-label="縮める" data-tip="縮める"><svg class="ic"><use href="#i-zoom-out"/></svg></button>
+          <div class="slider" id="tl-zs" role="slider" aria-label="拡大" data-tip="拡大"><i class="track"></i><i class="knob"></i></div>
+          <button id="tl-zin" class="tb" aria-label="広げる" data-tip="広げる"><svg class="ic"><use href="#i-zoom-in"/></svg></button>
+        </div>
+      </div>
+      <div class="tl-bar" id="tl-bar"><div class="tl-thumb" id="tl-thumb"><i class="e l"></i><i class="e r"></i></div></div>
+      <div class="tl-body">
+        <div class="tl-lanes" id="tl-lanes">
+          <div class="tl-names" id="tl-names"></div>
+          <div class="tl-scroll" id="tl-scroll"><div class="tl-canvas" id="tl-canvas"></div></div>
+        </div>
+        <div class="grip-x" id="vid-grip" title="ドラッグで幅を変える" aria-hidden="true"></div>
+        <div class="tl-video" id="tl-video">
+          <button class="tv-unfold" id="tv-unfold" aria-label="映像を開く" data-tip="映像を開く"><svg class="ic"><use href="#i-texpand"/></svg></button>
+
+          <div class="tv-frame" id="tv-frame"><div class="tv-head"><button id="tv-big" class="tb" data-tip="大きく表示" aria-label="映像を大きく表示"><svg class="ic"><use href="#i-tmax"/></svg></button><button id="tv-fold" class="tb" data-tip="たたむ" aria-label="映像をたたむ"><svg class="ic"><use href="#i-tcollapse"/></svg></button></div><video id="tv" muted playsinline preload="auto"></video><span class="tv-time" id="tv-time"></span>
+            <button class="tv-empty" id="tv-empty" title="動画を置く"><svg class="ic"><use href="#i-film"/></svg><span>動画をここへドロップ</span></button></div>
+          <div class="tv-foot"><span id="tv-name" class="tv-name"></span><button id="tv-swap" class="ghost small" hidden>替える</button><button id="tv-drop" class="ghost small" hidden >外す</button></div>
+          <input type="file" id="tv-file" accept="video/*" hidden>
+        </div>
+      </div>
+    </section>
+  </section>
+
+  <section id="view-home" hidden>
+    <div class="home">
+      <div class="h-actions">
+        <button id="home-new-script" class="big"><span class="bico"><svg class="ic"><use href="#i-file-add"/></svg></span><span><b>新しい台本</b></span></button>
+        <button id="home-new-person" class="big"><span class="bico"><svg class="ic"><use href="#i-person-add"/></svg></span><span><b>新しいペルソナ</b></span></button>
+      </div>
+      <div class="h-label">最近の台本</div>
+      <div id="home-recent" class="h-cards"></div>
+      <div class="h-backend" id="home-backend"></div>
+    </div>
+  </section>
+
+  <section id="view-folder" hidden>
+    <div class="people folder-page">
+      <div class="pl-head"><div class="fp-title"><span class="dim" id="fp-path"></span><h1 id="fp-name"></h1></div><span class="dim" id="fp-count"></span><div class="views themes" id="fp-look" role="group" aria-label="見せ方"><button class="v-sort" data-tip="並べ替え" aria-label="並べ替え"><svg class="ic"><use href="#i-sort"/></svg></button><button data-look="large" data-tip="大きく" aria-label="大きく"><svg class="ic"><use href="#i-large"/></svg></button><button data-look="small" data-tip="小さく" aria-label="小さく"><svg class="ic"><use href="#i-small"/></svg></button><button data-look="list" data-tip="一覧" aria-label="一覧"><svg class="ic"><use href="#i-list"/></svg></button></div></div>
+      <div class="tiles" id="fp-grid"></div>
+    </div>
+  </section>
+
+  <section id="view-people" hidden>
+    <div class="people">
+      <div class="pl-head"><h1>ペルソナ</h1><span class="dim" id="pl-count"></span><div class="views themes" id="pl-look" role="group" aria-label="見せ方"><button class="v-sort" data-tip="並べ替え" aria-label="並べ替え"><svg class="ic"><use href="#i-sort"/></svg></button><button data-look="large" data-tip="大きく" aria-label="大きく"><svg class="ic"><use href="#i-large"/></svg></button><button data-look="small" data-tip="小さく" aria-label="小さく"><svg class="ic"><use href="#i-small"/></svg></button><button data-look="list" data-tip="一覧" aria-label="一覧"><svg class="ic"><use href="#i-list"/></svg></button></div></div>
+      <div class="tiles" id="tiles"></div>
+    </div>
+  </section>
+
+  <section id="view-person" hidden>
+    <div class="person">
+      <div class="p-top">
+        <a class="tb" id="p-back" href="#/people" data-tip="ペルソナの一覧へ戻る" aria-label="戻る"><svg class="ic"><use href="#i-back"/></svg></a>
+        <div class="grow"></div>
+        <button id="p-dup" class="tb" data-tip="複製" aria-label="複製"><svg class="ic"><use href="#i-copy"/></svg></button>
+        <button id="p-delete" class="tb" data-tip="このペルソナを消す" aria-label="このペルソナを消す"><svg class="ic"><use href="#i-trash"/></svg></button>
+      </div>
+      <div class="p-head">
+        <button class="p-avatar" id="p-avatar" aria-label="画像と色"><span class="pic"></span></button>
+        <input type="file" id="p-image" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+        <div class="p-id">
+          <h1 id="p-name" contenteditable="plaintext-only" spellcheck="false" title="名前を変える"></h1>
+          <div class="p-meta" id="p-meta"></div>
+        </div>
+      </div>
+      <div class="p-cols">
+        <div class="p-left">
+          <section class="p-sec" id="f-caption">
+            <h2>声</h2>
+            <div class="how" id="p-how">
+              <button data-how="words" class="on"><svg class="ic"><use href="#i-sparkles"/></svg><span class="how-t">言葉で作る</span><span class="how-s">文で説明して、候補から選ぶ</span><span class="how-now">いまの声</span></button>
+              <button data-how="audio"><svg class="ic"><use href="#i-upload"/></svg><span class="how-t">音声から</span><span class="how-s">録音の声をそのまま写す</span><span class="how-now">いまの声</span></button>
+            </div>
+            <div id="p-by-words">
+              <textarea id="p-caption" rows="3" placeholder="どんな声か、ふつうの文で。例：二十代の女性、やや高めで澄んだ声、少し息まじり"></textarea>
+              <button id="p-words-open" class="words-open"><svg class="ic"><use href="#i-chev"/></svg>言葉の例</button>
+              <div class="asking pk-inline" id="p-words" hidden></div>
+              <div class="row-actions"><button id="p-make" class="make"><svg class="ic"><use href="#i-sparkles"/></svg>声を作る</button><span class="err" id="p-error"></span><span class="note" id="p-ref-note"></span></div>
+              <div class="prep" id="p-prep" hidden></div>
+              <div class="cands" id="p-cands"></div>
+            </div>
+            <div id="p-by-audio" hidden>
+              <label class="drop" id="p-drop">
+                <svg class="ic"><use href="#i-upload"/></svg>
+                <span class="drop-say">声の入った音声をここへドロップ、または押して選ぶ</span>
+                <span class="drop-note">一人の声だけ・雑音の少ないもの・120秒まで</span>
+                <input type="file" id="p-audio-file" accept="audio/*,video/*" hidden>
+              </label>
+              <div class="own" id="p-own" hidden>
+                <button class="pb" id="p-own-play" aria-label="聞く"><svg class="ic"><use href="#i-play"/></svg></button>
+                <div class="own-id"><div class="own-name" id="p-own-name"></div><div class="own-len" id="p-own-len"></div></div>
+                <button class="swap" id="p-own-swap">差し替える</button>
+                <button class="tb" id="p-own-drop" data-tip="この音声をやめる" aria-label="この音声をやめる"><svg class="ic"><use href="#i-x"/></svg></button>
+              </div>
+              <div class="err" id="p-audio-error"></div>
+            </div>
+          </section>
+          <section class="p-sec">
+            <h2>モデルと調整</h2>
+            <div class="param"><span>モデル</span><button id="p-model" class="pick" aria-haspopup="menu"></button></div>
+            <div class="note" id="p-model-state"></div>
+            <div id="p-params"></div>
+          </section>
+        </div>
+        <div class="p-right">
+          <section class="p-sec">
+            <h2>試し読み <span class="dim">いまの声で読む</span></h2>
+            <div class="seg" id="p-sets"></div>
+            <div class="trial" id="p-trial"></div>
+          </section>
+          <section class="p-sec">
+            <h2>使っている台本 <span class="dim" id="p-used-n"></span></h2>
+            <div id="p-used"></div>
+          </section>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="view-export" class="modal" hidden>
+    <div class="settings narrow" role="dialog" aria-modal="true" aria-label="書き出し">
+      <div class="settings-head"><h1>書き出し</h1><button class="tb" id="export-close" data-tip="閉じる (Esc)" aria-label="閉じる"><svg class="ic"><use href="#i-x"/></svg></button></div>
+      <div class="f"><div class="fl">種類<div class="note" id="ex-kind-note"></div></div><div class="fv">
+        <div class="seg" id="ex-kind"><button data-split="0">1ファイルにまとめる</button><button data-split="1">ファイルを分けて出す</button></div>
+      </div></div>
+      <div class="f"><div class="fl">形式</div><div class="fv"><span class="ex-val">wav</span></div></div>
+      <div class="f"><div class="fl">保存先</div><div class="fv" id="ex-dest"></div></div>
+      <div class="f"><div class="fl">中身</div><div class="fv"><span class="ex-val" id="ex-what"></span></div></div>
+      <div class="ex-foot"><span class="note err" id="ex-msg"></span><button id="ex-go" class="primary"><svg class="ic"><use href="#i-download"/></svg>書き出す</button></div>
+    </div>
+  </section>
+  <section id="view-settings" class="modal" hidden>
+    <div class="settings" role="dialog" aria-modal="true" aria-label="設定">
+      <div class="settings-head"><h1>設定</h1><button class="tb" id="settings-close" data-tip="閉じる (Esc)" aria-label="閉じる"><svg class="ic"><use href="#i-x"/></svg></button></div>
+      <div class="f"><div class="fl">テーマ</div><div class="fv">
+        <div class="seg" id="set-theme"><button data-theme="auto">自動</button><button data-theme="light">ライト</button><button data-theme="dark">ダーク</button></div>
+      </div></div>
+      <div class="f"><div class="fl">生成<div class="note">自動では、行から離れると生成する</div></div><div class="fv">
+        <div class="seg" id="set-mode"><button data-auto="1">自動</button><button data-auto="0">手動</button></div>
+      </div></div>
+      <div class="f"><div class="fl">テイク数<div class="note">1行あたりに生成する数</div></div><div class="fv">
+        <div class="seg" id="set-takes"></div>
+      </div></div>
+      <div class="f"><div class="fl">「」を [] に<div class="note">日本語入力の「」を [] として入力する</div></div><div class="fv">
+        <div class="seg" id="set-kagi"><button data-on="1">オン</button><button data-on="0">オフ</button></div>
+      </div></div>
+      <div class="f gap"><div class="fl">外部サーバー<div class="note">内蔵にないモデルを使うときの、Irodori-TTS-Server の URL</div></div><div class="fv">
+        <div class="urlrow" id="set-urlrow"><input id="set-url" spellcheck="false" placeholder="http://127.0.0.1:8088"><button id="set-url-save">接続</button><button id="set-url-off" hidden>外す</button><span class="note" id="set-url-msg"></span></div>
+        <div class="note" id="set-backend"></div><div class="note" id="set-acting"></div>
+      </div></div>
+      <div class="f"><div class="fl">常に手動で生成<div class="note">自動でも「生成」を押すまで生成しない。従量課金のサービス向け</div></div><div class="fv">
+        <div class="seg" id="set-manual"><button data-on="1">オン</button><button data-on="0">オフ</button></div>
+      </div></div>
+      <div class="f"><div class="fl">サンプルセリフ<div class="note">ペルソナの試し読みで読ませるセリフ。「# 組の名前」、「> 演技」、その次の行にセリフ</div></div><div class="fv">
+        <textarea id="set-samples" spellcheck="false" rows="14"></textarea>
+        <div class="row-btns"><button id="set-samples-reset" class="ghost">既定に戻す</button><span class="note" id="set-samples-msg"></span></div>
+      </div></div>
+      <div class="f gap"><div class="fl">保存先<div class="note">フォルダのパスを入力するか、フォルダを開いて確かめる</div></div><div class="fv"><div class="paths" id="set-paths"></div><div class="note err" id="set-paths-msg"></div></div></div>
+      <div class="f"><div class="fl">未採用テイクの削除<div class="note">採用中と最新のテイクを残す。戻せない</div></div><div class="fv">
+        <button id="set-cleanup" class="ghost">削除</button>
+        <span class="note" id="set-cleanup-msg"></span>
+      </div></div>
+      <div class="f"><div class="fl">🔞 NSFW<div class="note">演技と効果音の候補に、性的な語を含める</div></div><div class="fv">
+        <div class="seg" id="set-nsfw"><button data-on="1">表示</button><button data-on="0">非表示</button></div>
+      </div></div>
+      <div class="f"><div class="fl">使い方のガイド<div class="note">見本の台本を開いて、ひととおり見る</div></div><div class="fv">
+        <button id="set-guide" class="ghost">見る</button>
+      </div></div>
+      <div class="f"><div class="fl">321CUE の終了<div class="note">ブラウザのタブを閉じただけでは、動いたままになる</div></div><div class="fv">
+        <button id="set-quit" class="ghost">終了</button>
+        <span class="note" id="set-quit-msg"></span>
+      </div></div>
+    </div>
+  </section>
+</div>
+
+<div id="pop" hidden></div>
+<div id="selbar" hidden></div>
+<div id="notice" hidden></div>
+<div id="guide-spot" hidden></div>
+<div id="guide-mark" hidden></div>
+<div id="guide-hand" aria-hidden="true" hidden><svg viewBox="0 0 16 20"><path d="M2 1.5v14l3.6-3.2 2.3 5.4 2.6-1.1-2.3-5.3 4.8-.3z"/></svg></div>
+<div id="guide" role="dialog" aria-live="polite" aria-label="使い方のガイド" hidden></div>
+<div id="ended" hidden>321CUE を終了した。このタブは閉じてよい</div>
+<script src="/app.js"></script>
+</body>
+</html>

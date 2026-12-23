@@ -1,0 +1,639 @@
+//! Personas: one `<名前>.json` per voice in a folder shared by every script.
+//!
+//! With Irodori v5 a Voice caption alone gives a different speaker for every
+//! seed, so a persona is made by describing a voice, generating candidates,
+//! listening, and fixing the one you like as the reference voice.
+
+use crate::backend::{Backend, Request};
+use anyhow::{Context, Result, bail};
+use serde::Serialize;
+use serde_json::{Value, json};
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+
+pub const DEFAULT_SAMPLE: &str = "こんにちは。今日はいい天気ですね。少し歩いて、駅前のカフェまで行ってみませんか。";
+pub const CANDIDATES: u32 = 4;
+
+pub fn valid_name(name: &str) -> bool {
+    !name.trim().is_empty()
+        && name.chars().count() <= 40
+        && !name.chars().any(|c| matches!(c, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|' | ' ' | '\u{3000}' | '\t'))
+        && name != "."
+        && name != ".."
+}
+
+#[derive(Serialize, Clone)]
+pub struct Candidate {
+    pub seed: u64,
+    pub url: String,
+}
+
+#[derive(Serialize)]
+pub struct PersonaView {
+    pub name: String,
+    pub voice_caption: String,
+    pub sample: String,
+    /// URL of the fixed reference voice, if any.
+    pub voice_url: Option<String>,
+    /// Which candidate the fixed voice was made from.
+    pub chosen: Option<u64>,
+    /// The name of the audio file the voice was taken from, when it was brought in, not made.
+    pub voice_file: Option<String>,
+    /// How long the fixed voice is, in seconds.
+    pub voice_seconds: Option<f64>,
+    pub candidates: Vec<Candidate>,
+    pub generating: u32,
+    pub error: Option<String>,
+    /// The model chosen for this persona, if any.
+    pub model: Option<String>,
+    /// Which picture it wears: `faces/…` (shipped) or `images/…` (added), if any.
+    pub image: Option<String>,
+    /// URL of the portrait, if one was put.
+    pub image_url: Option<String>,
+    /// Which of the page's colours is behind it, if one was chosen.
+    pub color: Option<u8>,
+    /// Numbers set for the model, by key. Missing keys use the model's default.
+    pub params: Value,
+    /// Lines of its own to try the voice with, typed on its page, under the set's.
+    pub free: Vec<String>,
+    /// When it was last changed, in milliseconds.
+    pub changed: Option<u64>,
+}
+
+pub const IMAGE_EXTS: [&str; 4] = ["png", "jpg", "webp", "gif"];
+/// How many colours the page offers behind a persona.
+pub const COLORS: u8 = 8;
+
+/// Pictures that come with the app, served at /faces/. They can be worn, not removed.
+/// shortcut: placeholder drawings, to be replaced by the owner's.
+pub const FACES: [(&str, &[u8]); 8] = [
+    ("boy.svg", include_bytes!("../web/faces/boy.svg")),
+    ("girl.svg", include_bytes!("../web/faces/girl.svg")),
+    ("young-man.svg", include_bytes!("../web/faces/young-man.svg")),
+    ("young-woman.svg", include_bytes!("../web/faces/young-woman.svg")),
+    ("man.svg", include_bytes!("../web/faces/man.svg")),
+    ("woman.svg", include_bytes!("../web/faces/woman.svg")),
+    ("old-man.svg", include_bytes!("../web/faces/old-man.svg")),
+    ("old-woman.svg", include_bytes!("../web/faces/old-woman.svg")),
+];
+
+#[derive(Serialize)]
+pub struct ImageItem {
+    pub id: String,
+    pub url: String,
+    pub builtin: bool,
+}
+
+fn plain_file(f: &str) -> bool {
+    !f.is_empty() && f != "." && f != ".." && !f.contains(['/', '\\'])
+}
+
+pub struct Personas {
+    pub dir: PathBuf,
+    busy: Mutex<HashMap<String, u32>>,
+    errors: Mutex<HashMap<String, String>>,
+}
+
+fn read_json(p: &Path) -> Value {
+    std::fs::read(p).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or(json!({}))
+}
+
+fn write_json(p: &Path, v: &Value) -> Result<()> {
+    let tmp = p.with_extension("json.tmp");
+    std::fs::write(&tmp, serde_json::to_string_pretty(v)? + "\n")?;
+    std::fs::rename(tmp, p)?;
+    Ok(())
+}
+
+impl Personas {
+    pub fn new(dir: PathBuf) -> Self {
+        let p = Personas { dir, busy: Mutex::default(), errors: Mutex::default() };
+        p.move_old_images();
+        p
+    }
+
+    fn images_dir(&self) -> PathBuf {
+        self.dir.join("images")
+    }
+
+    /// Pictures used to sit beside the persona as `<名前>.png`; they go to the shared pictures.
+    fn move_old_images(&self) {
+        for name in self.names() {
+            let mut v = read_json(&self.file(&name));
+            let Some(f) = v["image"].as_str().filter(|f| plain_file(f)).map(String::from) else { continue };
+            let from = self.dir.join(&f);
+            if !from.is_file() || std::fs::create_dir_all(self.images_dir()).is_err() {
+                continue;
+            }
+            let to = (1..).map(|k| if k == 1 { f.clone() } else { format!("{k}-{f}") }).find(|t| !self.images_dir().join(t).exists()).unwrap();
+            if std::fs::rename(&from, self.images_dir().join(&to)).is_ok() {
+                v["image"] = json!(format!("images/{to}"));
+                let _ = write_json(&self.file(&name), &v);
+            }
+        }
+    }
+
+    /// Where a picture's id is served, if it is there.
+    fn image_url(&self, id: &str) -> Option<String> {
+        if let Some(f) = id.strip_prefix("faces/") {
+            return FACES.iter().any(|(n, _)| *n == f).then(|| format!("/faces/{f}"));
+        }
+        let f = id.strip_prefix("images/").filter(|f| plain_file(f))?;
+        let t = std::fs::metadata(self.images_dir().join(f)).ok()?.modified().ok()?;
+        let t = t.duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
+        Some(format!("/personas/images/{f}?v={t}"))
+    }
+
+    /// The pictures to choose from: the shipped ones, then those added, oldest first.
+    pub fn images(&self) -> Vec<ImageItem> {
+        let mut v: Vec<ImageItem> = FACES.iter().map(|(f, _)| ImageItem { id: format!("faces/{f}"), url: format!("/faces/{f}"), builtin: true }).collect();
+        let mut mine: Vec<(Option<std::time::SystemTime>, String)> = std::fs::read_dir(self.images_dir())
+            .map(|rd| rd.flatten().filter_map(|e| Some((e.metadata().and_then(|m| m.modified()).ok(), e.file_name().to_str()?.to_string()))).collect())
+            .unwrap_or_default();
+        mine.sort();
+        for (_, f) in mine {
+            let id = format!("images/{f}");
+            if let Some(url) = self.image_url(&id) {
+                v.push(ImageItem { id, url, builtin: false });
+            }
+        }
+        v
+    }
+
+    /// Keep a picture among the shared ones. Returns its id.
+    pub fn add_image(&self, ext: &str, bytes: &[u8]) -> Result<String> {
+        if !IMAGE_EXTS.contains(&ext) {
+            bail!("画像は png、jpg、webp、gif のどれか");
+        }
+        std::fs::create_dir_all(self.images_dir())?;
+        let t = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
+        let f = (0..).map(|k| format!("{}.{ext}", t + k)).find(|f| !self.images_dir().join(f).exists()).unwrap();
+        std::fs::write(self.images_dir().join(&f), bytes)?;
+        Ok(format!("images/{f}"))
+    }
+
+    /// Take an added picture away (to `discarded/`); the personas that wore it go without.
+    pub fn remove_image(&self, id: &str) -> Result<()> {
+        let Some(f) = id.strip_prefix("images/").filter(|f| plain_file(f)) else { bail!("付属の画像は消せない") };
+        let from = self.images_dir().join(f);
+        if from.is_file() {
+            let to = self.dir.join("discarded").join("images");
+            std::fs::create_dir_all(&to)?;
+            std::fs::rename(&from, to.join(f))?;
+        }
+        for name in self.names() {
+            if read_json(&self.file(&name))["image"].as_str() == Some(id) {
+                self.set_image(&name, "")?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Wear a picture by its id; "" for none.
+    pub fn set_image(&self, name: &str, id: &str) -> Result<()> {
+        if !id.is_empty() && self.image_url(id).is_none() {
+            bail!("その画像はない");
+        }
+        let p = self.file(name);
+        let mut v = read_json(&p);
+        if id.is_empty() { v.as_object_mut().map(|o| o.remove("image")); } else { v["image"] = json!(id); }
+        write_json(&p, &v)
+    }
+
+    pub fn set_color(&self, name: &str, k: u8) -> Result<()> {
+        if k >= COLORS {
+            bail!("その色はない");
+        }
+        let p = self.file(name);
+        let mut v = read_json(&p);
+        v["color"] = json!(k);
+        write_json(&p, &v)
+    }
+
+    /// Whether candidates are being made for any persona (the server's model must stay).
+    pub fn generating(&self) -> bool {
+        self.busy.lock().unwrap().values().any(|n| *n > 0)
+    }
+
+    fn file(&self, name: &str) -> PathBuf {
+        self.dir.join(format!("{name}.json"))
+    }
+    fn cand_dir(&self, name: &str) -> PathBuf {
+        self.dir.join(format!("{name}.candidates"))
+    }
+
+    pub fn names(&self) -> Vec<String> {
+        let mut v: Vec<String> = std::fs::read_dir(&self.dir)
+            .map(|rd| {
+                rd.flatten()
+                    .filter_map(|f| f.file_name().to_str()?.strip_suffix(".json").map(String::from))
+                    .collect()
+            })
+            .unwrap_or_default();
+        v.sort();
+        v
+    }
+
+    pub fn exists(&self, name: &str) -> bool {
+        self.file(name).exists()
+    }
+
+    pub fn view(&self, name: &str) -> PersonaView {
+        let v = read_json(&self.file(name));
+        let voice_url = v["ref_wav"].as_str().and_then(|r| {
+            let p = Path::new(r);
+            // Only files inside the persona folder can be served.
+            if p.is_absolute() {
+                None
+            } else {
+                let t = std::fs::metadata(self.dir.join(p))
+                    .and_then(|m| m.modified())
+                    .ok()
+                    .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                    .map(|d| d.as_millis())
+                    .unwrap_or(0);
+                Some(format!("/personas/{r}?v={t}"))
+            }
+        });
+        let mut found: Vec<(Option<std::time::SystemTime>, Candidate)> = std::fs::read_dir(self.cand_dir(name))
+            .map(|rd| {
+                rd.flatten()
+                    .filter_map(|f| {
+                        let n = f.file_name().to_str()?.to_string();
+                        let seed: u64 = n.strip_suffix(".wav")?.parse().ok()?;
+                        let t = f.metadata().and_then(|m| m.modified()).ok();
+                        Some((t, Candidate { seed, url: format!("/personas/{name}.candidates/{n}") }))
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        found.sort_by_key(|(t, _)| *t);
+        let candidates = found.into_iter().map(|(_, c)| c).collect();
+        let image_url = v["image"].as_str().and_then(|id| self.image_url(id));
+        PersonaView {
+            name: name.to_string(),
+            voice_caption: v["voice_caption"].as_str().unwrap_or_default().to_string(),
+            sample: v["sample"].as_str().unwrap_or(DEFAULT_SAMPLE).to_string(),
+            chosen: if voice_url.is_some() { v["ref_from_candidate"].as_u64() } else { None },
+            voice_file: if voice_url.is_some() { v["ref_file"].as_str().map(String::from) } else { None },
+            voice_seconds: v["ref_wav"].as_str().filter(|r| !Path::new(r).is_absolute()).and_then(|r| crate::backend::wav_file_seconds(&self.dir.join(r))),
+            voice_url,
+            candidates,
+            generating: *self.busy.lock().unwrap().get(name).unwrap_or(&0),
+            error: self.errors.lock().unwrap().get(name).cloned(),
+            model: v["model"].as_str().filter(|m| !m.is_empty()).map(String::from),
+            image: if image_url.is_some() { v["image"].as_str().map(String::from) } else { None },
+            image_url,
+            color: v["color"].as_u64().filter(|k| *k < COLORS as u64).map(|k| k as u8),
+            params: if v["params"].is_object() { v["params"].clone() } else { json!({}) },
+            changed: crate::library::changed(&self.file(name)),
+            free: v["free"].as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect()).unwrap_or_default(),
+        }
+    }
+
+    pub fn create(&self, name: &str) -> Result<()> {
+        if !valid_name(name) {
+            bail!("その名前は使えない（空白や / などを含む）");
+        }
+        if self.exists(name) {
+            return Ok(());
+        }
+        write_json(&self.file(name), &json!({ "voice_caption": "", "sample": DEFAULT_SAMPLE }))
+    }
+
+    /// Every persona has its own model: one without is given `model`, once.
+    pub fn fill_models(&self, model: &str) {
+        for name in self.names() {
+            let mut v = read_json(&self.file(&name));
+            // A file that could not be read comes back empty, and is left as it is.
+            if v.as_object().is_none_or(|o| o.is_empty()) || v["model"].as_str().is_some_and(|m| !m.is_empty()) {
+                continue;
+            }
+            v["model"] = json!(model);
+            if let Err(e) = write_json(&self.file(&name), &v) {
+                eprintln!("{name} にモデルを書けない: {e:#}");
+            }
+        }
+    }
+
+    pub fn update(&self, name: &str, voice_caption: Option<String>, sample: Option<String>, model: Option<String>, params: Option<Value>, free: Option<Vec<String>>) -> Result<()> {
+        let p = self.file(name);
+        let mut v = read_json(&p);
+        if let Some(Value::Object(m)) = params {
+            // Merge: a null value takes the key out (back to the model's default).
+            if !v["params"].is_object() {
+                v["params"] = json!({});
+            }
+            for (k, x) in m {
+                if x.is_null() { v["params"].as_object_mut().unwrap().remove(&k); } else { v["params"][&k] = x; }
+            }
+        }
+        if let Some(m) = model {
+            v["model"] = json!(m);
+        }
+        if let Some(c) = voice_caption {
+            v["voice_caption"] = json!(c);
+        }
+        if let Some(s) = sample {
+            v["sample"] = json!(s);
+        }
+        if let Some(f) = free {
+            if f.is_empty() { v.as_object_mut().map(|o| o.remove("free")); } else { v["free"] = json!(f); }
+        }
+        write_json(&p, &v)
+    }
+
+    /// Make the chosen candidate the persona's voice. The file is copied, so
+    /// clearing candidates later does not take the voice away.
+    pub fn fix(&self, name: &str, seed: u64) -> Result<()> {
+        let src = self.cand_dir(name).join(format!("{seed}.wav"));
+        let dst_name = format!("{name}.wav");
+        std::fs::copy(&src, self.dir.join(&dst_name)).context("候補が見つからない")?;
+        let p = self.file(name);
+        let mut v = read_json(&p);
+        v["ref_wav"] = json!(dst_name);
+        v["ref_from_candidate"] = json!(seed);
+        if let Some(o) = v.as_object_mut() {
+            o.remove("ref_file");
+        }
+        write_json(&p, &v)
+    }
+
+    /// Make a recording brought in the persona's voice (voice cloning). The page turns whatever
+    /// the browser can play into a wav first; `file` is the name it had, to be shown.
+    pub fn set_voice(&self, name: &str, wav: &[u8], file: &str) -> Result<()> {
+        if crate::backend::wav_seconds(wav).is_none() {
+            bail!("wav として読めない");
+        }
+        let dst_name = format!("{name}.wav");
+        std::fs::write(self.dir.join(&dst_name), wav)?;
+        let p = self.file(name);
+        let mut v = read_json(&p);
+        v["ref_wav"] = json!(dst_name);
+        v["ref_file"] = json!(file.chars().take(120).collect::<String>());
+        if let Some(o) = v.as_object_mut() {
+            o.remove("ref_from_candidate");
+        }
+        write_json(&p, &v)
+    }
+
+    /// Forget the fixed voice and go back to describing it.
+    pub fn unfix(&self, name: &str) -> Result<()> {
+        let p = self.file(name);
+        let mut v = read_json(&p);
+        if let Some(o) = v.as_object_mut() {
+            o.remove("ref_wav");
+            o.remove("ref_from_candidate");
+            o.remove("ref_file");
+        }
+        write_json(&p, &v)
+    }
+
+    /// Generate candidate voices from the description, one after another.
+    pub fn start_candidates(
+        self: &Arc<Self>,
+        name: &str,
+        backend: Arc<Backend>,
+        model: String,
+        on_change: impl Fn() + Send + Sync + 'static,
+    ) {
+        let v = read_json(&self.file(name));
+        let caption = v["voice_caption"].as_str().unwrap_or_default().trim().to_string();
+        let sample = v["sample"].as_str().unwrap_or(DEFAULT_SAMPLE).to_string();
+        let dir = self.cand_dir(name);
+        if let Err(e) = std::fs::create_dir_all(&dir) {
+            return self.refuse_candidates(name, e.to_string());
+        }
+        let base = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs() % 1_000_000)
+            .unwrap_or(0);
+        let on_change = Arc::new(on_change);
+        // All at once: the server batches them, so four take about as long as one.
+        for k in 0..CANDIDATES as u64 {
+            let (me, name, dir, backend, on_change) =
+                (self.clone(), name.to_string(), dir.clone(), backend.clone(), on_change.clone());
+            let req = Request {
+                input: sample.clone(),
+                style_caption: None,
+                voice_caption: Some(caption.clone()),
+                ref_wav: None,
+                ref_sha256: None,
+                model: model.clone(),
+                params: json!({}),
+            };
+            tokio::spawn(async move {
+                let seed = base * 10 + k;
+                match backend.generate(&req, seed).await {
+                    Ok(wav) => {
+                        let _ = std::fs::write(dir.join(format!("{seed}.wav")), wav);
+                    }
+                    Err(e) => {
+                        me.errors.lock().unwrap().insert(name.clone(), format!("{e:#}"));
+                    }
+                }
+                if let Some(n) = me.busy.lock().unwrap().get_mut(&name) {
+                    *n = n.saturating_sub(1);
+                }
+                on_change();
+            });
+        }
+    }
+
+    /// Marks candidates as being made, from the press on: the model may have to be fetched first.
+    /// False when they are being made already.
+    pub fn ask_candidates(&self, name: &str) -> Result<bool> {
+        if read_json(&self.file(name))["voice_caption"].as_str().unwrap_or_default().trim().is_empty() {
+            bail!("先に声の説明を書く");
+        }
+        let mut b = self.busy.lock().unwrap();
+        if b.get(name).copied().unwrap_or(0) > 0 {
+            return Ok(false);
+        }
+        b.insert(name.to_string(), CANDIDATES);
+        self.errors.lock().unwrap().remove(name);
+        Ok(true)
+    }
+
+    /// The model could not be made ready: none is made, and why is told.
+    pub fn refuse_candidates(&self, name: &str, why: String) {
+        self.busy.lock().unwrap().remove(name);
+        self.errors.lock().unwrap().insert(name.to_string(), why);
+    }
+
+    /// Rename the persona's files. The script lines are renamed by the engine.
+    pub fn rename(&self, old: &str, new: &str) -> Result<()> {
+        if !valid_name(new) {
+            bail!("その名前は使えない（空白や / などを含む）");
+        }
+        if self.exists(new) {
+            bail!("「{new}」はもういる");
+        }
+        if *self.busy.lock().unwrap().get(old).unwrap_or(&0) > 0 {
+            bail!("候補を作っている途中なので、終わってから変える");
+        }
+        let mut v = read_json(&self.file(old));
+        if v["ref_wav"].as_str() == Some(&format!("{old}.wav")) {
+            std::fs::rename(self.dir.join(format!("{old}.wav")), self.dir.join(format!("{new}.wav")))?;
+            v["ref_wav"] = json!(format!("{new}.wav"));
+        }
+        if self.cand_dir(old).exists() {
+            std::fs::rename(self.cand_dir(old), self.cand_dir(new))?;
+        }
+        write_json(&self.file(new), &v)?;
+        std::fs::remove_file(self.file(old))?;
+        Ok(())
+    }
+
+    /// A copy under a free name (`名前2`, `名前3`, …), with the fixed voice, settings, picture and colour.
+    /// Candidates are not copied: they belong to the voice being looked for.
+    pub fn duplicate(&self, name: &str) -> Result<String> {
+        if !self.exists(name) {
+            bail!("そのペルソナはいない");
+        }
+        let new = (2..)
+            .map(|k| format!("{name}{k}"))
+            .find(|n| !self.exists(n))
+            .expect("some name is free");
+        if !valid_name(&new) {
+            bail!("名前が長すぎて複製できない");
+        }
+        let mut v = read_json(&self.file(name));
+        if let Some(r) = v["ref_wav"].as_str().map(String::from)
+            && !Path::new(&r).is_absolute()
+            && self.dir.join(&r).is_file()
+        {
+            let to = format!("{new}.wav");
+            std::fs::copy(self.dir.join(&r), self.dir.join(&to))?;
+            v["ref_wav"] = json!(to);
+        }
+        write_json(&self.file(&new), &v)?;
+        Ok(new)
+    }
+
+    /// Put the persona's files away in `discarded/`, where they can be taken back.
+    pub fn discard(&self, name: &str) -> Result<()> {
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        let to = self.dir.join("discarded").join(format!("{name}-{stamp}"));
+        std::fs::create_dir_all(&to)?;
+        for f in [format!("{name}.json"), format!("{name}.wav"), format!("{name}.candidates")] {
+            let p = self.dir.join(&f);
+            if p.exists() {
+                std::fs::rename(p, to.join(f))?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Remove candidates that were not chosen.
+    pub fn clear_candidates(&self, name: &str) -> Result<()> {
+        let dir = self.cand_dir(name);
+        if dir.exists() {
+            std::fs::remove_dir_all(dir)?;
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn names_that_would_break_files_or_the_script_are_refused() {
+        assert!(valid_name("あいこ"));
+        assert!(valid_name("あいこ（物語C）"));
+        assert!(!valid_name("a/b"));
+        assert!(!valid_name("あい こ"));
+        assert!(!valid_name(""));
+        assert!(!valid_name(".."));
+    }
+
+    #[test]
+    fn a_recording_brought_in_becomes_the_voice() {
+        let d = std::env::temp_dir().join(format!("321cue-voice-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let ps = Personas::new(d.clone());
+        ps.create("あ").unwrap();
+        assert!(ps.set_voice("あ", b"not a wav", "x.mp3").is_err());
+        ps.set_voice("あ", &crate::backend::wav_bytes(&[0; 48_000], 24_000), "声.m4a").unwrap();
+        let v = ps.view("あ");
+        assert!(v.voice_url.is_some());
+        assert_eq!(v.voice_file.as_deref(), Some("声.m4a"));
+        assert_eq!(v.chosen, None);
+        assert!((v.voice_seconds.unwrap() - 1.0).abs() < 0.01);
+        ps.unfix("あ").unwrap();
+        assert!(ps.view("あ").voice_file.is_none());
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn fixing_a_candidate_sets_the_reference() {
+        let dir = std::env::temp_dir().join(format!("321cue-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let p = Personas::new(dir.clone());
+        p.create("あいこ").unwrap();
+        std::fs::create_dir_all(p.cand_dir("あいこ")).unwrap();
+        std::fs::write(p.cand_dir("あいこ").join("7.wav"), b"RIFF").unwrap();
+        p.fix("あいこ", 7).unwrap();
+        assert!(p.view("あいこ").voice_url.unwrap().starts_with("/personas/あいこ.wav?v="));
+        assert!(dir.join("あいこ.wav").exists());
+        let id = p.add_image("png", b"PNG").unwrap();
+        p.set_image("あいこ", &id).unwrap();
+        assert!(p.view("あいこ").image_url.unwrap().starts_with("/personas/images/"));
+        p.update("あいこ", None, None, Some("v5-Small".into()), Some(json!({"speed": 1.2})), None).unwrap();
+        assert_eq!(p.view("あいこ").params["speed"], 1.2);
+        p.update("あいこ", None, None, None, Some(json!({"speed": null})), None).unwrap();
+        assert!(p.view("あいこ").params.get("speed").is_none());
+        p.rename("あいこ", "愛子").unwrap();
+        assert_eq!(p.view("愛子").image.as_deref(), Some(id.as_str()));
+        assert_eq!(p.view("愛子").model.as_deref(), Some("v5-Small"));
+        p.rename("愛子", "あいこ").unwrap();
+        assert_eq!(p.duplicate("あいこ").unwrap(), "あいこ2");
+        assert!(dir.join("あいこ2.wav").exists());
+        assert_eq!(p.view("あいこ2").image.as_deref(), Some(id.as_str()));
+        assert_eq!(p.view("あいこ2").model.as_deref(), Some("v5-Small"));
+        assert_eq!(p.duplicate("あいこ").unwrap(), "あいこ3");
+        // One with no model is given one, once; one that has its own keeps it.
+        p.create("新人").unwrap();
+        p.fill_models("内蔵");
+        p.fill_models("別");
+        assert_eq!(p.view("新人").model.as_deref(), Some("内蔵"));
+        assert_eq!(p.view("あいこ").model.as_deref(), Some("v5-Small"));
+        // Taken away, it leaves every persona that wore it.
+        p.remove_image(&id).unwrap();
+        assert!(p.view("あいこ").image.is_none() && p.view("あいこ2").image.is_none());
+        assert!(p.remove_image("faces/boy.svg").is_err());
+        p.unfix("あいこ").unwrap();
+        assert_eq!(p.view("あいこ").voice_url, None);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn pictures_are_shared_and_old_ones_move_in() {
+        let dir = std::env::temp_dir().join(format!("321cue-images-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("あ.json"), r#"{"image": "あ.png"}"#).unwrap();
+        std::fs::write(dir.join("あ.png"), b"PNG").unwrap();
+        let p = Personas::new(dir.clone());
+        assert_eq!(p.view("あ").image.as_deref(), Some("images/あ.png"));
+        assert!(!dir.join("あ.png").exists());
+        assert_eq!(p.images().iter().filter(|i| i.builtin).count(), FACES.len());
+        assert_eq!(p.images().last().unwrap().id, "images/あ.png");
+        p.set_image("あ", "faces/girl.svg").unwrap();
+        assert_eq!(p.view("あ").image_url.as_deref(), Some("/faces/girl.svg"));
+        assert!(p.set_image("あ", "images/../あ.json").is_err());
+        assert!(p.set_image("あ", "faces/none.svg").is_err());
+        p.set_color("あ", 3).unwrap();
+        assert_eq!(p.view("あ").color, Some(3));
+        assert!(p.set_color("あ", COLORS).is_err());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+}

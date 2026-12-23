@@ -1,0 +1,7969 @@
+{
+ "backend": "Irodori-TTS v5",
+ "note": "演技（ト書きと範囲）と点を、Irodori v5 の書き方に直すための語彙。ja の最初の語が画面に出す名前。tag は Irodori の docs/inference.md と docs/tag_examples.md の例と、そこに書かれた決まり（英語の小文字、短い言葉をカンマでつなぐ）に合わせて書いた。group は画面で色を付けて並べるための分け方。Plutchik の感情の輪（Plutchik 1980『Emotion: A Psychoevolutionary Synthesis』、2001 American Scientist「The Nature of Emotions」）の基本8感情（喜び・信頼・恐れ・驚き・悲しみ・嫌悪・怒り・期待）に分け、どれにも当たらないもの（ふつうの声、ナレーション、話し方、体の音、間）は none にした。色も輪の配色に合わせる。どの語をどの感情に入れたかは 321CUE で決めたもの。group が nsfw のものは、設定で NSFW を入れたときだけメニューに出す。tag は Irodori の docs/tag_examples.md の NSFW の節と docs/tags.csv で頻度の高い（tier 1）ものから選んだ。書かれた台本を声に直すときは、設定に関係なくすべての語を使う。tier1: 最初の74語は手で選んだもの。そのあとの語は Irodori の docs/tags.csv（MIT, Aratako）の tier 1（学習で最も多く出た記述）をそのまま tag にし、日本語の名前と group を付けたもの。日本語の名前が前の語と重なる語は入れていない",
+ "entries": [
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[calm, matter-of-fact]",
+   "ja": [
+    "淡々と",
+    "普段の声で",
+    "平静に",
+    "事務的に",
+    "感情を出さずに"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[casual, conversational]",
+   "ja": [
+    "くだけて",
+    "普通に話す",
+    "雑談で",
+    "軽い調子で"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "joy",
+   "tag": "[cheerful, animated]",
+   "ja": [
+    "明るく",
+    "元気に",
+    "楽しそうに",
+    "うきうきと",
+    "明るく、普段の声で"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "trust",
+   "tag": "[gentle, reassuring]",
+   "ja": [
+    "優しく",
+    "包み込むように"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "fear",
+   "tag": "[hesitant, shy]",
+   "ja": [
+    "恥ずかしそうに",
+    "照れて",
+    "もじもじと",
+    "おずおずと",
+    "ためらいながら"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "surprise",
+   "tag": "[flustered, stammering]",
+   "ja": [
+    "慌てて",
+    "動揺して",
+    "しどろもどろに",
+    "焦って"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "fear",
+   "tag": "[low, tense]",
+   "ja": [
+    "緊張して",
+    "張りつめて",
+    "低く、緊張して",
+    "警戒しながら",
+    "少し怯えている"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "fear",
+   "tag": "[hushed, tense]",
+   "ja": [
+    "声をひそめて",
+    "息をひそめて",
+    "二人とも声をひそめて"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "anger",
+   "tag": "[stern, commanding]",
+   "ja": [
+    "厳しく",
+    "命令するように",
+    "叱りつけるように"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "anger",
+   "tag": "[furious, shouting]",
+   "ja": [
+    "怒って",
+    "怒鳴って",
+    "大声で、怒って",
+    "キレて"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "disgust",
+   "tag": "[exasperated]",
+   "ja": [
+    "呆れて",
+    "うんざりして",
+    "いらだって",
+    "げんなりと"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "sadness",
+   "tag": "[weary, resigned]",
+   "ja": [
+    "疲れて",
+    "諦めて",
+    "だるそうに",
+    "投げやりに"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "sadness",
+   "tag": "[tearful, trembling]",
+   "ja": [
+    "泣きそうに"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "surprise",
+   "tag": "[stunned, quiet]",
+   "ja": [
+    "呆然と",
+    "ぼうぜんと",
+    "放心して",
+    "言葉を失って"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "joy",
+   "tag": "[playfully smug]",
+   "ja": [
+    "得意げに",
+    "ドヤ顔で",
+    "からかって",
+    "茶化して"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "joy",
+   "tag": "[teasing]",
+   "ja": [
+    "ひやかして",
+    "冷やかすように",
+    "意地悪く"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "joy",
+   "tag": "[laughing through speech]",
+   "ja": [
+    "笑いながら",
+    "笑いをこらえて",
+    "吹き出しそうに"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[breathless, strained]",
+   "ja": [
+    "息を切らして",
+    "走りながら"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "anticipation",
+   "tag": "[serious, composed]",
+   "ja": [
+    "真剣に"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "anticipation",
+   "tag": "[quietly determined]",
+   "ja": [
+    "決意して",
+    "静かに決意して",
+    "覚悟を決めて"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "trust",
+   "tag": "[affectionate]",
+   "ja": [
+    "愛おしそうに",
+    "甘えて",
+    "いとしげに"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "disgust",
+   "tag": "[sarcastic]",
+   "ja": [
+    "皮肉っぽく",
+    "嫌味っぽく",
+    "皮肉を込めて"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "surprise",
+   "tag": "[surprised]",
+   "ja": [
+    "驚いて",
+    "目を丸くして"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "sadness",
+   "tag": "[sad, quiet]",
+   "ja": [
+    "寂しそうに",
+    "しょんぼりと",
+    "沈んで"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[calm, measured narration]",
+   "ja": [
+    "ナレーション",
+    "朗読するように",
+    "落ち着いた語り"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "sadness",
+   "tag": "[calm, reflective narrative tone]",
+   "ja": [
+    "しみじみと",
+    "回想して",
+    "思い出すように",
+    "振り返って"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[shouting]",
+   "ja": [
+    "叫んで",
+    "遠くに向かって"
+   ]
+  },
+  {
+   "kind": "scoped",
+   "group": "none",
+   "tag": "<whisper>",
+   "ja": [
+    "ささやいて",
+    "ささやき",
+    "耳打ちして",
+    "耳元で"
+   ]
+  },
+  {
+   "kind": "scoped",
+   "group": "none",
+   "tag": "<soft>",
+   "ja": [
+    "やわらかく",
+    "やさしい声で"
+   ]
+  },
+  {
+   "kind": "scoped",
+   "group": "none",
+   "tag": "<slow>",
+   "ja": [
+    "ゆっくり",
+    "ゆっくりと",
+    "噛みしめるように"
+   ]
+  },
+  {
+   "kind": "scoped",
+   "group": "none",
+   "tag": "<fast>",
+   "ja": [
+    "早口で",
+    "まくしたてて"
+   ]
+  },
+  {
+   "kind": "scoped",
+   "group": "none",
+   "tag": "<forceful>",
+   "ja": [
+    "力を込めて",
+    "強く",
+    "声を張って"
+   ]
+  },
+  {
+   "kind": "scoped",
+   "group": "none",
+   "tag": "<emphasis>",
+   "ja": [
+    "強調して",
+    "はっきりと"
+   ]
+  },
+  {
+   "kind": "scoped",
+   "group": "none",
+   "tag": "<stress>",
+   "ja": [
+    "語気を強めて"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "joy",
+   "tag": "[laughing]",
+   "ja": [
+    "笑",
+    "笑う",
+    "笑い",
+    "あはは"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "joy",
+   "tag": "[soft breathy giggle]",
+   "ja": [
+    "くすくす",
+    "忍び笑い"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "joy",
+   "tag": "[soft breathy chuckle]",
+   "ja": [
+    "苦笑"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "sadness",
+   "tag": "[breathy sigh]",
+   "ja": [
+    "ため息",
+    "溜息",
+    "はあ"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "sadness",
+   "tag": "[long breathy sigh]",
+   "ja": [
+    "深いため息"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "surprise",
+   "tag": "[sharp gasp]",
+   "ja": [
+    "息をのむ",
+    "はっ",
+    "ハッとする"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "fear",
+   "tag": "[shaky gasp]",
+   "ja": [
+    "震える息",
+    "おびえた息"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[soft inhale]",
+   "ja": [
+    "息を吸う",
+    "吸う"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[soft exhale]",
+   "ja": [
+    "息を吐く",
+    "吐く",
+    "ふう"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[panting]",
+   "ja": [
+    "息切れ",
+    "ぜえぜえ"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[yawning]",
+   "ja": [
+    "あくび",
+    "欠伸",
+    "ふあぁ"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[coughing]",
+   "ja": [
+    "咳",
+    "せき",
+    "ごほっ"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[throat clear]",
+   "ja": [
+    "咳払い",
+    "えへん"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "sadness",
+   "tag": "[sniffle]",
+   "ja": [
+    "鼻をすする",
+    "すすり泣き",
+    "ぐすっ"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "sadness",
+   "tag": "[choked sob]",
+   "ja": [
+    "嗚咽",
+    "泣き声"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "fear",
+   "tag": "[audible gulp]",
+   "ja": [
+    "つばを飲む",
+    "ごくり",
+    "息を呑み込む"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[soft thinking hum]",
+   "ja": [
+    "うーん",
+    "考える",
+    "唸る"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "disgust",
+   "tag": "[lip smack]",
+   "ja": [
+    "舌打ち",
+    "ちっ"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[pause]",
+   "ja": [
+    "間",
+    "ま"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[brief pause]",
+   "ja": [
+    "短い間",
+    "一拍"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[long pause]",
+   "ja": [
+    "長い間",
+    "沈黙"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "fear",
+   "tag": "[tense pause]",
+   "ja": [
+    "緊張した間",
+    "ためらいの間"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "nsfw",
+   "tag": "[seductive, breathy]",
+   "ja": [
+    "誘うように",
+    "艶っぽく"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "nsfw",
+   "tag": "[teasing, intimate]",
+   "ja": [
+    "焦らすように",
+    "耳元でからかう",
+    "いじわるに囁く"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "nsfw",
+   "tag": "[shy, breathy]",
+   "ja": [
+    "恥じらって",
+    "恥ずかしがりながら",
+    "息まじりに照れて"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "nsfw",
+   "tag": "[breathy, pleading]",
+   "ja": [
+    "懇願するように",
+    "せがむように"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "nsfw",
+   "tag": "[breathy, flustered]",
+   "ja": [
+    "戸惑いながら",
+    "心の準備がなく",
+    "息を乱して戸惑う"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "nsfw",
+   "tag": "[breathless, trembling]",
+   "ja": [
+    "息も絶え絶えに",
+    "喘ぎながら"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "nsfw",
+   "tag": "[breathy, trembling, overwhelmed]",
+   "ja": [
+    "絶頂",
+    "達しそうに",
+    "果てそうに",
+    "耐えきれずに"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "nsfw",
+   "tag": "[breathy, exhausted]",
+   "ja": [
+    "事後",
+    "余韻に浸って"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "nsfw",
+   "tag": "[breathy, coaxing]",
+   "ja": [
+    "なだめすかすように",
+    "甘くささやいて",
+    "力を抜かせるように"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "nsfw",
+   "tag": "[breathy, intimate]",
+   "ja": [
+    "睦言のように",
+    "密着して"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "nsfw",
+   "tag": "[breathy moan]",
+   "ja": [
+    "喘ぎ",
+    "喘ぎ声",
+    "あえぐ"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "nsfw",
+   "tag": "[soft breathy moan]",
+   "ja": [
+    "小さく喘ぐ",
+    "吐息まじりの喘ぎ",
+    "んっ"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "nsfw",
+   "tag": "[high-pitched breathy moan]",
+   "ja": [
+    "高い喘ぎ"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "nsfw",
+   "tag": "[strained moan]",
+   "ja": [
+    "こらえた喘ぎ",
+    "押し殺した声"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "nsfw",
+   "tag": "[soft whimper]",
+   "ja": [
+    "か細い声",
+    "切ない声"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "nsfw",
+   "tag": "[rapid panting]",
+   "ja": [
+    "荒い息",
+    "激しい息づかい"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "nsfw",
+   "tag": "[wet kissing sound]",
+   "ja": [
+    "キス",
+    "ちゅ"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "nsfw",
+   "tag": "[wet mouth sound]",
+   "ja": [
+    "水音",
+    "口の音"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "anger",
+   "tag": "[accusatory]",
+   "ja": [
+    "責めるように",
+    "咎めるように"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "trust",
+   "tag": "[admiring]",
+   "ja": [
+    "感心して",
+    "見とれて"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "trust",
+   "tag": "[affectionate tone]",
+   "ja": [
+    "愛情を込めて",
+    "いたわるように"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "anger",
+   "tag": "[aggressive]",
+   "ja": [
+    "攻撃的に",
+    "食ってかかるように"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "fear",
+   "tag": "[agitated]",
+   "ja": [
+    "落ち着きなく",
+    "そわそわと"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "trust",
+   "tag": "[agreeable]",
+   "ja": [
+    "素直に",
+    "快く"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[airy]",
+   "ja": [
+    "軽やかに",
+    "ふわりと"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[airy exhale]",
+   "ja": [
+    "ふっと息を吐く",
+    "軽く息を吐く"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "joy",
+   "tag": "[airy giggle]",
+   "ja": [
+    "ふふっ",
+    "軽くくすくす"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[airy sigh]",
+   "ja": [
+    "軽いため息",
+    "ふぅ"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "fear",
+   "tag": "[alarmed]",
+   "ja": [
+    "ぎょっとして",
+    "はっとして"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "nsfw",
+   "tag": "[alluring]",
+   "ja": [
+    "魅惑的に"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[aloof]",
+   "ja": [
+    "よそよそしく",
+    "素っ気なく"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "surprise",
+   "tag": "[amazed]",
+   "ja": [
+    "驚嘆して"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "joy",
+   "tag": "[amused]",
+   "ja": [
+    "面白がって",
+    "おかしそうに"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "joy",
+   "tag": "[amused giggle]",
+   "ja": [
+    "くすっと笑う",
+    "おかしくてくすくす"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[analytical]",
+   "ja": [
+    "分析的に",
+    "見極めるように"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "anger",
+   "tag": "[angry]",
+   "ja": [
+    "怒りをあらわに"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "sadness",
+   "tag": "[anguished]",
+   "ja": [
+    "苦悶して",
+    "悲痛に"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "joy",
+   "tag": "[animated]",
+   "ja": [
+    "生き生きと",
+    "活発に"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "anger",
+   "tag": "[annoyed]",
+   "ja": [
+    "苛立って",
+    "イラッと"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "fear",
+   "tag": "[anxious]",
+   "ja": [
+    "不安そうに",
+    "おどおどと"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "trust",
+   "tag": "[apologetic]",
+   "ja": [
+    "申し訳なさそうに",
+    "恐縮して"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "trust",
+   "tag": "[appreciative]",
+   "ja": [
+    "感謝を込めて",
+    "ありがたそうに"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "fear",
+   "tag": "[apprehensive]",
+   "ja": [
+    "恐る恐る",
+    "気後れして"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "trust",
+   "tag": "[approving]",
+   "ja": [
+    "認めるように",
+    "うなずいて"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "anticipation",
+   "tag": "[assertive]",
+   "ja": [
+    "強く言い切って",
+    "断固として"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "trust",
+   "tag": "[assured]",
+   "ja": [
+    "落ち着き払って",
+    "揺るぎなく"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "surprise",
+   "tag": "[astonished]",
+   "ja": [
+    "仰天して"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "anticipation",
+   "tag": "[attentive]",
+   "ja": [
+    "注意深く",
+    "耳を傾けて"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[audible breath]",
+   "ja": [
+    "息づかい",
+    "息の音"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[audible breath intake]",
+   "ja": [
+    "息を吸う音",
+    "息を吸い込む"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[audible breathy inhalation]",
+   "ja": [
+    "吐息混じりに吸う",
+    "深く息を吸う"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[audible breathy inhale]",
+   "ja": [
+    "そっと息を吸う",
+    "すうっと吸う"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "surprise",
+   "tag": "[audible gasp]",
+   "ja": [
+    "はっと息をのむ"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[audible inhalation]",
+   "ja": [
+    "はっきり息を吸う"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[audible inhale]",
+   "ja": [
+    "すっと息を吸う",
+    "息を吸い込んで"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[audible intake of breath]",
+   "ja": [
+    "大きく息を吸う",
+    "息を吸い込む音"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[authoritative]",
+   "ja": [
+    "威厳をもって",
+    "重々しく"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[authoritative narration]",
+   "ja": [
+    "威厳あるナレーション",
+    "重厚に語って"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "surprise",
+   "tag": "[awed]",
+   "ja": [
+    "畏れ入って",
+    "圧倒されて"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "surprise",
+   "tag": "[awestruck]",
+   "ja": [
+    "感嘆して"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "surprise",
+   "tag": "[baffled]",
+   "ja": [
+    "わけがわからず",
+    "面食らって"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "surprise",
+   "tag": "[bemused]",
+   "ja": [
+    "きょとんと",
+    "ぽかんと"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "surprise",
+   "tag": "[bewildered]",
+   "ja": [
+    "当惑して",
+    "途方に暮れて"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "disgust",
+   "tag": "[bitter]",
+   "ja": [
+    "苦々しく",
+    "恨みがましく"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "joy",
+   "tag": "[boastful]",
+   "ja": [
+    "自慢げに",
+    "偉そうに"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "joy",
+   "tag": "[boisterous]",
+   "ja": [
+    "はしゃいで",
+    "陽気に騒いで"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[booming]",
+   "ja": [
+    "朗々と",
+    "大声で響かせて"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "joy",
+   "tag": "[bouncy]",
+   "ja": [
+    "弾むように",
+    "軽快に"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[breathily]",
+   "ja": [
+    "吐息まじりに",
+    "息混じりに"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "fear",
+   "tag": "[breathless and flustered]",
+   "ja": [
+    "息を切らして慌てて",
+    "取り乱して"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[breathless and strained]",
+   "ja": [
+    "苦しそうに息を切らして",
+    "絞り出すように"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "fear",
+   "tag": "[breathless and trembling]",
+   "ja": [
+    "震える息で",
+    "息を切らし震えて"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[breathy]",
+   "ja": [
+    "息多めに",
+    "吐息で"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[breathy and strained]",
+   "ja": [
+    "苦しげな息で",
+    "息を詰まらせて"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "fear",
+   "tag": "[breathy and trembling]",
+   "ja": [
+    "か細く震えて",
+    "震える吐息で"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "joy",
+   "tag": "[breathy chuckle]",
+   "ja": [
+    "ふっと笑う",
+    "息混じりに笑う"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "sadness",
+   "tag": "[breathy cry]",
+   "ja": [
+    "か細く泣く",
+    "息混じりの泣き声"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[breathy exhalation]",
+   "ja": [
+    "吐息"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "surprise",
+   "tag": "[breathy exhalation and gasp]",
+   "ja": [
+    "吐いてすぐ息をのむ",
+    "吐息のあと息をのむ"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[breathy exhalation and inhalation]",
+   "ja": [
+    "息を吐いて吸う",
+    "呼吸"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[breathy exhale]",
+   "ja": [
+    "はぁっ",
+    "はぁと息を吐く"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "surprise",
+   "tag": "[breathy exhale and gasp]",
+   "ja": [
+    "はぁっと息をのむ",
+    "吐いて息をのむ"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[breathy exhale and inhale]",
+   "ja": [
+    "深呼吸",
+    "はぁ、すぅ"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "surprise",
+   "tag": "[breathy gasp]",
+   "ja": [
+    "かすかに息をのむ"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "surprise",
+   "tag": "[breathy gasp and sigh]",
+   "ja": [
+    "息をのんでため息",
+    "はっとしてため息"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "surprise",
+   "tag": "[breathy gasps]",
+   "ja": [
+    "何度も息をのむ",
+    "はっはっと息をのむ"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "joy",
+   "tag": "[breathy giggle]",
+   "ja": [
+    "吐息まじりにくすくす"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "joy",
+   "tag": "[breathy giggle and inhale]",
+   "ja": [
+    "くすくすして息を吸う",
+    "笑って息を吸う"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[breathy groan]",
+   "ja": [
+    "うめき",
+    "うぅっと呻く"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[breathy half-whisper]",
+   "ja": [
+    "半ばささやき声で",
+    "小声でささやいて"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[breathy inhalation]",
+   "ja": [
+    "すぅっと吸う",
+    "静かに息を吸う"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[breathy inhale]",
+   "ja": [
+    "すぅ"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "joy",
+   "tag": "[breathy laugh]",
+   "ja": [
+    "息混じりの笑い"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "nsfw",
+   "tag": "[breathy moan and gasp]",
+   "ja": [
+    "あえいで息をのむ",
+    "声を漏らして息をのむ"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "nsfw",
+   "tag": "[breathy moans and gasps]",
+   "ja": [
+    "あえぎと息づかい",
+    "あえぎ声が続く"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[breathy murmur]",
+   "ja": [
+    "つぶやくように",
+    "ぼそっと"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[breathy narrative tone]",
+   "ja": [
+    "息多めの語りで",
+    "吐息まじりに語って"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[breathy panting]",
+   "ja": [
+    "はぁはぁ"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "surprise",
+   "tag": "[breathy realization]",
+   "ja": [
+    "はっと気づいて",
+    "ああ、と気づいて"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[breathy release]",
+   "ja": [
+    "ほっと息をつく",
+    "安堵の吐息"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[breathy sigh and gasp]",
+   "ja": [
+    "ため息と息をのむ",
+    "ため息、はっと息をのむ"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[breathy sigh and inhalation]",
+   "ja": [
+    "ため息のあと息を吸う",
+    "ため息をついて吸う"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[breathy sigh and inhale]",
+   "ja": [
+    "ため息、すぅと吸う",
+    "ため息と吸気"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[breathy sigh and panting]",
+   "ja": [
+    "ため息と荒い息",
+    "ため息、はぁはぁ"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[breathy sigh and quick inhale]",
+   "ja": [
+    "ため息、さっと吸う",
+    "ため息と素早い吸気"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[breathy sigh and sharp inhale]",
+   "ja": [
+    "ため息、鋭く吸う",
+    "ため息と鋭い吸気"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[breathy sighing delivery]",
+   "ja": [
+    "ため息まじりに",
+    "嘆息しつつ"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[breathy sighing tone]",
+   "ja": [
+    "ため息混じりの声で",
+    "疲れたため息声で"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[breathy tone]",
+   "ja": [
+    "吐息混じりの声で",
+    "息の多い声で"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[breathy vocalization]",
+   "ja": [
+    "息混じりの声",
+    "吐息声"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[breathy vocalizations]",
+   "ja": [
+    "息混じりの声が漏れる",
+    "声にならない吐息"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[breathy vocalized sigh]",
+   "ja": [
+    "声に出してため息",
+    "あぁとため息"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "sadness",
+   "tag": "[breathy whimper]",
+   "ja": [
+    "弱々しい泣き声",
+    "くぅん"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "fear",
+   "tag": "[breathy whimper and gasp]",
+   "ja": [
+    "泣きかけて息をのむ",
+    "くぅんと息をのむ"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "sadness",
+   "tag": "[breathy whimpering]",
+   "ja": [
+    "泣き声まじりに",
+    "べそをかいて"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "joy",
+   "tag": "[brief breathy chuckle]",
+   "ja": [
+    "小さく笑う",
+    "ふふっと軽く笑う"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[brief dramatic pause]",
+   "ja": [
+    "意味深な間",
+    "一瞬溜める"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[brief hesitation]",
+   "ja": [
+    "一瞬ためらう",
+    "言いよどむ"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[brief vocalized hesitation]",
+   "ja": [
+    "えっと",
+    "あー"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "joy",
+   "tag": "[bright]",
+   "ja": [
+    "晴れやかに"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "joy",
+   "tag": "[brighter]",
+   "ja": [
+    "少し明るく",
+    "声を明るくして"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[brisk]",
+   "ja": [
+    "きびきびと",
+    "てきぱきと"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "anticipation",
+   "tag": "[calculating]",
+   "ja": [
+    "打算的に",
+    "腹に一物あるように"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[calling out]",
+   "ja": [
+    "呼びかけて"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[calm]",
+   "ja": [
+    "穏やかに"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[calm narration]",
+   "ja": [
+    "穏やかなナレーション",
+    "静かに語って"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[calm narrative tone]",
+   "ja": [
+    "静かな語り口で",
+    "しっとり語って"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[calmer]",
+   "ja": [
+    "少し落ち着いて",
+    "気持ちを静めて"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "trust",
+   "tag": "[caring]",
+   "ja": [
+    "気づかって",
+    "思いやりを込めて"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[casual]",
+   "ja": [
+    "気軽に",
+    "くだけた調子で"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "fear",
+   "tag": "[cautious]",
+   "ja": [
+    "慎重に",
+    "用心して"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "joy",
+   "tag": "[cheerful]",
+   "ja": [
+    "朗らかに",
+    "楽しげに"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "joy",
+   "tag": "[cheerful and animated]",
+   "ja": [
+    "はつらつと",
+    "元気いっぱいに"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "joy",
+   "tag": "[cheerful and eager]",
+   "ja": [
+    "わくわくして",
+    "待ちきれず明るく"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "trust",
+   "tag": "[cheerful and encouraging]",
+   "ja": [
+    "励ますように",
+    "明るく励まして"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "joy",
+   "tag": "[cheerful and energetic]",
+   "ja": [
+    "元気よく",
+    "威勢よく"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "joy",
+   "tag": "[cheerful and enthusiastic]",
+   "ja": [
+    "張り切って",
+    "熱っぽく楽しげに"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "trust",
+   "tag": "[cheerful and friendly]",
+   "ja": [
+    "愛想よく"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "joy",
+   "tag": "[cheerful and playful]",
+   "ja": [
+    "おどけて",
+    "ふざけて"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "trust",
+   "tag": "[cheerful and reassuring]",
+   "ja": [
+    "安心させるように",
+    "明るくなだめて"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "anger",
+   "tag": "[chiding]",
+   "ja": [
+    "たしなめて",
+    "叱るように"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "sadness",
+   "tag": "[choked]",
+   "ja": [
+    "声を詰まらせて",
+    "こらえきれず"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "fear",
+   "tag": "[choked gasp]",
+   "ja": [
+    "ひゅっと息をのむ",
+    "息が詰まる"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[choked grunt]",
+   "ja": [
+    "ぐっと呻く",
+    "息を詰まらせて唸る"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "joy",
+   "tag": "[chuckle]",
+   "ja": [
+    "含み笑い",
+    "くっくっ"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[clipped]",
+   "ja": [
+    "ぶっきらぼうに",
+    "短く切って"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[closed-mouth]",
+   "ja": [
+    "口を閉じたまま"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "trust",
+   "tag": "[coaxing]",
+   "ja": [
+    "なだめすかして",
+    "言いくるめるように"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "trust",
+   "tag": "[coaxing tone]",
+   "ja": [
+    "猫なで声で",
+    "甘く促して"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "disgust",
+   "tag": "[cold]",
+   "ja": [
+    "冷たく",
+    "突き放して"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[commanding]",
+   "ja": [
+    "命令口調で",
+    "号令のように"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[commanding tone]",
+   "ja": [
+    "威圧的に",
+    "有無を言わさず"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "disgust",
+   "tag": "[complaining]",
+   "ja": [
+    "愚痴っぽく",
+    "文句を言って"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[composed]",
+   "ja": [
+    "冷静に",
+    "平静を保って"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[composed narration]",
+   "ja": [
+    "淡々と語って",
+    "落ち着いたナレーション"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[composed narrative tone]",
+   "ja": [
+    "落ち着いた語り口で",
+    "整然と語って"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "fear",
+   "tag": "[concerned]",
+   "ja": [
+    "心配して",
+    "案じて"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "disgust",
+   "tag": "[condescending]",
+   "ja": [
+    "見下すように",
+    "上から目線で"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "trust",
+   "tag": "[confident]",
+   "ja": [
+    "自信ありげに",
+    "自信を持って"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "fear",
+   "tag": "[conflicted]",
+   "ja": [
+    "葛藤して",
+    "迷いながら"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "anger",
+   "tag": "[confrontational]",
+   "ja": [
+    "喧嘩腰で",
+    "挑みかかるように"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "surprise",
+   "tag": "[confused]",
+   "ja": [
+    "混乱して",
+    "戸惑って"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "anticipation",
+   "tag": "[conspiratorial]",
+   "ja": [
+    "ひそひそと",
+    "共犯者めいて"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[contemplative]",
+   "ja": [
+    "考え込んで",
+    "物思いに"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[contemplative narration]",
+   "ja": [
+    "思索的なナレーション",
+    "考えながら語って"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[contemplative narrative tone]",
+   "ja": [
+    "しみじみ語って",
+    "物思いにふけって語る"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "disgust",
+   "tag": "[contemptuous]",
+   "ja": [
+    "軽蔑して",
+    "蔑むように"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "joy",
+   "tag": "[content]",
+   "ja": [
+    "満足げに",
+    "満ち足りて"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "joy",
+   "tag": "[contented]",
+   "ja": [
+    "ほっこりと",
+    "穏やかに満足して"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[conversational]",
+   "ja": [
+    "話しかけるように",
+    "会話調で"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "trust",
+   "tag": "[cooing]",
+   "ja": [
+    "あやすように"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "trust",
+   "tag": "[cooing tone]",
+   "ja": [
+    "甘えた声で",
+    "とろけた声で"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "joy",
+   "tag": "[coy]",
+   "ja": [
+    "思わせぶりに",
+    "とぼけて"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "nsfw",
+   "tag": "[coy and intimate]",
+   "ja": [
+    "親密に甘く",
+    "意味ありげに寄り添って"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "joy",
+   "tag": "[coy and teasing]",
+   "ja": [
+    "からかうように"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "joy",
+   "tag": "[coyly]",
+   "ja": [
+    "上目づかいで",
+    "しなを作って"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[creaky]",
+   "ja": [
+    "かすれ声で",
+    "声を軋ませて"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "sadness",
+   "tag": "[crying]",
+   "ja": [
+    "泣きながら"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "sadness",
+   "tag": "[crying out]",
+   "ja": [
+    "泣き叫んで",
+    "叫ぶように"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "anticipation",
+   "tag": "[curious]",
+   "ja": [
+    "興味津々で",
+    "不思議そうに"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "joy",
+   "tag": "[cutesy]",
+   "ja": [
+    "かわいらしく",
+    "ぶりっ子して"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "joy",
+   "tag": "[cutesy tone]",
+   "ja": [
+    "あざとく",
+    "甘ったるく"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "disgust",
+   "tag": "[cynical]",
+   "ja": [
+    "冷笑的に",
+    "冷めた調子で"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "surprise",
+   "tag": "[dazed]",
+   "ja": [
+    "ぼんやりと"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[deadpan]",
+   "ja": [
+    "棒読みで",
+    "真顔で"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "anticipation",
+   "tag": "[decisive]",
+   "ja": [
+    "きっぱりと",
+    "即断して"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[deep]",
+   "ja": [
+    "低い声で",
+    "低く太い声で"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "trust",
+   "tag": "[deeply moved]",
+   "ja": [
+    "感極まって",
+    "胸を打たれて"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "fear",
+   "tag": "[defensive]",
+   "ja": [
+    "身構えて",
+    "言い訳がましく"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "trust",
+   "tag": "[deferential]",
+   "ja": [
+    "恭しく",
+    "かしこまって"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "anger",
+   "tag": "[defiant]",
+   "ja": [
+    "反抗的に",
+    "食い下がって"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "sadness",
+   "tag": "[deflated]",
+   "ja": [
+    "がっくりと",
+    "気が抜けて"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "sadness",
+   "tag": "[dejected]",
+   "ja": [
+    "落ち込んで",
+    "肩を落として"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[deliberate]",
+   "ja": [
+    "一語一語丁寧に"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[deliberate narration]",
+   "ja": [
+    "ゆっくり語って",
+    "一語ずつ区切って語る"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[deliberate pause]",
+   "ja": [
+    "あえて間を置く",
+    "溜めて"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "joy",
+   "tag": "[delighted]",
+   "ja": [
+    "大喜びで",
+    "嬉しそうに"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "anger",
+   "tag": "[demanding]",
+   "ja": [
+    "詰め寄って",
+    "要求するように"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "fear",
+   "tag": "[desperate]",
+   "ja": [
+    "必死に",
+    "切羽詰まって"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[detached]",
+   "ja": [
+    "他人事のように",
+    "感情を殺して"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "anticipation",
+   "tag": "[determined]",
+   "ja": [
+    "決意を込めて"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[direct]",
+   "ja": [
+    "率直に",
+    "ストレートに"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "sadness",
+   "tag": "[disappointed]",
+   "ja": [
+    "がっかりして",
+    "失望して"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "surprise",
+   "tag": "[disbelieving]",
+   "ja": [
+    "信じられない様子で",
+    "疑って"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "disgust",
+   "tag": "[disdainful]",
+   "ja": [
+    "見下げて",
+    "鼻で笑って"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "disgust",
+   "tag": "[disgusted]",
+   "ja": [
+    "嫌悪して",
+    "嫌悪感むき出しで"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "disgust",
+   "tag": "[dismissive]",
+   "ja": [
+    "あしらうように",
+    "取り合わず"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "fear",
+   "tag": "[distressed]",
+   "ja": [
+    "苦しげに",
+    "狼狽して"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "trust",
+   "tag": "[doting]",
+   "ja": [
+    "溺愛して",
+    "目を細めて"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[dramatic]",
+   "ja": [
+    "大げさに",
+    "芝居がかって"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[dramatic narration]",
+   "ja": [
+    "劇的に語って",
+    "ドラマチックなナレーション"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[dramatic pause]",
+   "ja": [
+    "劇的な間",
+    "たっぷり溜めて"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[drawn out]",
+   "ja": [
+    "間延びして",
+    "長く引き延ばして"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[drawn-out]",
+   "ja": [
+    "だらだらと",
+    "のんびり引き延ばして"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "nsfw",
+   "tag": "[drawn-out breathy moan]",
+   "ja": [
+    "長く甘いあえぎ",
+    "尾を引くあえぎ"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[drawn-out breathy sigh]",
+   "ja": [
+    "長いため息"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[drawn-out contemplative hum]",
+   "ja": [
+    "うーんと考える",
+    "長く唸って考える"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[drawn-out sighing tone]",
+   "ja": [
+    "ため息まじりに伸ばして",
+    "気だるく伸ばして"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "nsfw",
+   "tag": "[drawn-out wavering moan]",
+   "ja": [
+    "震えるあえぎ",
+    "揺れる長いあえぎ"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[drawn-out with vocal fry]",
+   "ja": [
+    "ガラガラ声で伸ばして",
+    "喉を鳴らして伸ばす"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[dreamy]",
+   "ja": [
+    "夢見心地で",
+    "うっとりと"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[drowsy]",
+   "ja": [
+    "眠そうに",
+    "うとうとと"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[dry]",
+   "ja": [
+    "乾いた調子で",
+    "そっけなく"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "anticipation",
+   "tag": "[eager]",
+   "ja": [
+    "待ちきれず",
+    "意気込んで"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "trust",
+   "tag": "[earnest]",
+   "ja": [
+    "ひたむきに"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "trust",
+   "tag": "[earnest and breathy]",
+   "ja": [
+    "切実に",
+    "息を詰めて真剣に"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "joy",
+   "tag": "[earnest and cheerful]",
+   "ja": [
+    "誠実に明るく",
+    "真っすぐ明るく"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "anticipation",
+   "tag": "[earnest and determined]",
+   "ja": [
+    "固く決意して",
+    "懸命に"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "trust",
+   "tag": "[earnest narrative tone]",
+   "ja": [
+    "誠実に語って",
+    "真摯な語り口で"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "trust",
+   "tag": "[earnestly]",
+   "ja": [
+    "心から",
+    "誠心誠意"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "joy",
+   "tag": "[ecstatic]",
+   "ja": [
+    "歓喜して",
+    "有頂天で"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[effortful]",
+   "ja": [
+    "力を振り絞って",
+    "踏ん張って"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[elongated]",
+   "ja": [
+    "語尾を伸ばして",
+    "音を長く伸ばして"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "fear",
+   "tag": "[embarrassed]",
+   "ja": [
+    "恥ずかしがって",
+    "赤面して"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "trust",
+   "tag": "[empathetic]",
+   "ja": [
+    "共感して",
+    "寄り添って"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "trust",
+   "tag": "[encouraging]",
+   "ja": [
+    "背中を押して",
+    "勇気づけて"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "joy",
+   "tag": "[energetic]",
+   "ja": [
+    "勢いよく",
+    "エネルギッシュに"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "anticipation",
+   "tag": "[engaged]",
+   "ja": [
+    "身を乗り出して",
+    "のめり込んで"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "joy",
+   "tag": "[enthusiastic]",
+   "ja": [
+    "熱烈に",
+    "意気揚々と"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "joy",
+   "tag": "[excited]",
+   "ja": [
+    "わくわくと",
+    "興奮して"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "joy",
+   "tag": "[excited gasp]",
+   "ja": [
+    "わっと息をのむ"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "sadness",
+   "tag": "[exhausted]",
+   "ja": [
+    "ぐったりと",
+    "疲れ果てて"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "anticipation",
+   "tag": "[expectant]",
+   "ja": [
+    "期待をこめて",
+    "待ちわびて"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[explanatory]",
+   "ja": [
+    "説明口調で",
+    "噛み砕くように"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[expressive]",
+   "ja": [
+    "抑揚豊かに",
+    "感情豊かに"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[faint]",
+   "ja": [
+    "かすかな声で",
+    "消え入りそうに"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[faint airy exhalation]",
+   "ja": [
+    "かすかな吐息",
+    "ふっと息を抜く"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[faint airy exhale]",
+   "ja": [
+    "軽く息を抜く",
+    "ふわっと吐く息"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[faint breath]",
+   "ja": [
+    "かすかな息",
+    "小さな息づかい"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[faint breath release]",
+   "ja": [
+    "そっと息を放つ",
+    "息がもれる"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[faint breathy exhalation]",
+   "ja": [
+    "かすかな息づかい",
+    "微かに息をもらす"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[faint breathy exhale]",
+   "ja": [
+    "小さく息を吐く",
+    "ほのかな吐息"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[faint breathy sigh]",
+   "ja": [
+    "かすかなため息",
+    "小さなため息"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[faint exhalation]",
+   "ja": [
+    "かすかに息を吐く",
+    "わずかな呼気"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[faint exhale]",
+   "ja": [
+    "そっと息を吐く",
+    "ふっと吐息"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "fear",
+   "tag": "[faint shaky exhalation]",
+   "ja": [
+    "震える吐息",
+    "かすかに震える息"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "fear",
+   "tag": "[faint shaky exhale]",
+   "ja": [
+    "震えて息を吐く",
+    "おびえた吐息"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[faint sigh]",
+   "ja": [
+    "そっと嘆息",
+    "かすかに溜息"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "sadness",
+   "tag": "[faint trailing exhalation]",
+   "ja": [
+    "消えゆく吐息",
+    "尾を引く吐息"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "sadness",
+   "tag": "[faint trailing sigh]",
+   "ja": [
+    "消え入るため息",
+    "尾を引くため息"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "fear",
+   "tag": "[fearful]",
+   "ja": [
+    "怯えて"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "anger",
+   "tag": "[fierce]",
+   "ja": [
+    "激しく",
+    "猛々しく"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[firm]",
+   "ja": [
+    "しっかりした声で"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[firmer]",
+   "ja": [
+    "より強く",
+    "さらに言い切って"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[firmly]",
+   "ja": [
+    "毅然と"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "surprise",
+   "tag": "[flustered]",
+   "ja": [
+    "あたふたと"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "surprise",
+   "tag": "[flustered and defensive]",
+   "ja": [
+    "慌てて言い訳するように",
+    "むきになって"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "surprise",
+   "tag": "[flustered and pleading]",
+   "ja": [
+    "慌ててすがるように",
+    "うろたえてすがる"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "fear",
+   "tag": "[flustered and trembling]",
+   "ja": [
+    "動揺して震えて",
+    "うろたえ震え声で"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "anticipation",
+   "tag": "[focused]",
+   "ja": [
+    "集中して",
+    "真剣な声で"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "trust",
+   "tag": "[fond]",
+   "ja": [
+    "愛おしげに",
+    "慈しんで"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "trust",
+   "tag": "[fondly exasperated]",
+   "ja": [
+    "仕方ないなと",
+    "呆れつつ愛情をこめて"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "trust",
+   "tag": "[formal]",
+   "ja": [
+    "改まって"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "trust",
+   "tag": "[friendly]",
+   "ja": [
+    "親しげに",
+    "フレンドリーに"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "trust",
+   "tag": "[friendly tone]",
+   "ja": [
+    "気さくな口調で",
+    "打ち解けた調子で"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "anger",
+   "tag": "[frustrated]",
+   "ja": [
+    "もどかしげに"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "anger",
+   "tag": "[furious]",
+   "ja": [
+    "激怒して",
+    "怒り狂って"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[gasping]",
+   "ja": [
+    "喘ぐように"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[gasping breath]",
+   "ja": [
+    "喘ぐ息",
+    "息を詰まらせる"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[gasping inhalation]",
+   "ja": [
+    "喘ぎながら吸う",
+    "ひゅっと息を吸う"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[gasping inhale]",
+   "ja": [
+    "はあっと吸う息"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "sadness",
+   "tag": "[gasping sob]",
+   "ja": [
+    "しゃくりあげる",
+    "嗚咽でむせぶ"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "sadness",
+   "tag": "[gasping whimper]",
+   "ja": [
+    "喘ぎながらすすり泣く",
+    "息もたえだえに泣く"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "joy",
+   "tag": "[gentle and teasing]",
+   "ja": [
+    "優しくからかって",
+    "柔らかく茶化して"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[gentle breath]",
+   "ja": [
+    "やわらかな息",
+    "静かな息づかい"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[gentle inhalation]",
+   "ja": [
+    "そっと吸気"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[gentle inhale]",
+   "ja": [
+    "やさしく息を吸う"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[gentle narrative tone]",
+   "ja": [
+    "優しい語り口で"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[gentle sigh]",
+   "ja": [
+    "やさしいため息",
+    "ほっとため息"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "trust",
+   "tag": "[gently]",
+   "ja": [
+    "そっと",
+    "柔らかく"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "joy",
+   "tag": "[gently amused]",
+   "ja": [
+    "微笑ましげに",
+    "ほほえんで"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "trust",
+   "tag": "[gently chiding]",
+   "ja": [
+    "やんわりたしなめて",
+    "優しく叱って"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "trust",
+   "tag": "[gently concerned]",
+   "ja": [
+    "気づかうように",
+    "そっと心配して"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "anticipation",
+   "tag": "[gently curious]",
+   "ja": [
+    "そっと興味を示して",
+    "そっと尋ねて"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "disgust",
+   "tag": "[gently exasperated]",
+   "ja": [
+    "やれやれと",
+    "苦笑まじりに呆れて"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "anticipation",
+   "tag": "[gently inquisitive]",
+   "ja": [
+    "穏やかに問いかけて",
+    "探るように優しく"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "trust",
+   "tag": "[gently persuasive]",
+   "ja": [
+    "優しく説得して"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "sadness",
+   "tag": "[gently pleading]",
+   "ja": [
+    "そっとお願いして",
+    "すがるように優しく"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "anticipation",
+   "tag": "[gently questioning]",
+   "ja": [
+    "優しく問いかけて",
+    "やわらかく聞き返して"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "trust",
+   "tag": "[gently reassuring]",
+   "ja": [
+    "優しく励まして"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "sadness",
+   "tag": "[gently resigned]",
+   "ja": [
+    "静かに諦めて",
+    "しょうがないと受け入れて"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "joy",
+   "tag": "[gently teasing]",
+   "ja": [
+    "軽くからかって",
+    "ちょっと茶化して"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "joy",
+   "tag": "[giggling]",
+   "ja": [
+    "くすくす笑いながら"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "joy",
+   "tag": "[giggling breathily]",
+   "ja": [
+    "息まじりに笑って",
+    "ふふっと笑いながら"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "trust",
+   "tag": "[grateful]",
+   "ja": [
+    "感謝をこめて",
+    "しみじみ感謝して"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[grave]",
+   "ja": [
+    "深刻な声で"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[grave narration]",
+   "ja": [
+    "重いナレーション",
+    "厳かに語って"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[grave tone]",
+   "ja": [
+    "重い口調で",
+    "沈痛な調子で"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[gravelly]",
+   "ja": [
+    "しゃがれ声で",
+    "ざらついた声で"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[gravelly tone]",
+   "ja": [
+    "かすれた低い声で",
+    "ハスキーな渋い声で"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "sadness",
+   "tag": "[grim]",
+   "ja": [
+    "険しい声で",
+    "厳しい声で"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[groggy]",
+   "ja": [
+    "寝ぼけて"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "anger",
+   "tag": "[growling]",
+   "ja": [
+    "唸るように",
+    "低く唸って"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "anger",
+   "tag": "[gruff]",
+   "ja": [
+    "荒っぽく"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "fear",
+   "tag": "[guarded]",
+   "ja": [
+    "用心深く"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[guttural]",
+   "ja": [
+    "喉の奥から",
+    "野太い声で"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[half-whispered]",
+   "ja": [
+    "囁き混じりに",
+    "半ば囁いて"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[halting]",
+   "ja": [
+    "とぎれとぎれに",
+    "言葉を詰まらせて"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "disgust",
+   "tag": "[haughty]",
+   "ja": [
+    "高飛車に",
+    "見下して"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[heavily breathy]",
+   "ja": [
+    "息を荒げて",
+    "息たっぷりに"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "fear",
+   "tag": "[heavily breathy and trembling]",
+   "ja": [
+    "震える息づかいで",
+    "息を震わせて"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[heavily strained]",
+   "ja": [
+    "ひどく苦しげに"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "sadness",
+   "tag": "[heavy]",
+   "ja": [
+    "重たい声で",
+    "沈んだ調子で"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[heavy panting]",
+   "ja": [
+    "激しい息切れ"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "fear",
+   "tag": "[hesitant]",
+   "ja": [
+    "ためらいがちに"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[high-pitched]",
+   "ja": [
+    "高い声で",
+    "声を高くして"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "nsfw",
+   "tag": "[high-pitched breathy cry]",
+   "ja": [
+    "息まじりの高い叫び",
+    "甘く高い叫び"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "surprise",
+   "tag": "[high-pitched breathy gasp]",
+   "ja": [
+    "高く息をのむ"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "nsfw",
+   "tag": "[high-pitched breathy moan and gasp]",
+   "ja": [
+    "高く喘いで息をのむ"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[high-pitched breathy sigh]",
+   "ja": [
+    "高い声のため息",
+    "甘いため息"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[high-pitched cries]",
+   "ja": [
+    "高い叫び声",
+    "悲鳴をあげ続ける"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[high-pitched cry]",
+   "ja": [
+    "甲高い叫び",
+    "高い声で叫ぶ"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "sadness",
+   "tag": "[high-pitched crying tone]",
+   "ja": [
+    "甲高い泣き声で",
+    "高い涙声で"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "surprise",
+   "tag": "[high-pitched exclamation]",
+   "ja": [
+    "高い声で叫んで",
+    "素っ頓狂な声で"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "surprise",
+   "tag": "[high-pitched gasp]",
+   "ja": [
+    "甲高く息をのむ",
+    "ひっと息をのむ"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[high-pitched gasping cries]",
+   "ja": [
+    "喘ぐような高い叫び",
+    "息切れの悲鳴"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "nsfw",
+   "tag": "[high-pitched moan]",
+   "ja": [
+    "甲高い喘ぎ",
+    "高く喘ぐ"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "fear",
+   "tag": "[high-pitched shriek]",
+   "ja": [
+    "金切り声",
+    "絶叫"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "surprise",
+   "tag": "[high-pitched squeak]",
+   "ja": [
+    "きゃっ",
+    "裏返った声"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "joy",
+   "tag": "[high-pitched squeal]",
+   "ja": [
+    "きゃあっ",
+    "黄色い声"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[high-pitched strained cry]",
+   "ja": [
+    "絞り出す高い叫び",
+    "苦しげな悲鳴"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "sadness",
+   "tag": "[high-pitched wavering cry]",
+   "ja": [
+    "震える高い叫び",
+    "揺れる悲鳴"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "nsfw",
+   "tag": "[high-pitched wavering moan]",
+   "ja": [
+    "震える高い喘ぎ",
+    "揺れる喘ぎ声"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "sadness",
+   "tag": "[high-pitched whimper]",
+   "ja": [
+    "高い声ですすり泣く"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "nsfw",
+   "tag": "[high-pitched whimpering moan]",
+   "ja": [
+    "泣くような喘ぎ",
+    "甘く泣き喘ぐ"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "surprise",
+   "tag": "[high-pitched yelp]",
+   "ja": [
+    "ひゃっ",
+    "きゃんと声を上げる"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[higher-pitched]",
+   "ja": [
+    "やや高い声で",
+    "少し高めに"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[higher-pitched character voice]",
+   "ja": [
+    "高めのキャラ声で",
+    "アニメ声で"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "anticipation",
+   "tag": "[hopeful]",
+   "ja": [
+    "希望をこめて",
+    "期待しながら"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[hurried]",
+   "ja": [
+    "急いで",
+    "せかせかと"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "sadness",
+   "tag": "[hurt]",
+   "ja": [
+    "傷ついて",
+    "つらそうに"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[hushed and breathy]",
+   "ja": [
+    "息まじりにひそひそ",
+    "囁くように息多めで"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[hushed narration]",
+   "ja": [
+    "静かなナレーション",
+    "ひそやかに語って"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[hushed narrative tone]",
+   "ja": [
+    "潜めた語り口で",
+    "小声の語りで"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[hushed tone]",
+   "ja": [
+    "小声で",
+    "抑えた声で"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[husky]",
+   "ja": [
+    "ハスキーに"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "anger",
+   "tag": "[impatient]",
+   "ja": [
+    "焦れて",
+    "しびれを切らして"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "surprise",
+   "tag": "[incredulous]",
+   "ja": [
+    "信じられないと",
+    "疑わしげに"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "anger",
+   "tag": "[indignant]",
+   "ja": [
+    "憤慨して",
+    "むっとして"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "trust",
+   "tag": "[indulgent]",
+   "ja": [
+    "甘やかすように",
+    "大目に見て"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[inhale]",
+   "ja": [
+    "吸い込む"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "anticipation",
+   "tag": "[inquisitive]",
+   "ja": [
+    "探るように",
+    "問いかけて"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "anticipation",
+   "tag": "[insistent]",
+   "ja": [
+    "しつこく"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "anticipation",
+   "tag": "[intense]",
+   "ja": [
+    "熱をこめて"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "trust",
+   "tag": "[intimate]",
+   "ja": [
+    "親密に",
+    "そばで語りかけるように"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "nsfw",
+   "tag": "[intimate and teasing]",
+   "ja": [
+    "甘くからかって",
+    "耳元で意地悪く"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[intimate narrative tone]",
+   "ja": [
+    "寄り添う語り口で",
+    "親密なナレーション"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "trust",
+   "tag": "[intimate tone]",
+   "ja": [
+    "近い距離の声で",
+    "打ち明けるように"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "anticipation",
+   "tag": "[intrigued]",
+   "ja": [
+    "興味をひかれて"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "trust",
+   "tag": "[inviting]",
+   "ja": [
+    "誘いかけるように",
+    "手招くように"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "anger",
+   "tag": "[irritated]",
+   "ja": [
+    "いらいらと",
+    "不機嫌に"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "nsfw",
+   "tag": "[kissing sound]",
+   "ja": [
+    "キスの音",
+    "ちゅっ"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "joy",
+   "tag": "[knowing]",
+   "ja": [
+    "含みをもたせて",
+    "わかっているふうに"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "joy",
+   "tag": "[knowing tone]",
+   "ja": [
+    "意味ありげに",
+    "見透かしたように"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[languid]",
+   "ja": [
+    "気だるげに",
+    "ゆったりと"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[light]",
+   "ja": [
+    "さらりと"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "joy",
+   "tag": "[light breathy chuckle]",
+   "ja": [
+    "息まじりの含み笑い"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "joy",
+   "tag": "[light breathy giggle]",
+   "ja": [
+    "息まじりにくすっ"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "joy",
+   "tag": "[lighthearted]",
+   "ja": [
+    "陽気に"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "joy",
+   "tag": "[lightly amused]",
+   "ja": [
+    "ちょっと面白がって",
+    "軽く笑みを含んで"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "joy",
+   "tag": "[lightly teasing]",
+   "ja": [
+    "さらっとからかって",
+    "軽く冷やかして"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "sadness",
+   "tag": "[lingering]",
+   "ja": [
+    "余韻をのこして",
+    "名残惜しげに"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[lingering breathy exhale]",
+   "ja": [
+    "余韻の吐息",
+    "長く残る吐息"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "sadness",
+   "tag": "[lingering breathy sigh]",
+   "ja": [
+    "余韻のため息",
+    "名残のため息"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[long]",
+   "ja": [
+    "長めに",
+    "じっくり引き延ばして"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[long airy exhale]",
+   "ja": [
+    "長く息を吐く",
+    "はあーっと吐息"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[long airy sigh]",
+   "ja": [
+    "長く軽いため息",
+    "ふーっと長く嘆息"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[long breathy exhalation]",
+   "ja": [
+    "長い吐息",
+    "ゆっくり息を吐ききる"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[long breathy exhale]",
+   "ja": [
+    "はあーっ"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[long breathy sigh and inhalation]",
+   "ja": [
+    "長く吐いてすっと吸う"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "joy",
+   "tag": "[long breathy sigh of relief]",
+   "ja": [
+    "安堵の長いため息",
+    "ほーっと安心"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[long breathy sighing delivery]",
+   "ja": [
+    "ため息まじりに長く",
+    "嘆息しながら話す"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "sadness",
+   "tag": "[long shaky breathy sigh]",
+   "ja": [
+    "震える長いため息",
+    "揺れる長い吐息"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "fear",
+   "tag": "[long shaky exhalation]",
+   "ja": [
+    "長く震える吐息",
+    "震えながら吐ききる"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "fear",
+   "tag": "[long shaky exhale]",
+   "ja": [
+    "震える息を長く吐く",
+    "おびえて長く吐く"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "fear",
+   "tag": "[long shaky inhale]",
+   "ja": [
+    "震えながら吸う息",
+    "長く震える吸気"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "sadness",
+   "tag": "[long shaky sigh]",
+   "ja": [
+    "長く震えるため息"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "sadness",
+   "tag": "[long trembling sigh]",
+   "ja": [
+    "震えながら深いため息",
+    "ふるえる深い溜息"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[loud]",
+   "ja": [
+    "大声で"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[low]",
+   "ja": [
+    "低めのトーンで"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[low-pitched]",
+   "ja": [
+    "低音で",
+    "野太く低い声で"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[lower pitch]",
+   "ja": [
+    "声を低くして",
+    "ぐっと低めに"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[lower-pitched]",
+   "ja": [
+    "やや低い声で",
+    "少し低めに"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[matter-of-fact narrative tone]",
+   "ja": [
+    "淡々としたナレーション",
+    "平坦な語り口で"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[measured]",
+   "ja": [
+    "落ち着いて",
+    "一言ずつ慎重に"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[measured narration]",
+   "ja": [
+    "間をとって語って"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[measured narrative tone]",
+   "ja": [
+    "抑制した語り口で",
+    "整った語りで"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "sadness",
+   "tag": "[melancholic]",
+   "ja": [
+    "物憂げに",
+    "憂いをおびて"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "anger",
+   "tag": "[menacing]",
+   "ja": [
+    "凄みをきかせて",
+    "脅すように"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "joy",
+   "tag": "[mildly amused]",
+   "ja": [
+    "少し面白がって",
+    "くすりと笑みをこぼして"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "anger",
+   "tag": "[mildly annoyed]",
+   "ja": [
+    "少しむっとして",
+    "やや不満げに"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "fear",
+   "tag": "[mildly concerned]",
+   "ja": [
+    "少し心配そうに",
+    "気がかりな様子で"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "anticipation",
+   "tag": "[mildly curious]",
+   "ja": [
+    "ちょっと気になって"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "sadness",
+   "tag": "[mildly disappointed]",
+   "ja": [
+    "少しがっかりして",
+    "やや残念そうに"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "disgust",
+   "tag": "[mildly exasperated]",
+   "ja": [
+    "少し呆れて",
+    "ちょっとうんざりして"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "surprise",
+   "tag": "[mildly impressed]",
+   "ja": [
+    "ほう、と感心して",
+    "少し感心して"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "surprise",
+   "tag": "[mildly puzzled]",
+   "ja": [
+    "首をかしげて",
+    "少し戸惑って"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "surprise",
+   "tag": "[mildly surprised]",
+   "ja": [
+    "少し驚いて",
+    "ちょっと意外そうに"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "joy",
+   "tag": "[mischievous]",
+   "ja": [
+    "いたずらっぽく",
+    "悪戯めいて"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "disgust",
+   "tag": "[mocking]",
+   "ja": [
+    "馬鹿にして",
+    "嘲るように"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[muffled]",
+   "ja": [
+    "くぐもった声で",
+    "口をふさがれて"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[mumbled]",
+   "ja": [
+    "もごもごと",
+    "ぼそぼそと"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[murmured]",
+   "ja": [
+    "ぽつりと"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "anticipation",
+   "tag": "[musing]",
+   "ja": [
+    "考え込むように",
+    "独りごちて"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[mysterious]",
+   "ja": [
+    "神秘的に",
+    "ミステリアスに"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[narrative]",
+   "ja": [
+    "語りで",
+    "地の文として"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[narrative tone]",
+   "ja": [
+    "ナレーション調で",
+    "語りの口調で"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "nsfw",
+   "tag": "[nasal moan]",
+   "ja": [
+    "鼻にかかった喘ぎ",
+    "鼻声でうめく"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[neutral narration]",
+   "ja": [
+    "ニュートラルなナレーション",
+    "感情を込めず語る"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[nonchalant]",
+   "ja": [
+    "さりげなく",
+    "どこ吹く風で"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "sadness",
+   "tag": "[nostalgic]",
+   "ja": [
+    "懐かしむように",
+    "しみじみと昔を思って"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "anticipation",
+   "tag": "[observant]",
+   "ja": [
+    "観察するように"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[observant narrative tone]",
+   "ja": [
+    "観察者の語り口で",
+    "見つめる語りで"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "fear",
+   "tag": "[ominous]",
+   "ja": [
+    "不穏に",
+    "不吉な調子で"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "surprise",
+   "tag": "[overwhelmed]",
+   "ja": [
+    "感情があふれて"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "sadness",
+   "tag": "[pained]",
+   "ja": [
+    "苦しそうに",
+    "痛みをこらえて"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "fear",
+   "tag": "[panicked]",
+   "ja": [
+    "パニックになって",
+    "血相を変えて"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[panting and breathy sigh]",
+   "ja": [
+    "息切れのため息",
+    "荒い息でため息"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[panting and gasping]",
+   "ja": [
+    "息も絶え絶えに喘ぐ",
+    "息を切らして喘ぐ"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[panting breaths]",
+   "ja": [
+    "荒い息づかい",
+    "息があがる"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[panting delivery]",
+   "ja": [
+    "息切れしながら",
+    "息を乱して"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[panting exhale]",
+   "ja": [
+    "荒く息を吐く",
+    "はあっと吐く"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[panting gasp]",
+   "ja": [
+    "息切れで息をのむ",
+    "ぜえっと息を吸う"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[panting gasps]",
+   "ja": [
+    "喘ぐ荒い息",
+    "続けて息をのむ"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[panting sigh]",
+   "ja": [
+    "荒い息のため息"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "sadness",
+   "tag": "[pensive]",
+   "ja": [
+    "物思いにふけって"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[piercing]",
+   "ja": [
+    "鋭く響く声で",
+    "突き刺すように"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "joy",
+   "tag": "[playful]",
+   "ja": [
+    "戯れるように"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "joy",
+   "tag": "[playful giggle]",
+   "ja": [
+    "いたずらっぽい笑い"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "joy",
+   "tag": "[playful tone]",
+   "ja": [
+    "ふざけた調子で"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "anger",
+   "tag": "[playfully chiding]",
+   "ja": [
+    "たしなめるように",
+    "めっと叱るように"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "joy",
+   "tag": "[playfully commanding]",
+   "ja": [
+    "偉そうに命令して",
+    "ふざけて命令して"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "anticipation",
+   "tag": "[playfully curious]",
+   "ja": [
+    "興味津々に",
+    "わくわくと探って"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "anger",
+   "tag": "[playfully defensive]",
+   "ja": [
+    "ムキになって"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[playfully drawn-out]",
+   "ja": [
+    "のんびり引きのばして"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[playfully elongated]",
+   "ja": [
+    "語尾をのばして"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "disgust",
+   "tag": "[playfully exasperated]",
+   "ja": [
+    "呆れ顔で"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "anger",
+   "tag": "[playfully indignant]",
+   "ja": [
+    "ぷんぷんと",
+    "ふくれて怒って"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "anticipation",
+   "tag": "[playfully inquisitive]",
+   "ja": [
+    "ちょっと探るように",
+    "興味ありげに"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "anticipation",
+   "tag": "[playfully insistent]",
+   "ja": [
+    "しつこくねだって"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "joy",
+   "tag": "[playfully pouting]",
+   "ja": [
+    "すねたふりで",
+    "ぷくっとふくれて"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "anger",
+   "tag": "[playfully scolding]",
+   "ja": [
+    "お説教ぶって",
+    "おどけて叱って"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "surprise",
+   "tag": "[playfully surprised]",
+   "ja": [
+    "おどけて驚いて",
+    "わざとらしく驚いて"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "joy",
+   "tag": "[playfully teasing]",
+   "ja": [
+    "いじわるっぽく"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "sadness",
+   "tag": "[playfully whiny]",
+   "ja": [
+    "駄々をこねて",
+    "甘えた泣き言で"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "sadness",
+   "tag": "[pleading]",
+   "ja": [
+    "すがるように"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "sadness",
+   "tag": "[pleading tone]",
+   "ja": [
+    "お願いする調子で",
+    "哀願調で"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "surprise",
+   "tag": "[pleasantly surprised]",
+   "ja": [
+    "嬉しい驚きで",
+    "意外に喜んで"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "anger",
+   "tag": "[pointed]",
+   "ja": [
+    "鋭く指摘して",
+    "ずばりと"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[poised]",
+   "ja": [
+    "凛と"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "trust",
+   "tag": "[polite]",
+   "ja": [
+    "丁寧に",
+    "礼儀正しく"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "anticipation",
+   "tag": "[pondering]",
+   "ja": [
+    "思案しながら"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "sadness",
+   "tag": "[pouting]",
+   "ja": [
+    "すねて",
+    "ふくれっ面で"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "sadness",
+   "tag": "[pouty]",
+   "ja": [
+    "すねた声で",
+    "ぶーたれて"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "anticipation",
+   "tag": "[probing]",
+   "ja": [
+    "探りを入れて",
+    "問いただすように"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[prolonged]",
+   "ja": [
+    "長く引きのばして",
+    "じっくりと"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[prolonged breathy sigh and inhalation]",
+   "ja": [
+    "長いため息と吸気"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "anger",
+   "tag": "[protesting]",
+   "ja": [
+    "抗議するように",
+    "反発して"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "joy",
+   "tag": "[proud]",
+   "ja": [
+    "誇らしげに",
+    "胸を張って"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "fear",
+   "tag": "[quavering]",
+   "ja": [
+    "声を震わせて",
+    "震え声で"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "anticipation",
+   "tag": "[questioning]",
+   "ja": [
+    "問いかけるように",
+    "尋ねるように"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[questioning tone]",
+   "ja": [
+    "疑問の調子で",
+    "語尾を上げて"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[quick breath]",
+   "ja": [
+    "さっと息",
+    "ひと息"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[quick breath intake]",
+   "ja": [
+    "さっと息を吸う"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[quick breathy inhalation]",
+   "ja": [
+    "息継ぎ"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[quick breathy inhale]",
+   "ja": [
+    "息をすっと吸う",
+    "小さく吸気"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "joy",
+   "tag": "[quick excited gasp]",
+   "ja": [
+    "わくわく息をのむ",
+    "嬉しくて息をのむ"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[quick inhalation]",
+   "ja": [
+    "素早く息を吸う",
+    "サッと吸気"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[quick inhale]",
+   "ja": [
+    "すっ"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "surprise",
+   "tag": "[quick soft gasp]",
+   "ja": [
+    "小さくはっ",
+    "そっと息をのむ"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[quick soft inhale]",
+   "ja": [
+    "軽く吸気"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "surprise",
+   "tag": "[quick startled gasp]",
+   "ja": [
+    "びくっと息をのむ"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[quiet]",
+   "ja": [
+    "静かに",
+    "ひっそりと"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[quiet breath]",
+   "ja": [
+    "静かな息"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "joy",
+   "tag": "[quiet breathy giggle]",
+   "ja": [
+    "こっそりくすくす",
+    "小さなくすくす"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[quiet breathy sigh]",
+   "ja": [
+    "静かなため息",
+    "そっとため息"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[quiet exhale]",
+   "ja": [
+    "静かに息を吐く"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "surprise",
+   "tag": "[quiet gasp]",
+   "ja": [
+    "小さく息をのむ",
+    "静かに息をのむ"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[quiet inhalation]",
+   "ja": [
+    "静かな吸気",
+    "ひそかに息を吸う"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[quiet inhale]",
+   "ja": [
+    "そっと吸う",
+    "小さく息を吸う"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[quiet intake of breath]",
+   "ja": [
+    "息をひそめる",
+    "静かに息を吸い込む"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "surprise",
+   "tag": "[quiet realization]",
+   "ja": [
+    "静かに気づいて",
+    "はたと気づいて"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "trust",
+   "tag": "[quietly confident]",
+   "ja": [
+    "静かな自信で",
+    "落ち着いた自信で"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "surprise",
+   "tag": "[quietly realizing]",
+   "ja": [
+    "ふと気づいて",
+    "じわりと悟って"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[quietly reflective]",
+   "ja": [
+    "静かに振り返って",
+    "しんみりと"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "joy",
+   "tag": "[quietly relieved]",
+   "ja": [
+    "胸をなでおろして",
+    "そっと安堵して"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "sadness",
+   "tag": "[quietly resigned]",
+   "ja": [
+    "観念して"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "anticipation",
+   "tag": "[quietly resolute]",
+   "ja": [
+    "静かに覚悟して",
+    "腹をくくって"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "joy",
+   "tag": "[quietly satisfied]",
+   "ja": [
+    "静かに満足して",
+    "しみじみ満足げに"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "fear",
+   "tag": "[quivering]",
+   "ja": [
+    "震えながら",
+    "わなわなと"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "fear",
+   "tag": "[ragged gasp]",
+   "ja": [
+    "あえぐように息をのむ",
+    "ぜいぜいと息をのむ"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[rapid breathy gasps]",
+   "ja": [
+    "息を荒げて",
+    "はあはあと息をのむ"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[rapid breathy panting]",
+   "ja": [
+    "はあはあ",
+    "息を切らして"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[rapid gasping]",
+   "ja": [
+    "あえぎ続けて",
+    "息をのみ続ける"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[rapid gasping breaths]",
+   "ja": [
+    "ぜいぜいと息をする",
+    "息も絶え絶えに"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[rapid gasps]",
+   "ja": [
+    "連続で息をのむ"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[rapid panting and gasping]",
+   "ja": [
+    "息を切らしてあえぐ",
+    "息切れしてあえぐ"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[rapid panting and gasps]",
+   "ja": [
+    "息切れと息をのむ音",
+    "はあはあとはっ"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[rapid panting gasps]",
+   "ja": [
+    "ぜはぜは",
+    "喘ぐように息切れ"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "surprise",
+   "tag": "[realizing]",
+   "ja": [
+    "悟って"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[reflective narration]",
+   "ja": [
+    "回想のナレーション",
+    "振り返るように語る"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[reflective narrative tone]",
+   "ja": [
+    "回想の語り口で"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "sadness",
+   "tag": "[regretful]",
+   "ja": [
+    "悔やむように",
+    "後悔をにじませて"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[relaxed]",
+   "ja": [
+    "リラックスして",
+    "くつろいで"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "joy",
+   "tag": "[relieved]",
+   "ja": [
+    "ほっとして",
+    "安心して"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "joy",
+   "tag": "[relieved and exhausted]",
+   "ja": [
+    "へとへとで安堵して",
+    "力が抜けて"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "sadness",
+   "tag": "[reluctant]",
+   "ja": [
+    "しぶしぶ",
+    "気乗りせず"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "joy",
+   "tag": "[reminiscent]",
+   "ja": [
+    "懐かしそうに",
+    "遠い目で"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "sadness",
+   "tag": "[remorseful]",
+   "ja": [
+    "反省して"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "sadness",
+   "tag": "[resigned]",
+   "ja": [
+    "諦めたように"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "trust",
+   "tag": "[respectful]",
+   "ja": [
+    "敬意をこめて"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[restrained]",
+   "ja": [
+    "感情を抑えて",
+    "抑えた調子で"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[restrained narrative tone]",
+   "ja": [
+    "抑制の効いた語りで"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[rhythmic]",
+   "ja": [
+    "リズミカルに",
+    "調子をつけて"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[rising pitch]",
+   "ja": [
+    "音程を上げて",
+    "語尾上がりに"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[rushed]",
+   "ja": [
+    "慌ただしく"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "joy",
+   "tag": "[satisfied]",
+   "ja": [
+    "満たされて"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "anger",
+   "tag": "[scolding]",
+   "ja": [
+    "叱りつけて",
+    "お説教で"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "fear",
+   "tag": "[screaming]",
+   "ja": [
+    "悲鳴を上げて",
+    "絶叫して"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[secretive]",
+   "ja": [
+    "内緒話のように"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "nsfw",
+   "tag": "[seductive]",
+   "ja": [
+    "誘惑するように"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "nsfw",
+   "tag": "[seductive tone]",
+   "ja": [
+    "艶っぽい声で",
+    "甘く誘う調子で"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "joy",
+   "tag": "[self-assured]",
+   "ja": [
+    "自信たっぷりに",
+    "余裕で"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[self-correcting]",
+   "ja": [
+    "言い直して",
+    "言いなおすように"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "sadness",
+   "tag": "[self-deprecating]",
+   "ja": [
+    "自嘲して",
+    "卑下するように"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "nsfw",
+   "tag": "[sensual]",
+   "ja": [
+    "官能的に",
+    "なまめかしく"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "trust",
+   "tag": "[serene]",
+   "ja": [
+    "おだやかな声で"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[serious]",
+   "ja": [
+    "真面目に"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[serious narration]",
+   "ja": [
+    "真剣なナレーション",
+    "重々しく語って"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[serious narrative tone]",
+   "ja": [
+    "まじめな語り口で",
+    "硬い語りで"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[serious tone]",
+   "ja": [
+    "真剣な調子で"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "fear",
+   "tag": "[shaky]",
+   "ja": [
+    "声が揺れて",
+    "不安定な声で"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "fear",
+   "tag": "[shaky breath]",
+   "ja": [
+    "息が震える"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "fear",
+   "tag": "[shaky breath intake]",
+   "ja": [
+    "震えて息を吸う",
+    "震える吸気"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "fear",
+   "tag": "[shaky breathy exhale]",
+   "ja": [
+    "震えるように吐く息",
+    "ふるえる息づかい"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "fear",
+   "tag": "[shaky breathy gasp]",
+   "ja": [
+    "震えて息をのむ",
+    "ひくっと息をのむ"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "fear",
+   "tag": "[shaky breathy inhalation]",
+   "ja": [
+    "震える息を吸い込む",
+    "わななく吸気"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "fear",
+   "tag": "[shaky breathy inhale]",
+   "ja": [
+    "ふるえて吸う息",
+    "おののいて吸う"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "fear",
+   "tag": "[shaky breathy sigh]",
+   "ja": [
+    "ふるえた吐息"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "fear",
+   "tag": "[shaky breathy sigh and inhale]",
+   "ja": [
+    "震えるため息と吸気",
+    "ため息のあと震えて吸う"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "sadness",
+   "tag": "[shaky breathy whimper]",
+   "ja": [
+    "震えて泣き声をもらす",
+    "かすかな泣きべそ"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "fear",
+   "tag": "[shaky exhalation]",
+   "ja": [
+    "震えながら息を吐く",
+    "ふるえた呼気"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "fear",
+   "tag": "[shaky exhale]",
+   "ja": [
+    "震えて吐く息",
+    "ふーっと震える息"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "fear",
+   "tag": "[shaky exhale and gasp]",
+   "ja": [
+    "震えて吐いて息をのむ"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "fear",
+   "tag": "[shaky exhale and inhale]",
+   "ja": [
+    "震える呼吸",
+    "震えて吐いて吸う"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "fear",
+   "tag": "[shaky gasp and breathy exhale]",
+   "ja": [
+    "息をのんで吐息",
+    "息をのみ震えて吐く"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "sadness",
+   "tag": "[shaky gasp and whimper]",
+   "ja": [
+    "息をのんで泣き声",
+    "ひっと声をもらす"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "fear",
+   "tag": "[shaky inhalation]",
+   "ja": [
+    "震えて息を吸い込む",
+    "わななく息吸い"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "fear",
+   "tag": "[shaky inhalation and breathy sigh]",
+   "ja": [
+    "震えて吸ってため息",
+    "吸気のあと震えるため息"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "fear",
+   "tag": "[shaky inhale]",
+   "ja": [
+    "震えながら吸う",
+    "ふるえる吸い込み"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "fear",
+   "tag": "[shaky inhale and breathy sigh]",
+   "ja": [
+    "震えて吸って吐息",
+    "吸ってふるえる吐息"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "fear",
+   "tag": "[shaky intake of breath]",
+   "ja": [
+    "震えて息をのみ込む",
+    "息をふるわせて吸う"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "fear",
+   "tag": "[shaky panting]",
+   "ja": [
+    "震える息切れ",
+    "ふるえてはあはあ"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "fear",
+   "tag": "[shaky panting breaths]",
+   "ja": [
+    "震えて荒い息",
+    "わななく荒い息づかい"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "fear",
+   "tag": "[shaky sigh]",
+   "ja": [
+    "ふるえて嘆息"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "fear",
+   "tag": "[shaky sigh and gasp]",
+   "ja": [
+    "ため息のあと息をのむ"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "fear",
+   "tag": "[shaky sigh and inhalation]",
+   "ja": [
+    "震えるため息のあと吸う",
+    "ため息から吸気"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "fear",
+   "tag": "[shaky sigh and inhale]",
+   "ja": [
+    "ため息をついて震えて吸う",
+    "震えるため息と吸う息"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "fear",
+   "tag": "[shaky sigh and quick inhale]",
+   "ja": [
+    "ため息のあとすっと吸う",
+    "震えるため息と素早い吸気"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "fear",
+   "tag": "[shaky sighing breath]",
+   "ja": [
+    "ため息まじりの震える息",
+    "震えるため息の息づかい"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "fear",
+   "tag": "[shaky sighing exhalation]",
+   "ja": [
+    "震えて長く吐息",
+    "ため息のように震えて吐く"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "fear",
+   "tag": "[shaky sighing exhale]",
+   "ja": [
+    "ふるえる嘆息",
+    "震えてふうっと吐く"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "sadness",
+   "tag": "[shaky sobbing inhale]",
+   "ja": [
+    "しゃくりあげて吸う",
+    "嗚咽まじりに息を吸う"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "sadness",
+   "tag": "[shaky tearful gasp]",
+   "ja": [
+    "涙ぐんで息をのむ",
+    "泣きながら息をのむ"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "anger",
+   "tag": "[sharp]",
+   "ja": [
+    "鋭く",
+    "きつい口調で"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[sharp breath]",
+   "ja": [
+    "鋭く息を吸う",
+    "ひゅっと息"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[sharp breathy exhalation]",
+   "ja": [
+    "鋭く息を吐く",
+    "強い吐息"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[sharp breathy exhale]",
+   "ja": [
+    "ふっと鋭く吐く",
+    "きつく息を吐く"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "surprise",
+   "tag": "[sharp breathy gasp]",
+   "ja": [
+    "鋭く息をのむ"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[sharp breathy inhalation]",
+   "ja": [
+    "鋭い吸気",
+    "ぐっと息を吸う"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[sharp breathy inhale]",
+   "ja": [
+    "息をひゅっと吸う",
+    "鋭く吸い込む"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "surprise",
+   "tag": "[sharp gasp and breathy exhale]",
+   "ja": [
+    "鋭く息をのんで吐息",
+    "はっとして息を吐く"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "nsfw",
+   "tag": "[sharp gasp and breathy moan]",
+   "ja": [
+    "鋭く息をのんで喘ぐ",
+    "はっとして甘い声"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "surprise",
+   "tag": "[sharp gasp and breathy sigh]",
+   "ja": [
+    "鋭く息をのんでため息"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "fear",
+   "tag": "[sharp gasp and whimper]",
+   "ja": [
+    "息をのんで怯え声",
+    "ひっと小さく泣く"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "surprise",
+   "tag": "[sharp high-pitched gasp]",
+   "ja": [
+    "高い声で息をのむ",
+    "きゃっと息をのむ"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[sharp inhalation]",
+   "ja": [
+    "鋭く息を吸い込む",
+    "ぐいっと吸気"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[sharp inhale]",
+   "ja": [
+    "鋭く吸う",
+    "ひゅっと吸う"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[sharp inhale and breathy sigh]",
+   "ja": [
+    "鋭く吸ってため息",
+    "吸い込んで吐息"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "surprise",
+   "tag": "[sharp intake of breath]",
+   "ja": [
+    "息をのむ音"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "fear",
+   "tag": "[sharp shaky gasp]",
+   "ja": [
+    "鋭く震えて息をのむ",
+    "ひくっと鋭く息をのむ"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "surprise",
+   "tag": "[sharp vocalized gasp]",
+   "ja": [
+    "声を出して息をのむ",
+    "あっと声が出る"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "fear",
+   "tag": "[sheepish]",
+   "ja": [
+    "きまり悪そうに",
+    "照れくさそうに"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "surprise",
+   "tag": "[shocked]",
+   "ja": [
+    "愕然として",
+    "ショックを受けて"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[short]",
+   "ja": [
+    "短く",
+    "ひとことで"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[short breath]",
+   "ja": [
+    "短い息",
+    "ふっと一息"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[short breath intake]",
+   "ja": [
+    "短く息を吸う",
+    "ちょっと息を吸う"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "joy",
+   "tag": "[short breathy chuckle]",
+   "ja": [
+    "ふふっと笑う",
+    "短く笑う"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[short breathy exhalation]",
+   "ja": [
+    "短く息を吐く"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[short breathy exhale]",
+   "ja": [
+    "ふうっと短く吐く",
+    "息を軽く吐く"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "surprise",
+   "tag": "[short breathy gasp]",
+   "ja": [
+    "短く息をのむ",
+    "あっ"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "joy",
+   "tag": "[short breathy giggle]",
+   "ja": [
+    "ふふふ",
+    "ちょっとくすっ"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[short breathy pause]",
+   "ja": [
+    "息をついて間",
+    "ひと息の間"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[short breathy sigh]",
+   "ja": [
+    "ふうとため息"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[short breathy vocalization]",
+   "ja": [
+    "小さく声がもれる",
+    "吐息まじりの声"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[short pause]",
+   "ja": [
+    "少し間をおく"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[short strained grunt]",
+   "ja": [
+    "短くうめく",
+    "くっと力む"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "surprise",
+   "tag": "[short vocalized gasp]",
+   "ja": [
+    "小さく声が出る",
+    "あっと声をもらす"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "fear",
+   "tag": "[shyly]",
+   "ja": [
+    "はにかんで"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "sadness",
+   "tag": "[sighing]",
+   "ja": [
+    "ため息をつきながら"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[sighing breath]",
+   "ja": [
+    "ため息まじりの息",
+    "ふうっと息"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[sighing exhalation]",
+   "ja": [
+    "ため息のように吐く"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[sighing exhale]",
+   "ja": [
+    "ふうっと吐く"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "sadness",
+   "tag": "[sighing tone]",
+   "ja": [
+    "ため息まじりの調子で",
+    "うんざり気味に"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "trust",
+   "tag": "[sincere]",
+   "ja": [
+    "誠実に",
+    "心をこめて"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "joy",
+   "tag": "[sing-song]",
+   "ja": [
+    "歌うように",
+    "節をつけて"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "disgust",
+   "tag": "[skeptical]",
+   "ja": [
+    "半信半疑で"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "fear",
+   "tag": "[slightly bashful]",
+   "ja": [
+    "少し照れて",
+    "はにかみ気味に"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[slightly breathy]",
+   "ja": [
+    "息まじりに",
+    "やや吐息まじりで"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "anger",
+   "tag": "[slightly defensive]",
+   "ja": [
+    "やや身構えて",
+    "言い訳気味に"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "disgust",
+   "tag": "[slightly exasperated]",
+   "ja": [
+    "やや呆れ気味に"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[slightly firmer]",
+   "ja": [
+    "やや強めに",
+    "少しきっぱりと"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "fear",
+   "tag": "[slightly flustered]",
+   "ja": [
+    "少し慌てて",
+    "ちょっとあわあわと"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "fear",
+   "tag": "[slightly hesitant]",
+   "ja": [
+    "少し口ごもって"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[slightly higher pitch]",
+   "ja": [
+    "少し高めの声で",
+    "やや高く"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[slightly higher-pitched]",
+   "ja": [
+    "声を少し上げて"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[slightly hushed]",
+   "ja": [
+    "少し声をひそめて",
+    "ひそめ気味に"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[slightly lower]",
+   "ja": [
+    "声をやや落として"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[slightly lower pitch]",
+   "ja": [
+    "少し低い声で",
+    "声を少し落として"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "fear",
+   "tag": "[slightly sheepish]",
+   "ja": [
+    "ちょっとばつが悪く",
+    "少しきまり悪く"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "joy",
+   "tag": "[slightly smug]",
+   "ja": [
+    "少し得意げに",
+    "ちょっとドヤって"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[slightly softer]",
+   "ja": [
+    "少しやわらかく",
+    "やや小さめに"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[slightly strained]",
+   "ja": [
+    "少し苦しげに",
+    "無理をにじませて"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "fear",
+   "tag": "[slightly trembling]",
+   "ja": [
+    "少し震えて",
+    "かすかに声を震わせて"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "sadness",
+   "tag": "[slightly troubled]",
+   "ja": [
+    "少し困って",
+    "やや困り顔で"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "sadness",
+   "tag": "[slightly weary]",
+   "ja": [
+    "少し疲れて",
+    "やや疲れた様子で"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "sadness",
+   "tag": "[slightly wistful]",
+   "ja": [
+    "少し切なげに",
+    "どこか名残惜しげに"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "disgust",
+   "tag": "[slightly wry]",
+   "ja": [
+    "苦笑まじりに",
+    "ちょっと皮肉っぽく"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[slurred]",
+   "ja": [
+    "呂律が回らず",
+    "もつれた口調で"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "joy",
+   "tag": "[smiling]",
+   "ja": [
+    "微笑んで",
+    "笑顔で"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "joy",
+   "tag": "[smiling tone]",
+   "ja": [
+    "にこやかな声で",
+    "笑みを含んで"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "sadness",
+   "tag": "[sobbing gasp]",
+   "ja": [
+    "しゃくり上げる",
+    "嗚咽の息"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[soft airy exhalation]",
+   "ja": [
+    "ふわっと息を吐く",
+    "軽い吐息"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[soft airy exhale]",
+   "ja": [
+    "ふっ"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[soft breath]",
+   "ja": [
+    "小さな息"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[soft breath out]",
+   "ja": [
+    "そっと息を出す"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[soft breath release]",
+   "ja": [
+    "息をほどく",
+    "肩の力を抜く息"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "joy",
+   "tag": "[soft breathy chuckle and inhale]",
+   "ja": [
+    "ふふっと笑って息を吸う",
+    "小さく笑って吸う"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[soft breathy exhalation]",
+   "ja": [
+    "やわらかな吐息",
+    "そっと吐息"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[soft breathy exhale]",
+   "ja": [
+    "ふうっと吐息",
+    "息混じりに吐く"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "surprise",
+   "tag": "[soft breathy gasp]",
+   "ja": [
+    "はっと小さく息をのむ"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "joy",
+   "tag": "[soft breathy giggle and inhale]",
+   "ja": [
+    "くすっと笑って息を吸う",
+    "くすくすして吸う"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[soft breathy hum]",
+   "ja": [
+    "息混じりのハミング",
+    "吐息のハミング"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[soft breathy inhalation]",
+   "ja": [
+    "息混じりに吸い込む",
+    "やわらかな吸気"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[soft breathy inhale]",
+   "ja": [
+    "すうっと息を吸う",
+    "息混じりに吸う"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[soft breathy release]",
+   "ja": [
+    "吐息をこぼす",
+    "息が漏れる"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[soft breathy sigh]",
+   "ja": [
+    "やわらかなため息"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "surprise",
+   "tag": "[soft breathy sigh and gasp]",
+   "ja": [
+    "ため息のあと小さく息をのむ"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[soft breathy sigh and inhale]",
+   "ja": [
+    "ふうと吐いてすうと吸う"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "nsfw",
+   "tag": "[soft breathy sighing moan]",
+   "ja": [
+    "ため息まじりの喘ぎ",
+    "ため息のような喘ぎ"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[soft breathy vocalization]",
+   "ja": [
+    "声にならない声"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[soft breathy vocalized sigh]",
+   "ja": [
+    "声の出るため息",
+    "はあっと声を乗せたため息"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "sadness",
+   "tag": "[soft breathy whimper]",
+   "ja": [
+    "息混じりに泣き声をもらす"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[soft closed-mouth hum]",
+   "ja": [
+    "口を閉じてハミング",
+    "んー"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "disgust",
+   "tag": "[soft exasperated exhale]",
+   "ja": [
+    "呆れて息を吐く",
+    "やれやれと息をつく"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[soft exhalation]",
+   "ja": [
+    "静かな吐息"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[soft exhale and inhale]",
+   "ja": [
+    "吐いて吸う",
+    "ふうからすう"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "joy",
+   "tag": "[soft giggle]",
+   "ja": [
+    "くすっ"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "fear",
+   "tag": "[soft hesitant murmur]",
+   "ja": [
+    "ためらいがちにつぶやく",
+    "口ごもる声"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "fear",
+   "tag": "[soft hesitant vocalization]",
+   "ja": [
+    "言いよどむ声",
+    "ためらう声"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[soft hum]",
+   "ja": [
+    "ハミング",
+    "鼻歌"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "nsfw",
+   "tag": "[soft moan]",
+   "ja": [
+    "甘い喘ぎ"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "joy",
+   "tag": "[soft nasal chuckle]",
+   "ja": [
+    "鼻で笑う",
+    "ふっと鼻で笑う"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "joy",
+   "tag": "[soft nasal giggle]",
+   "ja": [
+    "鼻にかかったくすくす",
+    "んふふ"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[soft nasal hum]",
+   "ja": [
+    "鼻でハミング"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "nsfw",
+   "tag": "[soft nasal moan]",
+   "ja": [
+    "鼻声で喘ぐ"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[soft nasal murmur]",
+   "ja": [
+    "鼻声でつぶやく",
+    "んん"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "sadness",
+   "tag": "[soft nasal whimper]",
+   "ja": [
+    "鼻を鳴らす",
+    "鼻声で泣く"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "nsfw",
+   "tag": "[soft panting]",
+   "ja": [
+    "小さな荒い息"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "nsfw",
+   "tag": "[soft panting breaths]",
+   "ja": [
+    "浅く息を切らす",
+    "小刻みな息づかい"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "anticipation",
+   "tag": "[soft questioning hum]",
+   "ja": [
+    "うん？",
+    "問いかけるハミング"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[soft quick breath]",
+   "ja": [
+    "さっと息をする"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[soft quick inhale]",
+   "ja": [
+    "すっと吸う"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "fear",
+   "tag": "[soft shaky breath]",
+   "ja": [
+    "揺れる息づかい"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "fear",
+   "tag": "[soft shaky exhale]",
+   "ja": [
+    "震えながら吐く"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "fear",
+   "tag": "[soft shaky inhalation]",
+   "ja": [
+    "震えながら吸い込む"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "fear",
+   "tag": "[soft shaky inhale]",
+   "ja": [
+    "ひくっと吸う"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[soft sigh and inhale]",
+   "ja": [
+    "ため息のあと吸う",
+    "ふうっと吐いて吸う"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[soft sighing breath]",
+   "ja": [
+    "ため息のような息"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[soft sighing exhalation]",
+   "ja": [
+    "ため息のような吐息",
+    "ため息交じりに吐く"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[soft sighing exhale]",
+   "ja": [
+    "ほうっと息をつく",
+    "ため息を吐く"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[soft trailing exhalation]",
+   "ja": [
+    "消え入る吐息"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[soft trailing exhale]",
+   "ja": [
+    "息を吐ききる",
+    "吐息が消える"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "sadness",
+   "tag": "[soft trembling sigh]",
+   "ja": [
+    "ため息が震える"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "surprise",
+   "tag": "[soft vocalized gasp]",
+   "ja": [
+    "小さく驚きの声"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "sadness",
+   "tag": "[soft weary exhale]",
+   "ja": [
+    "疲れた息を吐く",
+    "くたびれた吐息"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[softly]",
+   "ja": [
+    "やさしく"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[softly spoken]",
+   "ja": [
+    "静かな声で"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[softly spoken narrative]",
+   "ja": [
+    "そっと語って"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[softly spoken narrative tone]",
+   "ja": [
+    "落ち着いた語りで"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "sadness",
+   "tag": "[solemn]",
+   "ja": [
+    "厳かに"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "sadness",
+   "tag": "[somber]",
+   "ja": [
+    "沈んだ声で",
+    "暗い声で"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "sadness",
+   "tag": "[somber narration]",
+   "ja": [
+    "沈痛なナレーション",
+    "暗く語って"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "sadness",
+   "tag": "[somber narrative tone]",
+   "ja": [
+    "沈んだ語り口で",
+    "重い語りで"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "trust",
+   "tag": "[soothing]",
+   "ja": [
+    "なだめるように",
+    "癒やすように"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "sadness",
+   "tag": "[sorrowful]",
+   "ja": [
+    "悲しげに",
+    "哀しそうに"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[squeaky]",
+   "ja": [
+    "裏返った声で",
+    "キンキン声で"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "fear",
+   "tag": "[stammering]",
+   "ja": [
+    "どもりながら"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "fear",
+   "tag": "[stammering slightly]",
+   "ja": [
+    "少しどもって",
+    "つっかえながら"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "surprise",
+   "tag": "[startled]",
+   "ja": [
+    "びっくりして"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "surprise",
+   "tag": "[startled gasp]",
+   "ja": [
+    "はっと驚く"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[steady narration]",
+   "ja": [
+    "安定した語りで"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[steady narrative tone]",
+   "ja": [
+    "一定の調子で語って"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "nsfw",
+   "tag": "[strained breathy groan]",
+   "ja": [
+    "息混じりに苦しく呻く",
+    "かすれた呻き"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "nsfw",
+   "tag": "[strained breathy moan]",
+   "ja": [
+    "苦しげな吐息の喘ぎ",
+    "息を詰めて喘ぐ"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "sadness",
+   "tag": "[strained cries]",
+   "ja": [
+    "苦しげに叫び続ける",
+    "絞り出す叫び"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "sadness",
+   "tag": "[strained cry]",
+   "ja": [
+    "苦しげな叫び",
+    "絞り出す声"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "fear",
+   "tag": "[strained gasp]",
+   "ja": [
+    "苦しげに息をのむ",
+    "喘ぐように息を吸う"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[strained groan]",
+   "ja": [
+    "苦しげに呻く",
+    "うめき声"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[strained grunt]",
+   "ja": [
+    "力んで唸る",
+    "うっと力む"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "fear",
+   "tag": "[strained high-pitched cry]",
+   "ja": [
+    "苦しげな甲高い叫び",
+    "悲鳴に近い叫び"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "nsfw",
+   "tag": "[strained moan and gasp]",
+   "ja": [
+    "喘いで息をのむ"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "nsfw",
+   "tag": "[strained nasal moan]",
+   "ja": [
+    "鼻にかかる苦しげな喘ぎ",
+    "鼻声で堪え喘ぐ"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "anger",
+   "tag": "[strained shout]",
+   "ja": [
+    "絞り出して叫ぶ",
+    "張り詰めた叫び"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "sadness",
+   "tag": "[strained vocal catch]",
+   "ja": [
+    "声が詰まる",
+    "喉が詰まる"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[strained vocalization]",
+   "ja": [
+    "苦しげな声",
+    "うめくような声"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[strained vocalizations]",
+   "ja": [
+    "苦しげな声が続く",
+    "うめき続ける"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "fear",
+   "tag": "[strained vocalized gasp]",
+   "ja": [
+    "苦しげに声が漏れる息"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "sadness",
+   "tag": "[strained whimper]",
+   "ja": [
+    "苦しげに泣く",
+    "絞り出すような泣き声"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "sadness",
+   "tag": "[strained whimper and gasp]",
+   "ja": [
+    "泣き声と喘ぎ",
+    "すすり泣いて息をのむ"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "surprise",
+   "tag": "[stunned]",
+   "ja": [
+    "唖然として"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "fear",
+   "tag": "[stuttering]",
+   "ja": [
+    "どもって"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "sadness",
+   "tag": "[subdued]",
+   "ja": [
+    "元気なく"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[subdued narrative tone]",
+   "ja": [
+    "抑えた語り口で",
+    "控えめな語りで"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "surprise",
+   "tag": "[sudden realization]",
+   "ja": [
+    "ふいに悟って"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "anger",
+   "tag": "[sulky]",
+   "ja": [
+    "ふてくされて",
+    "むくれて"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "nsfw",
+   "tag": "[sultry]",
+   "ja": [
+    "色っぽく"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "fear",
+   "tag": "[suspenseful]",
+   "ja": [
+    "緊迫して",
+    "ハラハラと"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "fear",
+   "tag": "[suspenseful narration]",
+   "ja": [
+    "緊迫のナレーション",
+    "サスペンス調で"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "disgust",
+   "tag": "[suspicious]",
+   "ja": [
+    "怪しむように"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[sustained]",
+   "ja": [
+    "長く伸ばして",
+    "引き延ばして"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "fear",
+   "tag": "[sustained high-pitched cry]",
+   "ja": [
+    "高く長い叫び",
+    "甲高く叫び続ける"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "trust",
+   "tag": "[sweet]",
+   "ja": [
+    "甘く"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "trust",
+   "tag": "[sweet tone]",
+   "ja": [
+    "甘い声で",
+    "優しい甘え声で"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "trust",
+   "tag": "[sweetly]",
+   "ja": [
+    "あまあまに",
+    "愛らしく"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "trust",
+   "tag": "[sympathetic]",
+   "ja": [
+    "同情して"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "disgust",
+   "tag": "[taunting]",
+   "ja": [
+    "挑発的に",
+    "からかうように嘲って"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "sadness",
+   "tag": "[tearful]",
+   "ja": [
+    "涙声で"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "joy",
+   "tag": "[teasing tone]",
+   "ja": [
+    "からかい口調で"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "trust",
+   "tag": "[tender]",
+   "ja": [
+    "慈しむように"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "trust",
+   "tag": "[tenderly]",
+   "ja": [
+    "優しく包むように",
+    "いたわって"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "fear",
+   "tag": "[tense]",
+   "ja": [
+    "張り詰めて"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "fear",
+   "tag": "[tense narration]",
+   "ja": [
+    "緊張感のあるナレーション",
+    "張り詰めた語り"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "fear",
+   "tag": "[tentative]",
+   "ja": [
+    "おそるおそる",
+    "遠慮がちに"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "anticipation",
+   "tag": "[thoughtful]",
+   "ja": [
+    "思案げに"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "fear",
+   "tag": "[tight]",
+   "ja": [
+    "こわばった声で",
+    "固い声で"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "fear",
+   "tag": "[timid]",
+   "ja": [
+    "臆病に",
+    "びくびくと"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "trust",
+   "tag": "[touched]",
+   "ja": [
+    "感動して",
+    "胸がいっぱいで"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[trailing breathy exhalation]",
+   "ja": [
+    "吐息が尾を引く"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[trailing breathy exhale]",
+   "ja": [
+    "吐息を残す"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "nsfw",
+   "tag": "[trailing breathy moan]",
+   "ja": [
+    "尾を引く喘ぎ",
+    "余韻のある喘ぎ"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "nsfw",
+   "tag": "[trailing breathy moan and gasp]",
+   "ja": [
+    "喘ぎが消えて息をのむ",
+    "尾を引く喘ぎと息"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "sadness",
+   "tag": "[trailing breathy sigh and gasp]",
+   "ja": [
+    "長いため息のあと息をのむ"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "sadness",
+   "tag": "[trailing breathy whimper]",
+   "ja": [
+    "消え入る泣き声",
+    "か細く泣き消える"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[trailing off]",
+   "ja": [
+    "語尾を濁して",
+    "言葉尻を消して"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "sadness",
+   "tag": "[trailing whimper]",
+   "ja": [
+    "泣き声が尾を引く",
+    "くぅんと消える"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "fear",
+   "tag": "[trembling]",
+   "ja": [
+    "震える声で"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "fear",
+   "tag": "[trembling and breathy]",
+   "ja": [
+    "震えて息混じりに",
+    "かすれ震えて"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "fear",
+   "tag": "[trembling and heavily breathy]",
+   "ja": [
+    "息も絶え絶えに震えて",
+    "吐息だらけで震えて"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "nsfw",
+   "tag": "[trembling breathy moan]",
+   "ja": [
+    "震える喘ぎ",
+    "震えながら喘ぐ"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "sadness",
+   "tag": "[trembling breathy sigh]",
+   "ja": [
+    "震えるため息を吐く",
+    "震え混じりのため息"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "fear",
+   "tag": "[trembling cry]",
+   "ja": [
+    "震える叫び",
+    "震え声で叫ぶ"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "fear",
+   "tag": "[trembling inhale]",
+   "ja": [
+    "ひくひく吸う"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "nsfw",
+   "tag": "[trembling moan]",
+   "ja": [
+    "震えて喘ぐ",
+    "震える喘ぎ声"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "sadness",
+   "tag": "[trembling sigh]",
+   "ja": [
+    "震えたため息",
+    "ため息が揺れる"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "sadness",
+   "tag": "[trembling whimper]",
+   "ja": [
+    "震えてすすり泣く",
+    "震える泣き声"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "fear",
+   "tag": "[tremulous]",
+   "ja": [
+    "おののくように"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "joy",
+   "tag": "[triumphant]",
+   "ja": [
+    "勝ち誇って",
+    "高らかに"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "sadness",
+   "tag": "[troubled]",
+   "ja": [
+    "困り果てて",
+    "悩ましげに"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "fear",
+   "tag": "[uncertain]",
+   "ja": [
+    "自信なさげに"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "trust",
+   "tag": "[understanding]",
+   "ja": [
+    "理解を示して",
+    "分かってあげるように"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[understated]",
+   "ja": [
+    "控えめに"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "fear",
+   "tag": "[uneasy]",
+   "ja": [
+    "不安げに",
+    "落ち着かない様子で"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "joy",
+   "tag": "[upbeat]",
+   "ja": [
+    "明るく弾んで"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "anticipation",
+   "tag": "[urgent]",
+   "ja": [
+    "切迫して",
+    "急き込んで"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "fear",
+   "tag": "[vulnerable]",
+   "ja": [
+    "弱さをのぞかせて",
+    "心細げに"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "trust",
+   "tag": "[warm]",
+   "ja": [
+    "温かく",
+    "ぬくもりのある声で"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "trust",
+   "tag": "[warm and reassuring]",
+   "ja": [
+    "温かく励まして"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "trust",
+   "tag": "[warm narrative tone]",
+   "ja": [
+    "温かい語り口で",
+    "やわらかく語る"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "trust",
+   "tag": "[warmly]",
+   "ja": [
+    "心を込めて"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "joy",
+   "tag": "[warmly amused]",
+   "ja": [
+    "温かく笑って"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "trust",
+   "tag": "[warmly reassuring]",
+   "ja": [
+    "大丈夫と包むように",
+    "優しく安心させて"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "fear",
+   "tag": "[wavering]",
+   "ja": [
+    "揺れる声で"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "sadness",
+   "tag": "[wavering cry]",
+   "ja": [
+    "揺れる叫び",
+    "震え混じりに泣き叫ぶ"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "none",
+   "tag": "[wavering groan]",
+   "ja": [
+    "揺れる呻き",
+    "震えて呻く"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "fear",
+   "tag": "[wavering high-pitched cry]",
+   "ja": [
+    "揺れる甲高い叫び",
+    "裏返る悲鳴"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "nsfw",
+   "tag": "[wavering moan]",
+   "ja": [
+    "揺れる喘ぎ",
+    "声が揺れて喘ぐ"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "sadness",
+   "tag": "[weak]",
+   "ja": [
+    "弱々しく",
+    "力なく"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "sadness",
+   "tag": "[weary]",
+   "ja": [
+    "疲れた声で",
+    "くたびれて"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "sadness",
+   "tag": "[weary sigh]",
+   "ja": [
+    "疲れたため息",
+    "重いため息"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "trust",
+   "tag": "[welcoming]",
+   "ja": [
+    "迎え入れるように",
+    "歓迎して"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "nsfw",
+   "tag": "[wet]",
+   "ja": [
+    "濡れた声で",
+    "湿った声で"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "nsfw",
+   "tag": "[wet lip smack]",
+   "ja": [
+    "ちゅぱっ",
+    "唇を鳴らす"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "nsfw",
+   "tag": "[wet lip-smacking sound]",
+   "ja": [
+    "ぴちゃっと唇を鳴らす"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "nsfw",
+   "tag": "[wet mouth and tongue sounds]",
+   "ja": [
+    "口と舌の水音",
+    "舌を絡める音"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "nsfw",
+   "tag": "[wet mouth sound and breathy sigh]",
+   "ja": [
+    "水音とため息",
+    "くちゅっと吐息"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "nsfw",
+   "tag": "[wet mouth sounds]",
+   "ja": [
+    "口の水音が続く",
+    "くちゅくちゅ"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "nsfw",
+   "tag": "[wet mouth sounds and breathy gasp]",
+   "ja": [
+    "くちゅくちゅと息をのむ"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "nsfw",
+   "tag": "[wet mouth sounds and breathy sigh]",
+   "ja": [
+    "水音混じりのため息",
+    "くちゅくちゅとため息"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "nsfw",
+   "tag": "[wet slurping and sucking sounds]",
+   "ja": [
+    "すする音と吸う音",
+    "じゅるじゅる吸う"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "nsfw",
+   "tag": "[wet slurping sound]",
+   "ja": [
+    "じゅるっとすする",
+    "すする水音"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "nsfw",
+   "tag": "[wet sucking and lip-smacking sounds]",
+   "ja": [
+    "吸って唇を鳴らす",
+    "ちゅぱちゅぱ"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "nsfw",
+   "tag": "[wet sucking and slurping sounds]",
+   "ja": [
+    "吸ってすする音",
+    "じゅぷじゅぷ"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "nsfw",
+   "tag": "[wet sucking sound]",
+   "ja": [
+    "ちゅうっと吸う",
+    "吸う水音"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "nsfw",
+   "tag": "[wet sucking sounds]",
+   "ja": [
+    "吸う音が続く",
+    "ちゅうちゅう"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "sadness",
+   "tag": "[whimpering]",
+   "ja": [
+    "すすり泣くように",
+    "か細く泣いて"
+   ]
+  },
+  {
+   "kind": "event",
+   "group": "sadness",
+   "tag": "[whimpering gasp]",
+   "ja": [
+    "泣き声まじりに息をのむ",
+    "しゃくり混じりの息"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "sadness",
+   "tag": "[whimpering tone]",
+   "ja": [
+    "泣きべそ声で",
+    "情けない声で"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "sadness",
+   "tag": "[whining]",
+   "ja": [
+    "哀れっぽく",
+    "めそめそと"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "anger",
+   "tag": "[whiny]",
+   "ja": [
+    "泣き言めいて",
+    "ぐずるように"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[winded]",
+   "ja": [
+    "息があがって"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "sadness",
+   "tag": "[wistful]",
+   "ja": [
+    "切なげに"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "none",
+   "tag": "[with vocal fry]",
+   "ja": [
+    "声をざらつかせて",
+    "喉を鳴らすように"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "nsfw",
+   "tag": "[with wet mouth sounds]",
+   "ja": [
+    "水音を立てながら",
+    "くちゅくちゅ言わせて"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "fear",
+   "tag": "[worried]",
+   "ja": [
+    "心配そうに"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "joy",
+   "tag": "[wryly amused]",
+   "ja": [
+    "苦笑いで面白がって",
+    "ニヤリと"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "disgust",
+   "tag": "[wryly exasperated]",
+   "ja": [
+    "呆れ笑いで"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "sadness",
+   "tag": "[wryly resigned]",
+   "ja": [
+    "諦め笑いで",
+    "苦笑して諦める"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "anticipation",
+   "tag": "[yearning]",
+   "ja": [
+    "焦がれるように",
+    "恋しそうに"
+   ]
+  },
+  {
+   "kind": "delivery",
+   "group": "trust",
+   "tag": "[yielding]",
+   "ja": [
+    "身をゆだねて",
+    "折れて従うように"
+   ]
+  }
+ ],
+ "groups": [
+  [
+   "joy",
+   "喜び"
+  ],
+  [
+   "trust",
+   "信頼"
+  ],
+  [
+   "fear",
+   "恐れ"
+  ],
+  [
+   "surprise",
+   "驚き"
+  ],
+  [
+   "sadness",
+   "悲しみ"
+  ],
+  [
+   "disgust",
+   "嫌悪"
+  ],
+  [
+   "anger",
+   "怒り"
+  ],
+  [
+   "anticipation",
+   "期待"
+  ],
+  [
+   "none",
+   "感情でないもの"
+  ],
+  [
+   "nsfw",
+   "NSFW"
+  ]
+ ]
+}

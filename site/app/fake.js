@@ -1,0 +1,129 @@
+// 321CUE's own page runs here without its server: what the page asks for is answered in this file.
+// The voices were made beforehand with Irodori-TTS (voices.js); a line that has none says so.
+"use strict";
+const FIG = (window.frameElement && frameElement.dataset.fig) || "write";
+document.documentElement.dataset.fig = FIG;
+localStorage.setItem("cue.theme", "dark");
+if (!location.hash) location.hash = "#/";
+{
+  const SCENE = "# 通話中\n@ニナ(眠そうに、ゆっくり) (あくび)ふわあ……ごめん、いま寝てた。\n@イチ(呆れて) 知ってる。寝息、聞こえてたし。\n@ニナ(慌てて) えっ、うそ。いつから？\n";
+  const START = {
+    write: SCENE,
+    acting: "@ニナ もういい、勝手にして。でも、ちゃんと帰ってきてね。\n",
+    filler: "@ニナ(ゆっくり) ごめん、いま寝てた。\n",
+    timeline: SCENE + "@ニナ ていうか、起こしてよ。\n",
+  }[FIG];
+  const NAME = "通話中";
+  const NONE = "このページの見本には、この声がない。アプリでは、どのセリフも声になる";
+  // A space between the marks and the words changes nothing in the voice.
+  const bare = raw => raw.replace(/[\s　]+/g, "");
+  const BY = Object.fromEntries(Object.entries(VOICES).map(([k, v]) => [bare(k), v]));
+  const why = raw => /\(あくび\)/.test(raw) ? "あくびのあとに「ふわあ……」と字でも書くと、声になる" : NONE;
+  const voicesOf = raw => BY[bare(raw)] || null;
+  const COLOR = { ニナ: 0, イチ: 1 };
+  const people = [["ニナ", "young-woman"], ["イチ", "young-man"]].map(([name, f]) =>
+    ({ name, has_voice: true, voice_url: "", image_url: `faces/${f}.svg`, color: COLOR[name], voice_caption: "", refused: null, changed: "" }));
+  let text, version = 0, auto = true, tl, made, chosen, told = false;
+  const spokenRaws = () => text.split("\n").filter(l => /^[@＠]/.test(l));
+  const events = new Set();
+  const tell = () => { for (const e of events) if (e.onmessage) e.onmessage({ data: "" }); };
+  // The takes of a line come one after another, quicker than they are really made.
+  function make(raw) {
+    raw = raw.trim();
+    if (raw in made || !voicesOf(raw)) return;
+    made[raw] = 0;
+    const mine = made;
+    const next = () => { if (made !== mine) return; made[raw]++; tell(); if (made[raw] < 4) setTimeout(next, 200); };
+    setTimeout(next, 500);
+  }
+  function reset() {
+    text = START; made = {}; chosen = {}; version++;
+    tl = { lines: spokenRaws().map((_, i) => ({ gap: i ? 0.35 : null })), sounds: [], lanes: {} };
+    for (const l of spokenRaws()) made[l.trim()] = 4;
+  }
+  reset();
+  function state() {
+    let n = -1;
+    const lines = text.replace(/\n$/, "").split("\n").map(raw => {
+      const p = parseRaw(raw), talk = p.kind === "dialogue", words = talk && plainWords(p.body).replace(/[()（）]/g, "");
+      const o = { kind: p.kind, speaker: p.speaker, body: p.body, raw, acting: p.acting || null, dialogue: talk ? ++n : null, key: null, takes: [], old_takes: [], generating: 0, adopted: null, stale: false, error: null, failed: 0, failure: null, sent: null, base: null, gap: null, at: null };
+      if (!talk) return o;
+      const e = tl.lines[n] || {};
+      o.gap = e.gap ?? null; o.at = e.at ?? null;
+      o.takes = [null, null, null, null];
+      if (!words) return o;
+      const v = voicesOf(raw), k = raw.trim();
+      if (!v) { o.error = why(raw); return o; }
+      o.key = k;
+      const done = made[k] || 0;
+      o.takes = v.map((t, i) => i < done ? { id: t.f, url: `voices/${t.f}.mp3`, seconds: t.s } : null);
+      o.generating = k in made ? 4 - done : 0;
+      o.adopted = v.some(t => t.f === chosen[n]) ? chosen[n] : null;
+      return o;
+    });
+    const busy = lines.filter(l => l.generating).length;
+    return {
+      path: `C:/台本/${NAME}.txt`, version: String(version), text, lines, queued: 0, running: busy,
+      health: { software: "speech.cpp", ok: true, model: "", detail: "", preparing: false, models: [], loaded: "", switchable: true, by_model: {}, inputs: {}, params: [], groups: [] },
+      takes_per_line: 4, personas: people, lines_waiting: 0, lines_generating: busy, auto, always_manual: false, can_pick: false,
+      acting: { acting: Object.fromEntries(ACTING.known.map(c => [c.label, c])), sound: Object.fromEntries(ACTING.sound.items.map(c => [c.label, c])) },
+      acting_status: "", video: null, timeline: tl,
+    };
+  }
+  const line = i => tl.lines[i] ||= {};
+  const NOT_HERE = "このページの見本では使えない";
+  const answers = {
+    "GET /api/state": state,
+    "GET /api/scripts": () => ({ root: "C:/台本", current: `${NAME}.txt`, scripts: [`${NAME}.txt`, "雨宿り.txt", "ラジオ/第1回.txt", "ラジオ/第2回.txt"], changed: {}, dirs: ["ラジオ"], order: {}, recent: [] }),
+    "GET /api/settings": () => ({ guide: false, nsfw: false, auto, always_manual: null, samples: [], backend: { kind: "speech", models: [] }, personas: "", root: "" }),
+    "GET /api/acting": (_, q) => {
+      const all = ACTING[q.get("want")], w = q.get("q");
+      return w ? { groups: all.groups, items: all.items.filter(c => c.label.includes(w)) } : all;
+    },
+    "PUT /api/script": b => {
+      const was = spokenRaws(), old = tl.lines, picks = chosen;
+      text = b.text; version++; chosen = {};
+      // A line keeps its place on the timeline and its take: found by its whole, else by its place.
+      const now = spokenRaws();
+      tl.lines = now.map((l, i) => {
+        const k = was.indexOf(l), from = k >= 0 ? k : now.length === was.length ? i : -1;
+        if (from >= 0 && picks[from]) chosen[i] = picks[from];
+        return { ...(from >= 0 ? old[from] : { gap: i ? 0.35 : null }) };
+      });
+      for (const l of now) {
+        if (auto) make(l);
+        if (!voicesOf(l) && !was.includes(l) && plainWords(parseRaw(l).body) && !told && !CUE.showing()) { told = true; setTimeout(() => flash(why(l), 5000), 300); }
+      }
+      setTimeout(tell);
+      return { version: String(version), lost: [] };
+    },
+    "POST /api/generate": b => { (b.raw ? [b.raw] : spokenRaws()).forEach(make); setTimeout(tell); return {}; },
+    "POST /api/auto": b => { auto = b.on; if (auto) spokenRaws().forEach(make); setTimeout(tell); return {}; },
+    "POST /api/adopt": b => { chosen[b.dialogue] = b.take; setTimeout(tell); return {}; },
+    "POST /api/gap": b => { line(b.dialogue).gap = b.gap; setTimeout(tell); return {}; },
+    "POST /api/pin": b => { line(b.dialogue).at = b.at; setTimeout(tell); return {}; },
+    "POST /api/linegain": b => { line(b.dialogue).gain = b.gain; setTimeout(tell); return {}; },
+    "POST /api/lane": ({ key, ...l }) => { tl.lanes[key] = l; setTimeout(tell); return {}; },
+    "PUT /api/timeline": b => { tl = structuredClone(b); setTimeout(tell); return {}; },
+    "POST /api/focus": () => ({}),
+  };
+  const realFetch = window.fetch.bind(window);
+  window.fetch = async (url, o = {}) => {
+    if (typeof url !== "string" || !url.startsWith("/api/")) return realFetch(url, o);
+    const [path, q] = url.split("?"), f = answers[`${o.method || "GET"} ${path}`];
+    if (!f) return new Response(NOT_HERE, { status: 501 });
+    // Copied, as an answer over the wire is.
+    return new Response(JSON.stringify(f(o.body ? JSON.parse(o.body) : {}, new URLSearchParams(q))), { status: 200 });
+  };
+  window.EventSource = class { constructor() { events.add(this); setTimeout(() => this.onopen && this.onopen({})); } close() { events.delete(this); } addEventListener() {} };
+  window.CUE = { reset, voicesOf, showing: () => false };
+  // Only the script's own screen is here: the ways out of it say so instead.
+  addEventListener("click", e => {
+    if (!e.target.closest("a, #to-settings, #export, #new-script, #new-folder, #scripts, #title-edit, #search-ico, #tv-empty, .redo")) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    flash(NOT_HERE);
+  }, true);
+  addEventListener("contextmenu", e => { if (e.target.closest("#side")) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+  // The wheel scrolls the page this stands in, not the timeline.
+  addEventListener("wheel", e => { if (!e.ctrlKey && e.target.closest("#timeline")) e.stopImmediatePropagation(); }, true);
+}
