@@ -718,6 +718,13 @@ mod tests {
     use super::*;
 
     #[test]
+    fn the_words_a_voice_is_written_with_stand_in_their_places() {
+        let check = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tools/voice_words_check.mjs");
+        let run = std::process::Command::new("node").arg(check).output().expect("node is needed to check the page's words");
+        assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    }
+
+    #[test]
     fn names_that_would_break_files_or_the_script_are_refused() {
         assert!(valid_name("あいこ"));
         assert!(valid_name("あいこ（物語C）"));

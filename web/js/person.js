@@ -344,8 +344,8 @@ function paintPerson(fillInputs) {
     b.toggleAttribute("aria-disabled", capOff && !on);
     b.dataset.tip = capOff && !on ? "このモデルでは、テキストから声を作れません" : "";
   }
-  $("p-by-words").hidden = how !== "words";
-  $("p-by-audio").hidden = how !== "audio";
+  $("p-by-words").inert = how !== "words";
+  $("p-by-audio").inert = how !== "audio";
   const act = $(how === "words" ? "p-make" : "p-own-swap");
   if (act.previousElementSibling !== sel) act.before(sel);
   $("p-caption").disabled = capOff;
@@ -354,11 +354,8 @@ function paintPerson(fillInputs) {
     [own.dir = "", own.text = ""] = p.free || [];
     $("p-own-dir").value = own.dir;
     $("p-own-text").value = own.text;
-    markVoiceWords();
-    // Its tab lit for the kind in view, now that the page is laid out.
-    const pb = $("p-words").querySelector(".pk-body");
-    if (pb) requestAnimationFrame(() => pb.dispatchEvent(new Event("scroll")));
   }
+  markVoiceWords();
   paintMake();
   const lines = p.used.reduce((n, x) => n + x.lines, 0);
   paintPrep($("p-prep"), h);
@@ -416,7 +413,6 @@ $("p-back").onclick = e => {
   e.preventDefault();
   worn = null;
   changing = false;
-  openWords(false);
   paintPerson(false);
 };
 // The numbers the model takes, each with where it stands between its least and its most.
@@ -823,49 +819,83 @@ $("p-delete").onclick = async () => {
   if (!confirm(`「${person.name}」を削除しますか？\n声のファイルは保管され、台本の行もそのまま残ります。`)) return;
   if (await api("DELETE", personApi(person.name))) location.hash = "#/people";
 };
+// Help with writing the voice: words under the field, by kind, in the order Irodori's guide
+// (docs/inference.md, "Voice caption") names them by weight. How it is spoken (feelings, pace) is
+// not the voice's, and is left out, as the guide asks. [what stands on the button, what is written].
+const VOICE_WORDS = [
+  ["性別", ["女性", "男性", "中性的"].map(w => [w, w])],
+  ["年齢", ["子ども", "若い", "大人", "中年", "年配"].map(w => [w, w])],
+  ["高さ", [["高い", "高い声"], ["やや高い", "やや高い声"], ["中くらい", "中くらいの高さ"], ["やや低い", "やや低い声"], ["低い", "低い声"], ["とても低い", "とても低い声"]]],
+  ["響き", ["明るい", "軽い", "空気を含んだ", "細い", "温かい", "豊かな", "暗い", "鼻にかかった", "胸に響く", "頭に響く"].map(w => [w, w.endsWith("響く") ? `${w}声` : `${w}響き`])],
+  ["質感", [["澄んだ", "澄んだ声"], ["なめらか", "なめらかな声"], ["やわらかい", "やわらかい声"], ["息まじり", "息まじりの声"], ["ハスキー", "ハスキーな声"], ["かすれた", "かすれた声"], ["ざらついた", "ざらついた声"], ["張りつめた", "少し張りつめた声"]]],
+];
+// 性別 and 年齢 make one word between them: 若い女性, 少年, 大人の声.
+function whoWord(sex, age) {
+  const a = !age ? "" : age === "若い" ? age : `${age}の`;
+  if (!sex) return age && `${a}声`;
+  if (sex === "中性的") return `中性的な${a}声`;
+  return age === "子ども" ? (sex === "女性" ? "少女" : "少年") : a + sex;
+}
+// Every word that can be written, to its kind (性別 and 年齢 are one, 1) and the buttons it lights.
+const VOICE_KIND = new Map(VOICE_WORDS.slice(2).flatMap(([kind, ws], k) => ws.map(([b, w]) => [w, { at: k + 2, on: { [kind]: b } }])));
+for (const [sex] of [[""], ...VOICE_WORDS[0][1]]) for (const [age] of [[""], ...VOICE_WORDS[1][1]]) if (sex || age) VOICE_KIND.set(whoWord(sex, age), { at: 1, on: { 性別: sex, 年齢: age } });
 const CAPTION_SEP = /([、。,，\s]+)/;
-// A word put in the voice description, or taken out if it is there.
-function toggleCaptionWord(w) {
-  const t = $("p-caption");
-  const parts = t.value.trim().split(CAPTION_SEP);
-  const k = parts.indexOf(w);
-  if (k >= 0) {
-    if (k + 1 < parts.length) parts.splice(k, 2);
-    else if (k > 0) parts.splice(k - 1, 2);
-    else parts.splice(k, 1);
-    t.value = parts.join("");
+// The description with a button pressed: its word put in its kind's place, or taken out if it is
+// there. A voice has one 性別, one 年齢 and one 高さ, so another takes the place of the one there.
+function pressVoiceWord(text, kind, button) {
+  const parts = text.trim().split(CAPTION_SEP), find = f => parts.findIndex(w => VOICE_KIND.has(w) && f(VOICE_KIND.get(w)));
+  let at, word, k;
+  if (kind === "性別" || kind === "年齢") {
+    at = 1;
+    k = find(x => x.at === 1);
+    const now = k < 0 ? { 性別: "", 年齢: "" } : { ...VOICE_KIND.get(parts[k]).on };
+    now[kind] = now[kind] === button ? "" : button;
+    word = whoWord(now.性別, now.年齢);
   } else {
-    const v = t.value.trim();
-    t.value = v ? `${v.replace(/[、。]$/, "")}、${w}` : w;
+    word = VOICE_WORDS.find(x => x[0] === kind)[1].find(x => x[0] === button)[1];
+    at = VOICE_KIND.get(word).at;
+    k = kind === "高さ" ? find(x => x.at === at) : parts.indexOf(word);
+    if (parts[k] === word) word = "";
   }
-  paintMake();
-  savePersonFields();
+  if (k >= 0) {
+    if (word) parts[k] = word;
+    else parts.splice(k, 2);
+    return parts.join("").replace(/^[、。,，\s]+|[、,，\s]+$/g, "");
+  }
+  const before = parts.findLastIndex(w => VOICE_KIND.has(w) && VOICE_KIND.get(w).at <= at), after = find(x => x.at > at);
+  if (before >= 0) parts.splice(before + 1, 0, "、", word);
+  else if (after >= 0) parts.splice(after, 0, word, "、");
+  else return text.trim() + (/[^、。,，\s]\s*$/.test(text) ? "、" : "") + word;
+  return parts.join("");
 }
-// Words for a voice description, in the order Irodori's guide (docs/inference.md, "Voice caption")
-// says a description names them: who, pitch, resonance, texture. How it is spoken (feelings,
-// pace) is not the voice's, and is left out, as the guide asks.
-const VOICE_PALETTE = {
-  groups: [["who", "誰"], ["pitch", "高さ"], ["resonance", "響き"], ["texture", "質感"]],
-  items: [
-    ["who", ["女性", "男性", "少女", "少年", "若い女性", "若い男性", "大人の女性", "大人の男性", "中年の女性", "中年の男性", "年配の女性", "年配の男性", "中性的"]],
-    ["pitch", ["高い声", "やや高い声", "中くらいの高さ", "やや低い声", "低い声", "深く低い声"]],
-    ["resonance", ["明るい響き", "軽い響き", "空気を含んだ", "細い", "温かみのある", "豊かな響き", "暗い響き", "鼻にかかった", "胸に響く", "頭に響く"]],
-    ["texture", ["澄んだ", "滑らか", "柔らかい", "息まじり", "ハスキー", "かすれた", "ざらついた", "少し張りつめた"]],
-  ].flatMap(([group, ws]) => ws.map(label => ({ label, group, tag: label }))),
-};
-// The same picker as the acting window, laid in the page under the description: a field, a tab
-// for each kind, the words. A word pressed goes into the description (or out, if it is in); the
-// words in it are shown so.
+// ^ tools/voice_words_check.mjs reads down to here.
+for (const [kind, ws] of VOICE_WORDS) {
+  const r = el("div", "vw");
+  r.setAttribute("role", "group");
+  r.setAttribute("aria-label", kind);
+  r.append(el("span", "", kind), ...ws.map(([button]) => {
+    const b = el("button", "", button);
+    b.dataset.kind = kind;
+    // The caret stays in the field.
+    b.onmousedown = e => e.preventDefault();
+    b.onclick = () => { $("p-caption").value = pressVoiceWord($("p-caption").value, kind, button); captionWritten(); savePersonFields(); };
+    return b;
+  }));
+  $("p-words").append(r);
+}
+// The buttons whose words stand in the description are lit.
 function markVoiceWords() {
-  const words = new Set($("p-caption").value.split(CAPTION_SEP));
-  for (const b of $("p-words").querySelectorAll(".pk-item")) {
-    const l = b.querySelector(".pk-label");
-    if (l) b.classList.toggle("cur", words.has(l.textContent));
+  const on = $("p-caption").value.split(CAPTION_SEP).flatMap(w => (VOICE_KIND.has(w) ? Object.entries(VOICE_KIND.get(w).on).map(String) : []));
+  for (const b of $("p-words").querySelectorAll("button")) {
+    b.setAttribute("aria-pressed", on.includes(`${b.dataset.kind},${b.textContent}`));
+    b.disabled = $("p-caption").disabled;
   }
 }
-candidatePicker($("p-words"), "voice", "声の言葉", c => { if (person && !$("p-caption").disabled) { toggleCaptionWord(c.label); markVoiceWords(); } }, null, null,
-  { inline: true, onFree: q => { if (person) { toggleCaptionWord(q); markVoiceWords(); } }, onCancel: () => document.activeElement.blur() }).then(markVoiceWords);
-$("p-caption").addEventListener("input", () => { markVoiceWords(); makeError = ""; if (person) paintPerson(false); });
+function captionWritten() {
+  makeError = "";
+  if (person) paintPerson(false);
+}
+$("p-caption").addEventListener("input", captionWritten);
 for (const b of $("p-how").children) b.onclick = () => {
   if (!person || b.hasAttribute("aria-disabled")) return;
   personHow.set(person.name, b.dataset.how);
@@ -875,19 +905,8 @@ $("p-change").onclick = () => {
   if (!person) return;
   changing = true;
   makeError = "";
-  openWords(false);
   paintPerson(false);
 };
-function openWords(on) {
-  const w = $("p-words");
-  w.hidden = !on;
-  $("p-words-open").classList.toggle("open", on);
-  $("p-words-open").setAttribute("aria-expanded", on);
-  if (on) { markVoiceWords(); const pb = w.querySelector(".pk-body"); if (pb) pb.dispatchEvent(new Event("scroll")); }
-}
-$("p-words-open").onclick = () => openWords($("p-words").hidden);
-// It lies over what is under the box, so nothing moves; a press elsewhere puts it away.
-document.addEventListener("mousedown", e => { if (!$("p-words").hidden && !e.target.closest("#p-words, #p-caption, #p-words-open")) openWords(false); });
 // A recording brought in: whatever the browser can play (wav, mp3, m4a, a video's sound…) is
 // turned into a plain wav here, one channel, at most the 120 seconds Irodori takes.
 const OWN_MAX_SECONDS = 120;

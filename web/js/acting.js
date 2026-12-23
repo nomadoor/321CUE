@@ -291,9 +291,7 @@ const groupColor = g => forTheme(GROUP_COLORS[g] || ["#ECECEC", "#444444"]);
 // A group's small dot: the hue of its place on the wheel, strong enough to tell the groups apart at
 // a glance, and of one middle lightness, so no group glares and none sinks into the page. The page
 // sets only the lightness: a little darker on the light page, a little lighter on the dark one.
-const GROUP_HUES = { joy: 95, trust: 130, fear: 160, surprise: 215, sadness: 262, disgust: 305, anger: 27, anticipation: 58, nsfw: 350,
-  // The voice words' four kinds, spread round the wheel the same way.
-  who: 262, pitch: 27, resonance: 160, texture: 58 };
+const GROUP_HUES = { joy: 95, trust: 130, fear: 160, surprise: 215, sadness: 262, disgust: 305, anger: 27, anticipation: 58, nsfw: 350 };
 const groupDot = g => {
   const h = GROUP_HUES[g];
   if (h == null) return isDark() ? "oklch(0.62 0 0)" : "oklch(0.68 0 0)";
@@ -302,11 +300,10 @@ const groupDot = g => {
   return isDark() ? `oklch(${0.70 + up} 0.14 ${h})` : `oklch(${0.64 + up} 0.16 ${h})`;
 };
 // One emoji for each group, on the menus' tabs and headings.
-const GROUP_EMOJI = { who: "🧑", pitch: "🎵", resonance: "🔔", texture: "🪶", used: "🕘", joy: "😊", trust: "🤝", fear: "😨", surprise: "😲", sadness: "😢", disgust: "😒", anger: "😠", anticipation: "🤩", none: "💬", nsfw: "💋" };
+const GROUP_EMOJI = { used: "🕘", joy: "😊", trust: "🤝", fear: "😨", surprise: "😲", sadness: "😢", disgust: "😒", anger: "😠", anticipation: "🤩", none: "💬", nsfw: "💋" };
 // The whole list of each kind, loaded once, so a window opens at its full size at once.
 const palettes = {};
 function loadPalette(want) {
-  if (want === "voice") return Promise.resolve(VOICE_PALETTE);
   if (!palettes[want]) palettes[want] = fetch(`/api/acting?want=${want}&q=`).then(r => r.json()).catch(() => ({ groups: [], items: [] }));
   return palettes[want];
 }
@@ -345,7 +342,7 @@ async function candidatePicker(box, want, cap, onPick, onRemove, current, extra 
   search.title = cap;
   const inp = el("input");
   // The field says what the window puts in, so a filler is not taken for an acting.
-  inp.placeholder = want === "voice" ? "声の言葉" : want === "sound" ? "フィラー" : cap === "この行全体の演技" ? "行の演技" : "範囲の演技";
+  inp.placeholder = want === "sound" ? "フィラー" : cap === "この行全体の演技" ? "行の演技" : "範囲の演技";
   search.appendChild(inp);
   // × empties the field, as in any search box; it is there only while something is written.
   const clear = el("button", "pk-clear");
@@ -410,7 +407,7 @@ async function candidatePicker(box, want, cap, onPick, onRemove, current, extra 
     blocks.push([sec, r]);
     return g;
   };
-  const used = want === "voice" ? [] : usedInScript(want, pal);
+  const used = usedInScript(want, pal);
   if (used.length) {
     const g = block("used", "この台本で使った", GROUP_EMOJI.used, used.length);
     for (const [c, n] of used) { const b = item(c, n); g.appendChild(b); all.push([c, b]); }
@@ -474,13 +471,9 @@ async function candidatePicker(box, want, cap, onPick, onRemove, current, extra 
       if (q.length > 1) grid.appendChild(el("div", "pk-empty", `読み：${q.slice(1).trim()}`));
       return;
     }
-    let x;
-    if (want === "voice") x = { items: pal.items.filter(c => c.label.includes(q) || q.includes(c.label)) };
-    else {
-      const r = await fetch(`/api/acting?want=${want}&q=${encodeURIComponent(q)}`);
-      if (my !== seq || !r.ok) return;
-      x = await r.json();
-    }
+    const r = await fetch(`/api/acting?want=${want}&q=${encodeURIComponent(q)}`);
+    if (my !== seq || !r.ok) return;
+    const x = await r.json();
     soon = !!x.status && x.status.state === "loading";
     found = x.items.map(c => [c, item(c)]);
     hot = 0;
@@ -547,8 +540,6 @@ async function candidatePicker(box, want, cap, onPick, onRemove, current, extra 
     if (first) paintHot();
   }
   markCur();
-  // Laid in a page: its height is the page's, and the caret stays where it is.
-  if (extra.inline) { paintRail(); return inp; }
   box.hidden = false;
   placeSelbar();
   // The list keeps this height while words are typed, so the window does not jump.

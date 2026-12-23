@@ -73,7 +73,7 @@
   color-scheme: dark;
 }
 /* On what floats, itself lighter than the page, the grounds go a step up. */
-:root[data-theme="dark"] :is(#pop, #selbar, #rowbar, .menu, .submenu, #ac, .pk-inline, #guide) { --seg: #333333; --fill: #404040; --mark: #555555; }
+:root[data-theme="dark"] :is(#pop, #selbar, #rowbar, .menu, .submenu, #ac, #guide) { --seg: #333333; --fill: #404040; --mark: #555555; }
 @media (max-width: 1100px) { :root { --pad: 24px; --who: 100px; --act: 104px; } }
 
 * { box-sizing: border-box; }
@@ -472,11 +472,11 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
 
 /* The picker: actings, sounds, who speaks, the words for a voice. A field, a tab for each kind, the names. */
 #selbar.picker, #pop.pk { width: 300px; max-width: none; padding: 8px 0 6px; gap: 0; }
-:is(#selbar.picker, #pop.pk, .pk-inline) { font-feature-settings: "palt"; letter-spacing: .02em; }
+:is(#selbar.picker, #pop.pk) { font-feature-settings: "palt"; letter-spacing: .02em; }
 .pk-top { display: flex; align-items: center; gap: 4px; margin: 0 8px 6px; }
 .pk-search { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; padding: 0 8px; height: 32px; border-radius: 8px; background: var(--seg); }
 .pk-search .ic { width: 14px; height: 14px; color: var(--faint); }
-:is(#selbar, #pop, .pk-inline) .pk-search input { flex: 1; min-width: 0; height: 28px; margin: 0; padding: 0; background: none; }
+:is(#selbar, #pop) .pk-search input { flex: 1; min-width: 0; height: 28px; margin: 0; padding: 0; background: none; }
 .pk-clear { display: grid; place-items: center; width: 16px; height: 16px; color: var(--faint); flex-shrink: 0; }
 .pk-clear:hover { color: var(--fg); }
 .pk-clear .ic { width: 9px; height: 9px; }
@@ -513,11 +513,6 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
 .pk-free { width: 100%; margin-top: 4px; color: var(--sub); }
 .pk-free:is(:hover, .hot) { color: var(--fg); }
 #pop.pk > .pk-free { display: flex; width: calc(100% - 14px); margin: 4px 6px 0 8px; }
-/* Laid in the persona's page, over what is under the description. */
-.pk-inline { position: absolute; z-index: 20; top: calc(100% + 6px); left: 0; right: 0; box-shadow: var(--float); background: var(--raise); border-radius: 12px; padding: 10px 0 6px; }
-.pk-inline .pk-body { height: 224px; }
-.pk-inline .pk-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.pk-inline .pk-item.cur { background: var(--fill); }
 /* The text view's candidates, under the caret: the typing goes on in the text. Many: three to a row,
    three rows in sight, the rest scrolled to. */
 #ac { z-index: 40; min-width: 140px; max-width: 260px; max-height: 236px; overflow-y: auto; scroll-padding: 6px; scrollbar-width: none; }
@@ -848,11 +843,24 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
 .seg.how { display: flex; height: 40px; padding: 4px; border-radius: 12px; background: none; }
 .seg.how button { flex: 1; gap: 8px; border-radius: 8px; }
 .seg.how button[aria-disabled] { color: var(--dim); }
-.from { position: relative; display: flex; flex-direction: column; height: 128px; border-radius: 12px; transition: background 120ms; }
-#p-caption, .from-say { flex: 1; min-height: 0; padding: 14px 16px; font-size: 15px; line-height: 1.7; overflow-wrap: anywhere; }
-#p-caption { width: 100%; resize: none; }
+/* One way or the other in the same place, so what is under it stays. */
+.from-box { display: grid; }
+.from { grid-area: 2 / 1; display: flex; flex-direction: column; min-width: 0; border-radius: 12px; transition: background 120ms; }
+.from[inert] { visibility: hidden; }
+#p-caption { width: 100%; height: 78px; resize: none; padding: 14px 16px 0; font-size: 15px; line-height: 1.7; overflow-wrap: anywhere; }
 #p-caption:disabled { color: var(--dim); }
-.from-say.none { color: var(--faint); }
+.from-say { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: var(--sub); pointer-events: none; }
+.from-say .ic { width: 24px; height: 24px; margin-bottom: 4px; }
+/* Help with writing: the words by kind, all as wide, so they stand in columns. */
+#p-words { display: grid; row-gap: 8px; padding: 8px 12px 14px 16px; }
+.vw { display: grid; grid-template-columns: repeat(var(--vw, 6), minmax(0, 1fr)); gap: 4px; position: relative; padding-left: 40px; }
+.vw > span { position: absolute; left: 0; line-height: 28px; font-size: 12px; color: var(--sub); }
+.vw button { height: 28px; border-radius: 6px; white-space: nowrap; background: var(--chosen); transition: background 120ms, color 120ms; }
+.vw button:hover:not(:disabled, [aria-pressed="true"]) { background: var(--fill); }
+:root[data-theme="dark"] .vw button { background: var(--fill); }
+:root[data-theme="dark"] .vw button:hover:not(:disabled, [aria-pressed="true"]) { background: var(--mark); }
+:root[data-theme] .vw button[aria-pressed="true"] { background: var(--pc); color: var(--pf); font-weight: 500; }
+.vw button:disabled { color: var(--dim); }
 #p-by-audio.over { background: var(--fill); }
 #p-by-audio.busy .from-say { animation: pulse 1.2s ease-in-out infinite; }
 .from-foot { display: flex; align-items: center; gap: 8px; padding: 0 12px 12px 16px; }
@@ -861,11 +869,10 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
 .from-foot .btn { width: 140px; }
 .from-foot .btn:not(.main) { background: var(--fill); }
 .from-foot .btn:not(.main):hover:not(:disabled) { background: var(--mark); }
-.words-open, .pick { display: inline-flex; align-items: center; gap: 4px; height: 32px; padding: 0 8px; border-radius: 8px; font-size: 12px; color: var(--sub); min-width: 0; }
-.words-open { margin-left: -8px; flex-shrink: 0; }
-:is(.words-open, .pick):hover:not(:disabled) { background: var(--fill); color: var(--fg); }
-:is(.words-open, .pick) .ic { width: 14px; height: 14px; transition: transform 120ms; }
-.words-open.open .ic, .pick .ic { transform: rotate(90deg); }
+.pick { display: inline-flex; align-items: center; gap: 4px; height: 32px; padding: 0 8px; border-radius: 8px; font-size: 12px; color: var(--sub); min-width: 0; }
+.from-foot .pick { margin-left: -8px; }
+.pick:hover:not(:disabled) { background: var(--fill); color: var(--fg); }
+.pick .ic { width: 14px; height: 14px; transform: rotate(90deg); }
 .pick span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .by { margin-left: 8px; font-weight: 400; color: var(--sub); }
 .p-tell { display: flex; align-items: center; height: 28px; padding: 0 16px; font-size: 12px; }
@@ -912,7 +919,10 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
 .param > input::-webkit-slider-thumb { appearance: none; width: 12px; height: 12px; margin-top: -4px; border-radius: 50%; background: var(--pf); box-shadow: 0 0 0 3px var(--page); transition: scale 120ms; }
 .param > input:active::-webkit-slider-thumb { scale: 1.2; }
 @container person (max-width: 1000px) { .cands { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* Six words to a row wherever six fit whole. */
+@container person (max-width: 980px) { #p-words { --vw: 4; } }
 @container person (max-width: 860px) {
+  #p-words { --vw: 6; }
   .person { grid-template: none / minmax(0, 1fr); grid-template-areas: "top" "self" "main" "tune"; }
   .p-self { display: flex; align-items: center; gap: 24px; margin-bottom: 40px; }
   .p-avatar { width: 160px; flex-shrink: 0; }
@@ -920,6 +930,7 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
   #p-change { align-self: start; }
   #p-params { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); column-gap: 40px; }
 }
+@container person (max-width: 660px) { #p-words { --vw: 4; } }
 
 /* ---------- windows over the page: 設定, 書き出し ---------- */
 .modal { position: fixed; inset: 0; z-index: 25; display: flex; align-items: center; justify-content: center; background: var(--veil); animation: set-in 140ms ease-out; }
