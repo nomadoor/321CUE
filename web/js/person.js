@@ -231,13 +231,11 @@ let person = null;
 let pick = null;
 // Why the last press on 声を作る made nothing; it stays until something is written or pressed.
 let makeError = "";
-// The tools for a voice are out while there is none, or once asked for; which way, by persona.
-let changing = false;
+// Which way a voice is had, by persona.
 const personHow = new Map();
 async function openPerson(name) {
   personName = name;
   pick = null;
-  changing = false;
   $("p-audio-error").textContent = "";
   makeError = "";
   await savePersonFields();
@@ -307,11 +305,10 @@ function paintPerson(fillInputs) {
   // caption
   const capOff = !!(info && !inputs.voice_caption);
   const own = !!(p.voice_url && p.voice_file);
-  // The persona is its voice, heard in the trial lines; the tools come out to change it.
-  const open = changing || !p.voice_url;
-  $("p-tools").hidden = !open;
-  $("p-closed").hidden = open;
-  $("p-shut").hidden = !open || !p.voice_url;
+  // The persona is its voice, heard in the trial lines; the tools to change it are a window of their own.
+  $("p-change").textContent = p.voice_url ? "声を変える" : "声を作る";
+  $("p-change").classList.toggle("again", !!p.voice_url);
+  $("p-voice-title").textContent = `${p.name}の声`;
   // One way or the other: the switch changes all that is under it.
   const how = capOff ? "audio" : personHow.get(p.name) || (own ? "audio" : "words");
   for (const b of $("p-how").children) {
@@ -793,15 +790,15 @@ for (const b of $("p-how").children) b.onclick = () => {
   personHow.set(person.name, b.dataset.how);
   paintPerson(false);
 };
-function changeVoice(on) {
-  changing = on;
+$("p-change").onclick = () => {
   pick = null;
   makeError = "";
-  openWords(false);
-  if (person) paintPerson(false);
-}
-$("p-change").onclick = () => changeVoice(true);
-$("p-shut").onclick = () => changeVoice(false);
+  paintPerson(false);
+  openModal($("view-voice"));
+};
+function shutVoice() { openWords(false); closeModal($("view-voice")); }
+$("p-shut").onclick = shutVoice;
+$("view-voice").addEventListener("pointerdown", e => { if (e.target === $("view-voice")) shutVoice(); });
 function openWords(on) {
   const w = $("p-words");
   w.hidden = !on;
@@ -845,7 +842,7 @@ async function bringVoice(file) {
     const { blob, cut } = wavFrom(buf);
     const r = await fetch(personApi(name, "voice"), { method: "POST", headers: { "Content-Type": "audio/wav", "X-File-Name": encodeURIComponent(file.name) }, body: blob });
     if (!r.ok) throw new Error(await r.text());
-    if (person && person.name === name) changing = false;
+    if (person && person.name === name) shutVoice();
     flash(cut ? `「${name}」の声を変更しました。最初の${OWN_MAX_SECONDS}秒だけを使用します` : `「${name}」の声を変更しました`);
     reloadPerson();
   } catch (e) {
@@ -873,7 +870,7 @@ $("p-make").onclick = async () => {
 $("p-decide").onclick = async () => {
   const name = person.name, seed = picked(person);
   if (seed === null || !await api("POST", personApi(name, "fix"), { seed })) return;
-  if (person && person.name === name) changing = false;
+  if (person && person.name === name) shutVoice();
   flash(`「${name}」の声を変更しました`);
   reloadPerson();
 };
