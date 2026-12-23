@@ -12,7 +12,8 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
+        id: kept
         with:
           path: |
             ~/.cargo/registry
@@ -20,7 +21,14 @@ jobs:
           key: mac-${{ hashFiles('Cargo.lock') }}
       - run: tools/mac/app.sh
       - run: cargo test --release --locked --target-dir target --target aarch64-apple-darwin
-      - run: tools/mac/try.sh
+      - uses: actions/cache/save@v4
+        if: steps.kept.outputs.cache-hit != 'true'
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: mac-${{ hashFiles('Cargo.lock') }}
+      - run: LINE="700 304" tools/mac/try.sh
       - if: always()
         uses: actions/upload-artifact@v4
         with:
