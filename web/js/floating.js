@@ -44,7 +44,7 @@ function pressedElsewhere(e) {
     closeSelbar(!!(selTarget && selTarget.row.el.contains(e.target)));
   }
   // These open and close their own: a second press on them closes it.
-  if (e.target.closest("#pop, .menu, .submenu, #selbar, #p-avatar, #tl-master, .v-sort, #gen, #p-model")) return;
+  if (e.target.closest("#pop, .menu, .submenu, #selbar, #p-avatar, #tl-master, .v-sort, #gen, #p-model, #p-words")) return;
   if (floating()) hidePop();
 }
 document.addEventListener("mousedown", pressedElsewhere);
