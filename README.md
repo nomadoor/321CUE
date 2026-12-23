@@ -6,7 +6,15 @@
 音声は [Irodori-TTS](https://github.com/Aratako/Irodori-TTS) v5 で作る。動かすのは内蔵の speech.cpp で、最初に声を作るときに取ってくる。内蔵にないモデルは、外部の Irodori-TTS-Server をつないで足せる。
 GPU がなくても、偽の声（`--backend mock`）で画面を試せる。
 
-## 動かす
+## 入れる（Windows）
+
+1. [Releases](https://github.com/nomadoor/321CUE/releases/latest) から `321CUE-windows.zip` をダウンロードして、「すべて展開」する
+2. 中の `install.cmd` をダブルクリックする
+3. 「Windows によって PC が保護されました」と出たら、「詳細情報」の「実行」を押す（開発者の署名を付けていないため）
+
+321CUE が開き、スタートメニューにも入る。管理者の権限は要らない。初めて開くと約500MB、初めて声を作るときに約1.7GBをダウンロードする。
+
+## ソースから動かす
 
 ```bash
 cargo run --release -- ~/scripts/第1話.txt
