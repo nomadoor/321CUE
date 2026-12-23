@@ -220,7 +220,7 @@ impl Acting {
         let q = self.emb.embed(&[words.to_string()], true).map_err(|e| e.to_string())?;
         let q = &q[0];
         let index = self.index.read().unwrap();
-        let index = index.as_ref().ok_or("まだ準備中")?;
+        let index = index.as_ref().ok_or("まだ準備中です")?;
         let mut best: HashMap<usize, f32> = HashMap::new();
         for (i, v) in index {
             if !want.takes(self.entries[*i].kind) {
@@ -266,13 +266,13 @@ impl Acting {
         }
         if !self.ready() {
             return Err(match self.status() {
-                Status::Loading(d) => format!("演技の言葉を声の書き方に直す準備中（{d}）"),
-                Status::Off(d) => format!("演技の言葉を声の書き方に直せない（{d}）。メニューの言葉なら直せる"),
+                Status::Loading(d) => format!("演技の言葉を変換する準備をしています（{d}）"),
+                Status::Off(d) => format!("演技の言葉を変換できません（{d}）。メニューにある言葉は使えます"),
                 Status::Ready => unreachable!(),
             });
         }
         let r = self.ranked(&w, want)?;
-        let c = self.choice(r.first().ok_or("語彙が空")?.0);
+        let c = self.choice(r.first().ok_or("演技の言葉の一覧が空です")?.0);
         self.memo.lock().unwrap().insert((want, w), c.clone());
         Ok(c)
     }

@@ -21,23 +21,23 @@ function plainMarks(line, judge) {
     set(L, N, "m"); set(N, A, "n"); set(A, B, "a");
     const conv = (state && state.acting) || null;
     const name = m[2], act = m[3].replace(/[ 　\t]+$/, "");
-    if (OPEN(act[0]) && closingParen(act, 0) < 0) wrong(A, A + act.length, "かっこが閉じていない");
+    if (OPEN(act[0]) && closingParen(act, 0) < 0) wrong(A, A + act.length, "かっこが閉じていません");
     if (state && name) {
-      if (!persona(name)) wrong(N, A, "ペルソナがまだない");
-      else if (personaMissing(name)) wrong(N, A, "声がまだ決まっていない");
+      if (!persona(name)) wrong(N, A, "ペルソナがまだありません");
+      else if (personaMissing(name)) wrong(N, A, "声が設定されていません");
     }
-    if (conv && p.acting && !conv.acting[p.acting]) wrong(A, A + act.length, "声への指示に変換できない");
+    if (conv && p.acting && !conv.acting[p.acting]) wrong(A, A + act.length, "演技タグに変換できません");
     const body = p.body;
     for (const x of body.matchAll(/(\[|\]|[(（][^)）]*[)）])/g)) set(B + x.index, B + x.index + x[0].length, x[0].length > 1 ? "a" : "m");
     // A bracket never closed: from it to the end of the line.
     for (let i = 0; i < body.length; i++) {
       const c = body[i];
       if (c === "\\" && i + 1 < body.length && isEsc(body[i + 1])) { i++; continue; }
-      if ((c === "[" && closingAt(body, i) < 0) || (OPEN(c) && closingParen(body, i) < 0)) { wrong(B + i, n, "かっこが閉じていない"); break; }
+      if ((c === "[" && closingAt(body, i) < 0) || (OPEN(c) && closingParen(body, i) < 0)) { wrong(B + i, n, "かっこが閉じていません"); break; }
     }
     if (conv) for (const q of pieces(body)) {
-      if (q.t === "point" && !conv.sound[q.w]) wrong(B + q.o, B + q.o + q.len, "声への指示に変換できない");
-      if (q.t === "range" && !conv.acting[q.acting]) wrong(B + q.to + q.wl + 1, B + q.o + q.len, "声への指示に変換できない");
+      if (q.t === "point" && !conv.sound[q.w]) wrong(B + q.o, B + q.o + q.len, "演技タグに変換できません");
+      if (q.t === "range" && !conv.acting[q.acting]) wrong(B + q.to + q.wl + 1, B + q.o + q.len, "演技タグに変換できません");
     }
   }
   return { cls, bad };
@@ -101,7 +101,7 @@ function savePlain() {
     if (undoStack.length > 200) undoStack.shift();
     redoStack.length = 0;
     const res = await send("PUT", "/api/script", { text, base: plainAt.version });
-    if (res.status === 409) { flash("台本がほかで書き換えられたので、読み込み直しました"); await refresh(true); setPlain(); paintPlain(); return; }
+    if (res.status === 409) { flash("台本がほかで書き換えられたため、読み込み直しました"); await refresh(true); setPlain(); paintPlain(); return; }
     if (!res.ok) { flash(await res.text()); return; }
     plainAt = { text, version: await saved(res) };
     await refresh(false);

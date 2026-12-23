@@ -20,7 +20,7 @@ impl Format {
 /// The format and the sample bytes of a wav file.
 pub fn read_wav(bytes: &[u8]) -> Result<(Format, &[u8])> {
     if bytes.len() < 12 || &bytes[0..4] != b"RIFF" || &bytes[8..12] != b"WAVE" {
-        bail!("wav ではない");
+        bail!("WAV ファイルではありません");
     }
     let mut pos = 12;
     let mut fmt = None;
@@ -37,13 +37,13 @@ pub fn read_wav(bytes: &[u8]) -> Result<(Format, &[u8])> {
                 bits: u16at(14),
             });
         } else if id == b"data" {
-            let Some(f) = fmt else { bail!("wav の形式が書かれていない") };
+            let Some(f) = fmt else { bail!("WAV ファイルに形式の情報がありません") };
             let end = (body + size).min(bytes.len());
             return Ok((f, &bytes[body..end]));
         }
         pos = body + size + (size & 1);
     }
-    bail!("wav に音がない")
+    bail!("WAV ファイルに音声が入っていません")
 }
 
 pub fn write_wav(f: Format, data: &[u8]) -> Vec<u8> {
@@ -75,7 +75,7 @@ pub fn place(parts: &[(Vec<u8>, f64)]) -> Result<Vec<u8>> {
         let (f, data) = read_wav(bytes)?;
         match fmt {
             None => fmt = Some(f),
-            Some(g) if g != f => bail!("テイクの音の形式がそろっていない（{}Hz と {}Hz）", g.rate, f.rate),
+            Some(g) if g != f => bail!("テイクの音声形式が揃っていません（{}Hz と {}Hz）", g.rate, f.rate),
             _ => {}
         }
         let block = f.block().max(1);
@@ -88,7 +88,7 @@ pub fn place(parts: &[(Vec<u8>, f64)]) -> Result<Vec<u8>> {
             continue;
         }
         if !(f.tag == 1 && f.bits == 16) {
-            bail!("重なったセリフを混ぜられるのは 16bit の wav だけ（この音は {}bit）", f.bits);
+            bail!("重なったセリフをまとめられるのは、16bit の WAV だけです（この音声は {}bit）", f.bits);
         }
         if out.len() < at + data.len() {
             out.resize(at + data.len(), 0);
@@ -100,7 +100,7 @@ pub fn place(parts: &[(Vec<u8>, f64)]) -> Result<Vec<u8>> {
             out[o..o + 2].copy_from_slice(&((a + b).clamp(i16::MIN as i32, i16::MAX as i32) as i16).to_le_bytes());
         }
     }
-    let Some(f) = fmt else { bail!("書き出せるテイクがない") };
+    let Some(f) = fmt else { bail!("書き出せるテイクがありません") };
     Ok(write_wav(f, &out))
 }
 
@@ -110,7 +110,7 @@ pub fn decode(bytes: &[u8]) -> Result<(u32, Vec<Vec<f32>>)> {
     let ch = f.channels.max(1) as usize;
     let bps = (f.bits as usize).div_ceil(8);
     if bps == 0 {
-        bail!("wav の形式が読めない");
+        bail!("WAV ファイルの形式を読み取れません");
     }
     let n = data.len() / (bps * ch);
     let mut out = vec![Vec::with_capacity(n); ch];
@@ -127,7 +127,7 @@ pub fn decode(bytes: &[u8]) -> Result<(u32, Vec<Vec<f32>>)> {
                 (false, 16) => i16::from_le_bytes([b[0], b[1]]) as f32 / 32768.0,
                 (false, 24) => (i32::from_le_bytes([0, b[0], b[1], b[2]]) >> 8) as f32 / 8_388_608.0,
                 (false, 32) => i32::from_le_bytes([b[0], b[1], b[2], b[3]]) as f32 / 2_147_483_648.0,
-                _ => bail!("この wav（{}bit）は読めない", f.bits),
+                _ => bail!("この WAV ファイル（{}bit）は読み込めません", f.bits),
             };
             o.push(v);
         }
@@ -186,7 +186,7 @@ pub fn mix(parts: &[Part]) -> Result<(Vec<u8>, f32)> {
         }
     }
     if l.is_empty() {
-        bail!("書き出せる音がない");
+        bail!("書き出せる音声がありません");
     }
     let peak = l.iter().chain(r.iter()).fold(0.0f32, |m, v| m.max(v.abs()));
     let down = if peak > 0.99 { 0.99 / peak } else { 1.0 };
@@ -406,7 +406,7 @@ pub fn join(parts: &[Vec<u8>], gap_ms: u32) -> Result<Vec<u8>> {
         let (f, data) = read_wav(p)?;
         match fmt {
             None => fmt = Some(f),
-            Some(g) if g != f => bail!("テイクの音の形式がそろっていない（{}Hz と {}Hz）", g.rate, f.rate),
+            Some(g) if g != f => bail!("テイクの音声形式が揃っていません（{}Hz と {}Hz）", g.rate, f.rate),
             _ => {}
         }
         if i > 0 {
@@ -417,7 +417,7 @@ pub fn join(parts: &[Vec<u8>], gap_ms: u32) -> Result<Vec<u8>> {
         }
         out.extend_from_slice(&data[..data.len() - data.len() % f.block().max(1)]);
     }
-    let Some(f) = fmt else { bail!("書き出せるテイクがない") };
+    let Some(f) = fmt else { bail!("書き出せるテイクがありません") };
     Ok(write_wav(f, &out))
 }
 

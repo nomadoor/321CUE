@@ -321,7 +321,7 @@ async function trashSel(keys = [...sideSel]) {
   const { id } = await r.json();
   sideSel = new Set();
   const what = items.length === 1 ? `「${stemOf(items[0].replace(/\/$/, ""))}」` : `${items.length} 個`;
-  flashAct(`${what}を消した`, "元に戻す", async () => {
+  flashAct(`${what}を削除しました`, "元に戻す", async () => {
     const b = await send("POST", "/api/trash/restore", { id });
     if (!b.ok) flash(await b.text(), 5000);
     await loadScripts();
@@ -350,13 +350,13 @@ function sideMenu(e, n) {
   if (n && !sideSel.has(keyOf(n))) { sideSel = new Set([keyOf(n)]); paintScripts(); n = $("scripts").querySelector(n.dataset.rel ? `.item[data-rel="${CSS.escape(n.dataset.rel)}"]` : `.item[data-dir="${CSS.escape(n.dataset.dir)}"]`); }
   const dir = !n ? "" : n.dataset.rel ? dirOf(n.dataset.rel) : n.dataset.dir;
   showMenu({ left: e.clientX, right: e.clientX, top: e.clientY, bottom: e.clientY }, menu => {
-    if (n && sideSel.size === 1) opt(menu, "名前を変える", () => { hidePop(); nameItem(n); }, { hint: "F2" });
+    if (n && sideSel.size === 1) opt(menu, "名前を変更", () => { hidePop(); nameItem(n); }, { hint: "F2" });
     if (n && n.dataset.rel && sideSel.size === 1) opt(menu, "複製", () => { hidePop(); dupScript(n.dataset.rel); });
     opt(menu, "新しい台本", () => { hidePop(); newScript(dir); });
     opt(menu, "新しいフォルダ", () => { hidePop(); newFolder(dir); });
     if (n) {
       sep(menu);
-      opt(menu, sideSel.size > 1 ? `${sideSel.size} 個を消す` : "消す", () => { hidePop(); trashSel(); }, { cls: "red", hint: "Delete" });
+      opt(menu, sideSel.size > 1 ? `${sideSel.size} 個を削除` : "削除", () => { hidePop(); trashSel(); }, { cls: "red", hint: "Delete" });
     }
   }, { gap: 0 });
 }
@@ -683,7 +683,7 @@ async function runSearch() {
       box.appendChild(a);
     }
   }
-  sec(hits.length ? "台本" : "台本には見つからない");
+  sec(hits.length ? "台本" : "台本には見つかりません");
   for (const h of hits) {
     const a = el("a", "item hit");
     a.href = "#/";
@@ -708,7 +708,7 @@ function jumpTo(line) {
 // ---------- sidebar folded to a narrow column of icons ----------
 function setNarrow(on) {
   document.body.classList.toggle("narrow", on);
-  $("fold").dataset.tip = on ? "サイドバーを広げる" : "サイドバーを畳む";
+  $("fold").dataset.tip = on ? "サイドバーを開く" : "サイドバーを閉じる";
   $("fold").setAttribute("aria-label", $("fold").dataset.tip);
   localStorage.setItem("cue.narrow", on ? "1" : "");
   requestAnimationFrame(() => { paintMarks(); paintTimeline(); });
@@ -750,7 +750,7 @@ setNarrow(!!localStorage.getItem("cue.narrow"));
 window.addEventListener("focus", loadScripts);
 
 // A field and a ✓ beside it: what is written goes in with a press of the ✓, or with Enter.
-function withOk(inp, fn, title = "決める") {
+function withOk(inp, fn, title = "決定") {
   const row = el("div", "okrow");
   inp.replaceWith(row);
   const ok = el("button", "okbtn");

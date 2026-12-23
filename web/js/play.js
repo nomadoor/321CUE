@@ -16,15 +16,15 @@ function encodeWav(buf) {
 async function addSound(f, start, lane) {
   actx = actx || new AudioContext();
   let buf;
-  try { buf = await actx.decodeAudioData(await f.arrayBuffer()); } catch { flash(`「${f.name}」は音として読めない`); return; }
-  flash(`「${f.name}」を置いている…`, 0);
+  try { buf = await actx.decodeAudioData(await f.arrayBuffer()); } catch { flash(`「${f.name}」は音声として読み込めません`); return; }
+  flash(`「${f.name}」を配置しています…`, 0);
   await tlEdit(async () => {
     const q = new URLSearchParams({ name: f.name, seconds: buf.duration, lane, start: Math.max(0, start) });
     const r = await fetch(`/api/sounds?${q}`, { method: "POST", body: encodeWav(buf) });
     if (!r.ok) { flash(await r.text(), 5000); return; }
     const { id } = await r.json();
     tlSel = new Set([`s${id}`]);
-    flash(`「${f.name}」を置いた`);
+    flash(`「${f.name}」を配置しました`);
   });
 }
 // The sound lane at a height on the screen: a sound lane's own, the next new one under them all,
@@ -50,7 +50,7 @@ function showDropPlace(e) {
   const p = dropPlace(e);
   dropGhost.style.left = `${p.start * PPS}px`;
   dropGhost.style.top = `${soundLaneY(p.lane) + 6}px`;
-  dropGhost.textContent = p.lane >= tlLanes.filter(l => l.sound != null).length ? "新しい段" : `音${p.lane + 1}`;
+  dropGhost.textContent = p.lane >= tlLanes.filter(l => l.sound != null).length ? "新しいトラック" : `音${p.lane + 1}`;
   if (!dropGhost.isConnected) $("tl-canvas").appendChild(dropGhost);
 }
 // A file dropped on the timeline: a video goes in the video column; a sound where showDropPlace said.
@@ -59,7 +59,7 @@ function dropOnTimeline(e) {
   const v = files.find(f => f.type.startsWith("video/"));
   if (v) { putVideo(v); return; }
   const a = files.find(f => f.type.startsWith("audio/"));
-  if (!a) { flash("動画か音のファイルを置ける"); return; }
+  if (!a) { flash("配置できるのは、動画か音声のファイルです"); return; }
   const p = dropPlace(e);
   addSound(a, p.start, p.lane);
 }
@@ -88,7 +88,7 @@ async function playFrom(rowIndex) {
   const T = TL();
   const items = layoutTimeline().filter(x => x.url);
   const sounds = T.sounds.map(s => ({ s, url: mediaUrl(s.file), start: s.start, end: s.start + s.len }));
-  if (!items.length && !sounds.length) { flash("鳴らせるテイクがまだない"); return; }
+  if (!items.length && !sounds.length) { flash("再生できるテイクがまだありません"); return; }
   let t0 = tlTime;
   if (rowIndex != null) { const it = items.find(x => x.i >= rowIndex); t0 = it ? it.start : 0; }
   const last = Math.max(...items.map(x => x.end), ...sounds.map(x => x.end));

@@ -20,13 +20,13 @@ function paintHome() {
     c.onclick = () => (r.path === currentRel ? (location.hash = "#/") : openScript(r.path));
     box.appendChild(c);
   }
-  if (!recentScripts.length) box.appendChild(el("div", "h-empty", "まだ台本がない"));
+  if (!recentScripts.length) box.appendChild(el("div", "h-empty", "台本はまだありません"));
   const h = state && state.health;
   const b = $("home-backend");
   b.classList.toggle("bad", !(h && (h.ok || h.switchable)));
   // The detail only when it says more than the name (the fake voice's detail is its own name).
   const who = h && h.software;
-  const more = h && (h.ok ? (h.detail && h.detail !== who && h.model !== "mock" ? `つながっている・${h.detail}` : "つながっている") : h.detail);
+  const more = h && (h.ok ? (h.detail && h.detail !== who && h.model !== "mock" ? `接続中・${h.detail}` : "接続中") : h.detail);
   b.innerHTML = h ? `<b>${who}</b>${esc(more)}` : "…";
 }
 // In the folder open now (the open script's), at its top.
@@ -58,9 +58,9 @@ async function paintSettings() {
     const h = state && state.health;
     const g = out && h && (h.groups.find(([name]) => name === "Irodori-TTS-Server") || [0, h.models, h.ok]);
     $("set-backend").classList.toggle("err", !!g && !g[2]);
-    $("set-backend").textContent = be.kind === "mock" ? "いまは偽の声で動いている（起動時の指定）"
-      : !g ? "" : g[2] ? `つながっている。ペルソナのモデルで選べる：${g[1].join("、")}`
-      : "つながっていない。このサーバーのモデルのペルソナだけ、声を作れない";
+    $("set-backend").textContent = be.kind === "mock" ? "テスト用の仮の声で動いています（起動時の指定）"
+      : !g ? "" : g[2] ? `接続中。ペルソナのモデルで選べます：${g[1].join("、")}`
+      : "接続できません。このサーバーのモデルを使うペルソナは、声を生成できません";
     const ta = $("set-samples");
     if (document.activeElement !== ta && !ta.dataset.dirty) ta.value = samplesToText(cfg.samples || TRIAL_SETS);
     // The scripts' and the personas' folders are typed in, kept on leaving the field,
@@ -82,8 +82,8 @@ async function paintSettings() {
   }
   const st = state && state.acting_status;
   $("set-acting").textContent = !st || st.state === "ready" ? ""
-    : st.state === "loading" ? `一覧にない演技の言葉は、準備ができるまで送れない（${st.detail}）`
-    : `一覧にない演技の言葉は送れない（${st.detail}）`;
+    : st.state === "loading" ? `一覧にない演技の言葉は、準備が終わるまで使えません（${st.detail}）`
+    : `一覧にない演技の言葉は使えません（${st.detail}）`;
 }
 // What acting can be said depends on the voice software and on 🔞: asked again after a change.
 function forgetPalettes() { for (const k of Object.keys(palettes)) delete palettes[k]; }
@@ -112,7 +112,7 @@ $("set-samples").oninput = () => { $("set-samples").dataset.dirty = "1"; $("set-
 // Kept when the field is left, as every other setting is kept the moment it is changed.
 $("set-samples").onchange = async () => {
   const sets = textToSamples($("set-samples").value);
-  if (!sets.length) { $("set-samples-msg").textContent = "組が1つもないため保存していない"; return; }
+  if (!sets.length) { $("set-samples-msg").textContent = "サンプルセリフが1つもないため、保存していません"; return; }
   const r = await send("PATCH", "/api/settings", { samples: sets });
   if (!r.ok) { $("set-samples-msg").textContent = await r.text(); return; }
   delete $("set-samples").dataset.dirty;
@@ -129,13 +129,13 @@ $("set-cleanup").onclick = async () => {
   const pre = await send("POST", "/api/cleanup?dry=true");
   if (!pre.ok) { $("set-cleanup-msg").textContent = await pre.text(); return; }
   const n = await pre.json();
-  if (!n.files) { $("set-cleanup-msg").textContent = "削除するテイクはない"; return; }
+  if (!n.files) { $("set-cleanup-msg").textContent = "削除できるテイクはありません"; return; }
   const mb = b => `${(b / 1e6).toFixed(1)} MB`;
-  if (!confirm(`採用していないテイク ${n.takes}本（${mb(n.bytes)}）を消す？\n今の行のテイクと採用中のテイクは残る。消したものは戻せない。`)) return;
+  if (!confirm(`採用していないテイク ${n.takes}本（${mb(n.bytes)}）を削除しますか？\n採用中のテイクと、今のセリフのテイクは残ります。削除すると元に戻せません。`)) return;
   const r = await send("POST", "/api/cleanup");
   if (!r.ok) { $("set-cleanup-msg").textContent = await r.text(); return; }
   const x = await r.json();
-  $("set-cleanup-msg").textContent = `テイク ${x.takes}本を削除した（${mb(x.bytes)}）`;
+  $("set-cleanup-msg").textContent = `テイク ${x.takes}本を削除しました（${mb(x.bytes)}）`;
 };
 // Ends 321CUE. In its own window the × calls it, and there is no button for it here.
 $("set-quit").closest(".f").hidden = !!window.ipc;
@@ -152,10 +152,10 @@ async function leave() {
     await personSaving;
     while (sending.size) await Promise.allSettled([...sending]);
   } catch { refused = true; }
-  if (refused && !confirm("保存できなかった変更がある。321CUE を終了しますか？")) { stay(); return; }
-  if (state && state.lines_generating && !confirm("生成中のテイクは残らない。321CUE を終了しますか？")) { stay(); return; }
+  if (refused && !confirm("保存できなかった変更があります。321CUE を終了しますか？")) { stay(); return; }
+  if (state && state.lines_generating && !confirm("生成中のテイクは保存されません。321CUE を終了しますか？")) { stay(); return; }
   const r = await send("POST", "/api/quit").catch(() => null);
-  if (!r || !r.ok) { $("set-quit-msg").textContent = "終了できなかった"; stay(); return; }
+  if (!r || !r.ok) { $("set-quit-msg").textContent = "終了できませんでした"; stay(); return; }
   es.close();
   for (const n of document.body.children) n.inert = true;
   $("ended").hidden = false;
@@ -168,7 +168,7 @@ function paintGen() {
   const n = state.auto ? 0 : state.lines_waiting;
   $("gen-go").querySelector("span").textContent = state.auto ? "自動生成" : n ? `生成 ${n}行` : "生成";
   $("gen-go").disabled = !typed && !n;
-  $("gen-go").dataset.tip = state.auto ? "行を離れると生成する。押すと書いている行も今すぐ" : "押したときに生成する";
+  $("gen-go").dataset.tip = state.auto ? "行を離れると生成します。クリックすると、入力中の行もすぐに生成します" : "クリックで生成";
 }
 $("gen-go").onclick = async () => {
   for (const r of rows) if (r.dirty) commitRow(r);
@@ -179,9 +179,9 @@ $("gen-go").onclick = async () => {
 $("gen-mode").onclick = () => {
   if (floating()) { hidePop(); return; }
   showMenu($("gen").getBoundingClientRect(), menu => {
-    for (const [on, label, note] of [[true, "自動", "行を離れると生成する"], [false, "手動", "「生成」を押したときだけ"]]) {
+    for (const [on, label, note] of [[true, "自動", "行を離れたときに生成"], [false, "手動", "「生成」を押したときに生成"]]) {
       const b = opt(menu, label, async () => { hidePop(); await api("POST", "/api/auto", { on }); }, { note, tick: state.auto === on });
-      if (on && state.always_manual) { b.disabled = true; b.title = "この声のソフトは常に手動（設定）"; }
+      if (on && state.always_manual) { b.disabled = true; b.title = "設定で「常に手動で生成」がオンになっています"; }
     }
   }, { align: "right" });
 };
@@ -194,7 +194,7 @@ const exportWin = { split: false, dir: "" };
 function paintExport() {
   const split = exportWin.split;
   paintChoice($("ex-kind"), "split", yesNo(split));
-  $("ex-kind-note").textContent = split ? "行ごとの音声と、並べるタイムライン" : "全部を混ぜた1本の音声";
+  $("ex-kind-note").textContent = split ? "行ごとの音声と、タイムライン" : "すべてをまとめた1本の音声";
   const dest = $("ex-dest");
   dest.textContent = "";
   const [field, inp] = folderField(exportWin.dir);
@@ -210,7 +210,7 @@ function paintExport() {
   const spoken = state ? state.lines.filter(l => l.kind === "dialogue" && plainWords(parseRaw(l.raw).body).trim()) : [];
   const none = spoken.filter(l => !l.adopted && !(l.takes || []).some(Boolean)).length;
   const sounds = state && state.timeline ? state.timeline.sounds.length : 0;
-  $("ex-what").textContent = `セリフ ${spoken.length - none}行` + (none ? `（声のない${none}行は飛ばす）` : "") + (sounds ? `、効果音 ${sounds}個` : "");
+  $("ex-what").textContent = `セリフ ${spoken.length - none}行` + (none ? `（音声のない${none}行は書き出されません）` : "") + (sounds ? `、効果音 ${sounds}個` : "");
 }
 $("export").onclick = async () => {
   const r = await fetch("/api/export");
@@ -233,14 +233,14 @@ $("ex-go").onclick = async () => {
     const write = replace => send("POST", "/api/export", { ...exportWin, replace });
     let res = await write(false);
     if (res.status === 409) {
-      if (!confirm(`${await res.text()}。置き換える？`)) return;
+      if (!confirm(`${await res.text()}。置き換えますか？`)) return;
       res = await write(true);
     }
     if (!res.ok) { msg.textContent = await res.text(); return; }
     const x = await res.json();
-    const miss = x.missing.length ? `。声のない${x.missing.length}行は飛ばした` : "";
+    const miss = x.missing.length ? `（音声のない${x.missing.length}行を除く）` : "";
     closeModal($("view-export"));
-    flashAct(`書き出した（${x.lines - x.missing.length}行${miss}）：${exportWin.split ? x.dir : x.path}`, "フォルダを開く", () => api("POST", "/api/reveal"));
+    flashAct(`${x.lines - x.missing.length}行を書き出しました${miss}：${exportWin.split ? x.dir : x.path}`, "フォルダを開く", () => api("POST", "/api/reveal"));
   } finally {
     b.disabled = false;
   }

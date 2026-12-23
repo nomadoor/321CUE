@@ -107,7 +107,7 @@ pub fn resolve_dir(root: &Path, rel: &str) -> Result<PathBuf> {
     }
     for part in rel.split('/') {
         if !valid_file_name(part) || skip_dir(part) || part.ends_with(".export") {
-            bail!("その名前は使えない（/ や : などを含む）");
+            bail!("この名前は使えません（/ や : などの記号は使えません）");
         }
         p.push(part);
     }
@@ -186,7 +186,7 @@ pub fn resolve(root: &Path, rel: &str) -> Result<PathBuf> {
     for (i, part) in parts.iter().enumerate() {
         let name = if i + 1 == parts.len() { part.trim_end_matches(".txt") } else { part };
         if !valid_file_name(name) || skip_dir(name) {
-            bail!("その名前は使えない（/ や : などを含む）");
+            bail!("この名前は使えません（/ や : などの記号は使えません）");
         }
         p.push(part);
     }

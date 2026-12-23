@@ -110,7 +110,7 @@ impl Speech {
     pub fn new(data: &Path) -> Self {
         Speech {
             data: data.to_path_buf(),
-            status: std::sync::Mutex::new("声のモデルはまだ読み込んでいない".into()),
+            status: std::sync::Mutex::new("音声モデルはまだ読み込まれていません".into()),
             lock: tokio::sync::Mutex::new(()),
             worker: std::sync::Mutex::new(None),
         }
@@ -144,13 +144,13 @@ impl Speech {
 
     /// The program, fetched first if it is not here.
     async fn program(&self) -> Result<(PathBuf, bool)> {
-        let (build, exe, wsl) = build().context("この OS の speech.cpp はない")?;
+        let (build, exe, wsl) = build().context("この OS に対応した speech.cpp はありません")?;
         let dir = self.data.join("engines").join(format!("speech-{VERSION}-{build}"));
         let path = dir.join(exe);
         if path.exists() {
             return Ok((path, wsl));
         }
-        self.say("声を作るソフトをダウンロードしている（最初だけ）");
+        self.say("音声エンジンをダウンロードしています（初回のみ）");
         let base = format!("https://github.com/nyosegawa/speech.cpp/releases/download/v{VERSION}");
         let file = format!("speech-{VERSION}-{build}.zip");
         let client = reqwest::Client::new();
@@ -161,19 +161,19 @@ impl Speech {
                 [hash, name] if name.trim_start_matches('*') == file => Some(hash.to_lowercase()),
                 _ => None,
             })
-            .with_context(|| format!("SHA256SUMS に {file} がない"))?;
+            .with_context(|| format!("SHA256SUMS に {file} がありません"))?;
         let mut resp = client.get(format!("{base}/{file}")).send().await?.error_for_status()?;
         let total = resp.content_length().unwrap_or(0);
         let mut zip = Vec::with_capacity(total as usize);
         while let Some(c) = resp.chunk().await? {
             zip.extend_from_slice(&c);
             if total > 0 {
-                self.say(format!("声を作るソフトをダウンロードしている（最初だけ）　{}%", zip.len() as u64 * 100 / total));
+                self.say(format!("音声エンジンをダウンロードしています（初回のみ）　{}%", zip.len() as u64 * 100 / total));
             }
         }
         let got = hex(&Sha256::digest(&zip));
         if got != want {
-            bail!("ダウンロードした speech.cpp が壊れている（SHA-256 が合わない）");
+            bail!("ダウンロードした speech.cpp が壊れています（SHA-256 が一致しません）");
         }
         // Unpacked beside, then moved in whole, so a half-unpacked folder is never taken for one.
         let part = dir.with_extension("part");
@@ -199,12 +199,12 @@ impl Speech {
             .stderr(std::process::Stdio::piped())
             .kill_on_drop(true)
             .spawn()
-            .context("speech.cpp を走らせられない")?;
+            .context("speech.cpp を実行できません")?;
         let mut lines = BufReader::new(child.stderr.take().unwrap()).lines();
         let mut last = String::new();
         while let Some(l) = lines.next_line().await? {
             if let Some(p) = pulled(&l) {
-                self.say(format!("声のモデルをダウンロードしている（最初だけ）　{p}"));
+                self.say(format!("音声モデルをダウンロードしています（初回のみ）　{p}"));
             }
             if !l.trim().is_empty() {
                 last = l;
@@ -212,7 +212,7 @@ impl Speech {
         }
         let status = child.wait().await?;
         if !status.success() {
-            bail!("{name} をダウンロードできなかった（{}）", last.trim());
+            bail!("{name} をダウンロードできませんでした（{}）", last.trim());
         }
         Ok(())
     }
@@ -220,18 +220,18 @@ impl Speech {
     /// Make the worker serve `label`, fetching what it needs first.
     pub async fn switch(&self, label: &str) -> Result<()> {
         let _one = self.lock.lock().await;
-        let m = model(label).with_context(|| format!("speech.cpp に {label} はない"))?;
+        let m = model(label).with_context(|| format!("speech.cpp に {label} はありません"))?;
         if self.current().is_some_and(|w| w.model.name == m.name) {
             return Ok(());
         }
-        self.say("声を作る準備をしている");
+        self.say("音声エンジンを準備しています");
         let r = async {
             let (exe, wsl) = self.program().await?;
             self.pull(&exe, m.name).await?;
             if let Some(old) = self.worker.lock().unwrap().take() {
                 old.stop();
             }
-            self.say("声のモデルを読み込んでいる");
+            self.say("音声モデルを読み込んでいます");
             let w = Worker::start(&exe, wsl, m, &self.log()).await?;
             *self.worker.lock().unwrap() = Some(w);
             self.say(format!("{} 読み込み済み", m.name));
@@ -273,20 +273,20 @@ impl Worker {
             .stderr(err)
             .kill_on_drop(true)
             .spawn()
-            .context("speech.cpp を走らせられない")?;
+            .context("speech.cpp を実行できません")?;
         let stdin = child.stdin.take().unwrap();
         let mut out = BufReader::new(child.stdout.take().unwrap()).lines();
         // The first line: ready, or why it cannot start.
         let first = tokio::time::timeout(std::time::Duration::from_secs(600), out.next_line())
             .await
-            .context("speech.cpp が10分たっても準備できない")??
-            .with_context(|| format!("speech.cpp が何も言わずに終わった（{}）", log.display()))?;
-        let ready: Value = serde_json::from_str(&first).with_context(|| format!("speech.cpp の答えが読めない: {first}"))?;
+            .context("speech.cpp の準備が10分たっても終わりません")??
+            .with_context(|| format!("speech.cpp が応答せずに終了しました（{}）", log.display()))?;
+        let ready: Value = serde_json::from_str(&first).with_context(|| format!("speech.cpp の応答を読み取れません: {first}"))?;
         if ready["type"] != "ready" {
-            bail!("speech.cpp が {} を起こせなかった: {}", m.name, ready["error"]["message"].as_str().unwrap_or(&first));
+            bail!("speech.cpp が {} を読み込めませんでした: {}", m.name, ready["error"]["message"].as_str().unwrap_or(&first));
         }
         if ready["protocol"].as_u64() != Some(PROTOCOL) {
-            bail!("speech.cpp の版が合わない（protocol {}）", ready["protocol"]);
+            bail!("speech.cpp のバージョンが合いません（protocol {}）", ready["protocol"]);
         }
         let info = &ready["model"];
         let options = info["options"].as_array().into_iter().flatten().filter_map(|o| o["name"].as_str().map(String::from)).collect();
@@ -350,7 +350,7 @@ impl Worker {
     /// Waits for a request's terminal message: `end`, or the error it stands for.
     async fn finish(rx: &mut mpsc::UnboundedReceiver<Value>) -> Result<Value, GenError> {
         loop {
-            let v = rx.recv().await.ok_or_else(|| GenError::BackendDown("speech.cpp が止まった".into()))?;
+            let v = rx.recv().await.ok_or_else(|| GenError::BackendDown("speech.cpp が停止しました".into()))?;
             if let Some(r) = terminal(v) {
                 return r;
             }
@@ -359,7 +359,7 @@ impl Worker {
 
     pub async fn generate(&self, req: &Request, seed: u64) -> Result<Vec<u8>, GenError> {
         if !self.alive.load(Ordering::SeqCst) {
-            return Err(GenError::BackendDown("speech.cpp が止まった".into()));
+            return Err(GenError::BackendDown("speech.cpp が停止しました".into()));
         }
         let voice = match &req.ref_wav {
             Some(path) => {
@@ -399,7 +399,7 @@ impl Worker {
         let mut rx = self.send(msg).await?;
         let mut pcm = Vec::new();
         loop {
-            let v = rx.recv().await.ok_or_else(|| GenError::BackendDown("speech.cpp が止まった".into()))?;
+            let v = rx.recv().await.ok_or_else(|| GenError::BackendDown("speech.cpp が停止しました".into()))?;
             if v["type"] == "chunk" {
                 pcm.extend(base64_decode(v["pcm"].as_str().unwrap_or_default()).map_err(GenError::GenerationFailed)?);
             } else if let Some(r) = terminal(v) {
@@ -422,7 +422,7 @@ fn terminal(v: Value) -> Option<Result<Value, GenError>> {
                 _ => GenError::GenerationFailed(said),
             }))
         }
-        "cancelled" => Some(Err(GenError::GenerationFailed("取り消された".into()))),
+        "cancelled" => Some(Err(GenError::GenerationFailed("キャンセルされました".into()))),
         _ => None,
     }
 }
@@ -454,7 +454,7 @@ fn base64_decode(s: &str) -> Result<Vec<u8>, String> {
         if c == b'=' {
             break;
         }
-        acc = (acc << 6) | val(c).ok_or("speech.cpp の音が読めない")? as u32;
+        acc = (acc << 6) | val(c).ok_or("speech.cpp の音声を読み取れません")? as u32;
         bits += 6;
         if bits >= 8 {
             bits -= 8;

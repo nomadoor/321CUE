@@ -200,7 +200,7 @@ function drawMarks(parent, body, ps) {
       // The sound drawn with the very letters the script has, at their size: going into the line to
       // type turns it to its source, and only its colour may change then, not its shape.
       const s = el("span", "pt" + (c ? "" : " err"), body.slice(p.o, p.o + p.len) || `（${p.w}）`);
-      s.title = c ? `点：${p.w} → ${c.tag}` : `点：${p.w}（まだ変換できていない）`;
+      s.title = c ? `音：${p.w} → ${c.tag}` : `音：${p.w}（まだ変換されていません）`;
       s.dataset.o = p.o;
       s.dataset.len = p.len;
       s.dataset.w = p.w;
@@ -215,7 +215,7 @@ function drawMarks(parent, body, ps) {
     g.dataset.o = p.o;
     g.dataset.to = p.to;
     g.dataset.acting = p.acting;
-    g.title = c ? `演技：${p.acting} → ${c.tag}` : `演技：${p.acting}（まだ変換できていない）`;
+    g.title = c ? `演技：${p.acting} → ${c.tag}` : `演技：${p.acting}（まだ変換されていません）`;
     // Taken off from the window its name opens (the × there), not from a mark of its own.
     const lab = el("span", "lab" + (c ? "" : " err"));
     fillRangeLabel(lab, p.acting);
@@ -257,12 +257,12 @@ function drawHead(text, src) {
   const unknown = !!state && !persona(p.speaker);
   nm.classList.toggle("unknown", unknown);
   nm.classList.toggle("missing", !unknown && personaMissing(p.speaker));
-  nm.title = unknown ? `「${p.speaker}」のペルソナはまだない。押すと作れる` : personaMissing(p.speaker) ? `「${p.speaker}」の声がまだ決まっていない` : "話す人を替える";
+  nm.title = unknown ? `「${p.speaker}」のペルソナはまだありません。クリックで作成` : personaMissing(p.speaker) ? `「${p.speaker}」の声が設定されていません` : "話す人を変更";
   hd.appendChild(nm);
   if (p.acting) {
     const c = state && state.acting && state.acting.acting[p.acting];
     const la = el("span", "la" + (c ? "" : " err"), p.acting);
-    la.title = c ? `この行全体の演技：${p.acting} → ${c.tag}` : `この行全体の演技：${p.acting}（まだ変換できていない）`;
+    la.title = c ? `この行全体の演技：${p.acting} → ${c.tag}` : `この行全体の演技：${p.acting}（まだ変換されていません）`;
     hd.appendChild(la);
   } else hd.appendChild(el("span", "la none"));
   text.appendChild(hd);
@@ -612,7 +612,7 @@ function save(fromHistory) {
       redoStack.length = 0;
     }
     const res = await send("PUT", "/api/script", { text, base: version });
-    if (res.status === 409) { flash("台本がほかで書き換えられたので、読み込み直しました"); await refresh(true); return; }
+    if (res.status === 409) { flash("台本がほかで書き換えられたため、読み込み直しました"); await refresh(true); return; }
     if (!res.ok) { flash(await res.text()); return; }
     version = await saved(res);
     baseText = text;
@@ -636,7 +636,7 @@ async function tlEdit(fn) {
 }
 async function stepHistory(from, to, label) {
   await saving;
-  if (!from.length) { flash(label === "undo" ? "これ以上は戻せない" : "やり直せるものがない", 1500); return; }
+  if (!from.length) { flash(label === "undo" ? "これ以上は戻せません" : "やり直せる操作がありません", 1500); return; }
   const keep = focusedIndex();
   const snap = from.pop();
   to.push(snapshot());

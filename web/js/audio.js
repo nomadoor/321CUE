@@ -134,7 +134,7 @@ function playButton(url, title) {
   b.innerHTML = svg("play");
   if (url) { b.dataset.url = url; b.onclick = e => { e.preventDefault(); e.stopPropagation(); toggleOrPlay(url, null); refreshHoverSymbols(); }; }
   else b.disabled = true;
-  b.title = title || (url ? "聴く" : "まだ声にしていない");
+  b.title = title || (url ? "再生" : "音声はまだありません");
   return b;
 }
 

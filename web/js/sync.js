@@ -30,7 +30,7 @@ async function refresh(forceRebuild, given) {
   if (s.health && s.health.preparing) {
     // Said in its own place, under the bar.
   } else if (s.health && !s.health.ok) {
-    const x = el("span", "idle", s.health.switchable ? s.health.detail : "声のソフトが止まっている");
+    const x = el("span", "idle", s.health.switchable ? s.health.detail : "音声エンジンが停止しています");
     x.title = x.textContent;
     st.appendChild(x);
   } else if (s.auto) {
@@ -84,7 +84,7 @@ function rebuildInPlace() {
 // Saved: the version of what was sent is what is on the screen; others' changes come with the refresh.
 async function saved(res) {
   const x = await res.json();
-  if (x.lost.length) flash(`AIなども同じ行を直していたので、あなたの書いたほうを残した：${x.lost.map(l => l.trim()).filter(Boolean).join("、").slice(0, 80)}`, 8000);
+  if (x.lost.length) flash(`同じ行がAIなどにも編集されていたため、あなたの編集を残しました：${x.lost.map(l => l.trim()).filter(Boolean).join("、").slice(0, 80)}`, 8000);
   return x.version;
 }
 let noticeTimer = null;
