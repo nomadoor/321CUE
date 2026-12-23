@@ -22,7 +22,6 @@ function route() {
     personName = null;
     cameFrom = location.hash || "#/";
   }
-  $("view-voice").hidden = true;
   if (view === "home") paintHome();
   // Asked for again, as the open script may have been written on since: its date.
   if (view === "folder") { paintFolder(); loadScripts(); }
@@ -31,8 +30,8 @@ function route() {
 }
 window.addEventListener("hashchange", route);
 // Over everything, the sidebar too: moved out of the page's column.
-document.body.append($("view-settings"), $("view-export"), $("view-voice"));
-// A window over the page (設定, 書き出し, 声): it fades in and out; ✕, Esc or a press outside closes it.
+document.body.append($("view-settings"), $("view-export"));
+// A window over the page (設定, 書き出し): it fades in and out; ✕, Esc or a press outside closes it.
 function openModal(v) {
   v.classList.remove("closing");
   v.hidden = false;
@@ -59,11 +58,11 @@ $("export-close").onclick = () => closeModal($("view-export"));
 $("view-settings").addEventListener("pointerdown", e => { if (e.target === $("view-settings")) closeSettings(); });
 $("view-export").addEventListener("pointerdown", e => { if (e.target === $("view-export")) closeModal($("view-export")); });
 window.addEventListener("keydown", e => {
-  const v = [$("view-export"), $("view-voice"), $("view-settings")].find(x => !x.hidden);
+  const v = [$("view-export"), $("view-settings")].find(x => !x.hidden);
   if (e.key !== "Escape" || !v || e.isComposing) return;
   if (floating()) return;
   e.preventDefault(); e.stopImmediatePropagation();
-  v === $("view-settings") ? closeSettings() : v === $("view-voice") ? shutVoice() : closeModal(v);
+  v === $("view-settings") ? closeSettings() : closeModal(v);
 }, true);
 
 // ---------- sidebar ----------

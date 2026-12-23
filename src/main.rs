@@ -997,6 +997,8 @@ async fn persona_clear(State(h): State<App>, Path(name): Path<String>) -> Respon
 
 #[derive(Deserialize)]
 struct TrialBody {
+    /// Read in this candidate's voice; none for the persona's own.
+    seed: Option<u64>,
     #[serde(default)]
     direction: String,
     text: String,
@@ -1007,6 +1009,7 @@ struct TrialBody {
 
 #[derive(Deserialize)]
 struct TrialsBody {
+    seed: Option<u64>,
     /// (direction, words) of each trial line.
     lines: Vec<(String, String)>,
 }
@@ -1016,7 +1019,7 @@ async fn persona_trials(State(h): State<App>, Path(name): Path<String>, Json(b):
     let e = h.cur();
     if let Err(r) = check_name(&name) { return r; }
     let n = e.takes_per_line();
-    let have: Vec<Vec<Option<String>>> = b.lines.iter().map(|(d, t)| (0..n).map(|k| e.trial_made(&name, d, t, k)).collect()).collect();
+    let have: Vec<Vec<Option<String>>> = b.lines.iter().map(|(d, t)| (0..n).map(|k| e.trial_made(&name, b.seed, d, t, k)).collect()).collect();
     Json(serde_json::json!({ "takes": n, "have": have })).into_response()
 }
 
@@ -1024,7 +1027,7 @@ async fn persona_trials(State(h): State<App>, Path(name): Path<String>, Json(b):
 async fn persona_trial(State(h): State<App>, Path(name): Path<String>, Json(b): Json<TrialBody>) -> Response {
     let e = h.cur();
     if let Err(r) = check_name(&name) { return r; }
-    match e.trial(&name, &b.direction, &b.text, b.take).await {
+    match e.trial(&name, b.seed, &b.direction, &b.text, b.take).await {
         Ok(url) => Json(serde_json::json!({ "url": url })).into_response(),
         Err(why) => fail(StatusCode::SERVICE_UNAVAILABLE, why),
     }
@@ -1059,7 +1062,7 @@ async fn persona_hold(State(h): State<App>, Path(name): Path<String>, Json(b): J
     }
 }
 
-/// A recording brought in as the persona's voice: the wav as the body, its first name in
+/// A recording brought in among the persona's candidates: the wav as the body, its first name in
 /// `X-File-Name` (percent-encoded).
 async fn persona_voice(State(h): State<App>, Path(name): Path<String>, headers: axum::http::HeaderMap, body: axum::body::Bytes) -> Response {
     let e = h.cur();
@@ -1068,8 +1071,8 @@ async fn persona_voice(State(h): State<App>, Path(name): Path<String>, headers: 
         return fail(StatusCode::NOT_FOUND, "ペルソナが見つかりません");
     }
     let file = headers.get("x-file-name").and_then(|v| v.to_str().ok()).map(percent_decode).unwrap_or_default();
-    match e.personas.set_voice(&name, &body, &file) {
-        Ok(()) => { e.personas_changed(); StatusCode::NO_CONTENT.into_response() }
+    match e.personas.bring_voice(&name, &body, &file) {
+        Ok(()) => { let _ = e.changed.send(()); StatusCode::NO_CONTENT.into_response() }
         Err(err) => fail(StatusCode::BAD_REQUEST, format!("{err:#}")),
     }
 }

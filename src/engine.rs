@@ -781,7 +781,8 @@ impl Engine {
         Ok(())
     }
 
-    fn persona(&self, g: &mut Inner, name: &str) -> Result<(Option<String>, Option<String>, Option<String>, Value, Option<String>), String> {
+    /// `voice`: another voice than its own, for a candidate to be heard in the same lines.
+    fn persona(&self, g: &mut Inner, name: &str, voice: Option<PathBuf>) -> Result<(Option<String>, Option<String>, Option<String>, Value, Option<String>), String> {
         let p = self.personas.dir.join(format!("{name}.json"));
         let bytes = match std::fs::read(&p) {
             Ok(b) => b,
@@ -790,10 +791,7 @@ impl Engine {
             Err(_) => return Err(format!("ペルソナ「{name}」が見つかりません（{}）", p.display())),
         };
         let v: Value = serde_json::from_slice(&bytes).map_err(|e| format!("ペルソナ「{name}」のファイルを読み込めません: {e}"))?;
-        let ref_wav = v["ref_wav"].as_str().map(|s| {
-            let path = PathBuf::from(s);
-            if path.is_absolute() { path } else { self.personas.dir.join(path) }
-        });
+        let ref_wav = voice.or_else(|| v["ref_wav"].as_str().map(|s| self.personas.dir.join(s)));
         let ref_sha = match &ref_wav {
             None => None,
             Some(path) => {
@@ -826,12 +824,16 @@ impl Engine {
     /// What a line sends, and why it cannot be sent now, if so. A line that cannot be sent
     /// for its model still has a key, so its takes stay shown.
     fn request_for(&self, g: &mut Inner, line: &script::Line) -> Result<(Request, Option<String>), String> {
+        self.request_in(g, line, None)
+    }
+
+    fn request_in(&self, g: &mut Inner, line: &script::Line, voice: Option<PathBuf>) -> Result<(Request, Option<String>), String> {
         let name = line.speaker.as_deref().unwrap_or_default();
         if name.is_empty() {
             return Err("話す人がいません".into());
         }
         let input = compose(&self.cfg.acting, line)?;
-        let (ref_wav, ref_sha256, voice_caption, params, chosen) = self.persona(g, name)?;
+        let (ref_wav, ref_sha256, voice_caption, params, chosen) = self.persona(g, name, voice)?;
         let (model, blocked) = model_for(g.health.as_ref(), &g.failed, name, chosen.as_deref())?;
         // The style caption is left out: acting goes in tags, and the caption is only for the
         // persona's voice. A caption per line would move the voice itself.
@@ -860,11 +862,10 @@ impl Engine {
         Some(n)
     }
 
-    /// A trial line in a persona's voice, for its page: made once and kept beside the persona
-    /// (`<名前>.trial/<key>.wav`, the key of everything that decides how it sounds), so it is
-    /// made again only when the voice, the model or the words change. Returns its address.
-    /// The request of a trial line, and where its take `take` is kept and heard.
-    fn trial_file(&self, name: &str, direction: &str, text: &str, take: u32) -> Result<(Request, PathBuf, String, u64), String> {
+    /// The request of a trial line, and where its take `take` is kept and heard. It is kept beside
+    /// the persona (`<名前>.trial/<key>.wav`, the key of everything that decides how it sounds), so
+    /// what a candidate (`seed`) has read stays read once it is made the voice.
+    fn trial_file(&self, name: &str, seed: Option<u64>, direction: &str, text: &str, take: u32) -> Result<(Request, PathBuf, String, u64), String> {
         let text = text.trim();
         if text.is_empty() {
             return Err("読み上げる文がありません".into());
@@ -872,9 +873,13 @@ impl Engine {
         let direction = direction.trim();
         let raw = if direction.is_empty() { format!("@{name} {text}") } else { format!("@{name}({direction}) {text}") };
         let line = script::parse(&raw).into_iter().find(|l| l.speaker.is_some()).ok_or("サンプルセリフを読み取れません")?;
+        let voice = match seed {
+            Some(s) => Some(self.personas.candidate_file(name, s).ok_or("候補が見つかりません")?),
+            None => None,
+        };
         let (req, blocked) = {
             let mut g = self.inner.lock().unwrap();
-            self.request_for(&mut g, &line)?
+            self.request_in(&mut g, &line, voice)?
         };
         if let Some(why) = blocked {
             return Err(why);
@@ -887,8 +892,8 @@ impl Engine {
     }
 
     /// The address of a trial take already made, if it is.
-    pub fn trial_made(&self, name: &str, direction: &str, text: &str, take: u32) -> Option<String> {
-        let (_, path, url, _) = self.trial_file(name, direction, text, take).ok()?;
+    pub fn trial_made(&self, name: &str, seed: Option<u64>, direction: &str, text: &str, take: u32) -> Option<String> {
+        let (_, path, url, _) = self.trial_file(name, seed, direction, text, take).ok()?;
         path.is_file().then_some(url)
     }
 
@@ -896,15 +901,16 @@ impl Engine {
         self.cfg.takes_per_line
     }
 
-    pub async fn trial(&self, name: &str, direction: &str, text: &str, take: u32) -> Result<String, String> {
-        let (req, path, url, seed) = self.trial_file(name, direction, text, take)?;
+    /// A trial line, made the first time it is asked for. Returns its address.
+    pub async fn trial(&self, name: &str, seed: Option<u64>, direction: &str, text: &str, take: u32) -> Result<String, String> {
+        let (req, path, url, draw) = self.trial_file(name, seed, direction, text, take)?;
         if path.is_file() {
             return Ok(url);
         }
         let backend = self.backend.clone();
         let model = req.model.clone();
         let made = self
-            .with_model(&model, move || tokio::spawn(async move { backend.generate(&req, seed).await }))
+            .with_model(&model, move || tokio::spawn(async move { backend.generate(&req, draw).await }))
             .await?
             .await
             .map_err(|e| e.to_string())?
