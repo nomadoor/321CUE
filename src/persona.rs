@@ -42,8 +42,6 @@ pub struct PersonaView {
     pub chosen: Option<u64>,
     /// The name of the audio file the voice was taken from, when it was brought in, not made.
     pub voice_file: Option<String>,
-    /// The description the voice in use was made from: the one being written may have moved on.
-    pub made_from: Option<String>,
     /// How long the fixed voice is, in seconds.
     pub voice_seconds: Option<f64>,
     pub candidates: Vec<Candidate>,
@@ -272,7 +270,6 @@ impl Personas {
             sample: v["sample"].as_str().unwrap_or(DEFAULT_SAMPLE).to_string(),
             chosen: if voice_url.is_some() { v["ref_from_candidate"].as_u64() } else { None },
             voice_file: if voice_url.is_some() { v["ref_file"].as_str().map(String::from) } else { None },
-            made_from: v["ref_caption"].as_str().map(String::from),
             voice_seconds: v["ref_wav"].as_str().filter(|r| !Path::new(r).is_absolute()).and_then(|r| crate::backend::wav_file_seconds(&self.dir.join(r))),
             voice_url,
             candidates,
@@ -389,8 +386,6 @@ impl Personas {
         let mut v = read_json(&p);
         v["ref_wav"] = json!(dst_name);
         v["ref_from_candidate"] = json!(seed);
-        let place = (seed % 10).to_string();
-        v["ref_caption"] = v["captions"].get(&place).unwrap_or(&v["voice_caption"]).clone();
         if let Some(o) = v.as_object_mut() {
             o.remove("ref_file");
         }
@@ -493,7 +488,7 @@ impl Personas {
     /// The ones held, the one that is the voice now, and `keep` (the one in hand) stay where they are.
     /// False when they are being made already.
     pub fn ask_candidates(&self, name: &str, keep: Option<u64>) -> Result<bool> {
-        let mut v = read_json(&self.file(name));
+        let v = read_json(&self.file(name));
         if v["voice_caption"].as_str().unwrap_or_default().trim().is_empty() {
             bail!("先に声の説明を書く");
         }
@@ -507,10 +502,6 @@ impl Personas {
         if places.is_empty() {
             bail!("4つとも残すようになっている。どれかの保留を外す");
         }
-        for k in &places {
-            v["captions"][k.to_string()] = v["voice_caption"].clone();
-        }
-        write_json(&self.file(name), &v)?;
         b.insert(name.to_string(), places);
         self.errors.lock().unwrap().remove(name);
         Ok(true)
@@ -705,13 +696,10 @@ mod tests {
         assert!(p.ask_candidates("あ", None).unwrap());
         assert_eq!(p.view("あ").making, [1]);
         p.refuse_candidates("あ", "止めた".into());
-        // The one in hand stays too; the voice in use keeps the words it was made from.
+        // The one in hand stays too.
         p.hold("あ", 10, false).unwrap();
         assert!(p.ask_candidates("あ", Some(21)).unwrap());
         assert_eq!(p.view("あ").making, [0]);
-        p.update("あ", Some("低い声".into()), None, None, None, None).unwrap();
-        p.fix("あ", 10).unwrap();
-        assert_eq!(p.view("あ").made_from.as_deref(), Some("若い女性の声"));
         std::fs::remove_dir_all(dir).unwrap();
     }
 
