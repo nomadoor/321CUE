@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 pub const DEFAULT_SAMPLE: &str = "こんにちは。今日はいい天気ですね。少し歩いて、駅前のカフェまで行ってみませんか。";
-pub const CANDIDATES: u32 = 4;
+pub const CANDIDATES: u64 = 4;
 
 pub fn valid_name(name: &str) -> bool {
     !name.trim().is_empty()
@@ -27,6 +27,8 @@ pub fn valid_name(name: &str) -> bool {
 pub struct Candidate {
     pub seed: u64,
     pub url: String,
+    /// Kept where it is when the others are drawn again.
+    pub held: bool,
 }
 
 #[derive(Serialize)]
@@ -43,7 +45,9 @@ pub struct PersonaView {
     /// How long the fixed voice is, in seconds.
     pub voice_seconds: Option<f64>,
     pub candidates: Vec<Candidate>,
-    pub generating: u32,
+    pub generating: usize,
+    /// The places (0 to 3) whose voices are being made; a voice's place is the last digit of its seed.
+    pub making: Vec<u64>,
     pub error: Option<String>,
     /// The model chosen for this persona, if any.
     pub model: Option<String>,
@@ -91,7 +95,8 @@ fn plain_file(f: &str) -> bool {
 
 pub struct Personas {
     pub dir: PathBuf,
-    busy: Mutex<HashMap<String, u32>>,
+    /// The places being drawn for each persona.
+    busy: Mutex<HashMap<String, Vec<u64>>>,
     errors: Mutex<HashMap<String, String>>,
 }
 
@@ -213,7 +218,7 @@ impl Personas {
 
     /// Whether candidates are being made for any persona (the server's model must stay).
     pub fn generating(&self) -> bool {
-        self.busy.lock().unwrap().values().any(|n| *n > 0)
+        self.busy.lock().unwrap().values().any(|n| !n.is_empty())
     }
 
     fn file(&self, name: &str) -> PathBuf {
@@ -256,20 +261,8 @@ impl Personas {
                 Some(format!("/personas/{r}?v={t}"))
             }
         });
-        let mut found: Vec<(Option<std::time::SystemTime>, Candidate)> = std::fs::read_dir(self.cand_dir(name))
-            .map(|rd| {
-                rd.flatten()
-                    .filter_map(|f| {
-                        let n = f.file_name().to_str()?.to_string();
-                        let seed: u64 = n.strip_suffix(".wav")?.parse().ok()?;
-                        let t = f.metadata().and_then(|m| m.modified()).ok();
-                        Some((t, Candidate { seed, url: format!("/personas/{name}.candidates/{n}") }))
-                    })
-                    .collect()
-            })
-            .unwrap_or_default();
-        found.sort_by_key(|(t, _)| *t);
-        let candidates = found.into_iter().map(|(_, c)| c).collect();
+        let candidates = self.candidates(name, &v);
+        let making = self.busy.lock().unwrap().get(name).cloned().unwrap_or_default();
         let image_url = v["image"].as_str().and_then(|id| self.image_url(id));
         PersonaView {
             name: name.to_string(),
@@ -280,7 +273,8 @@ impl Personas {
             voice_seconds: v["ref_wav"].as_str().filter(|r| !Path::new(r).is_absolute()).and_then(|r| crate::backend::wav_file_seconds(&self.dir.join(r))),
             voice_url,
             candidates,
-            generating: *self.busy.lock().unwrap().get(name).unwrap_or(&0),
+            generating: making.len(),
+            making,
             error: self.errors.lock().unwrap().get(name).cloned(),
             model: v["model"].as_str().filter(|m| !m.is_empty()).map(String::from),
             image: if image_url.is_some() { v["image"].as_str().map(String::from) } else { None },
@@ -290,6 +284,44 @@ impl Personas {
             changed: crate::library::changed(&self.file(name)),
             free: v["free"].as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect()).unwrap_or_default(),
         }
+    }
+
+    /// The voice in each of the four places: the one chosen or held, else the newest.
+    fn candidates(&self, name: &str, v: &Value) -> Vec<Candidate> {
+        let held: Vec<u64> = v["held"].as_array().map(|a| a.iter().filter_map(Value::as_u64).collect()).unwrap_or_default();
+        let chosen = v["ref_from_candidate"].as_u64();
+        let mut found: Vec<_> = std::fs::read_dir(self.cand_dir(name))
+            .into_iter()
+            .flat_map(|rd| rd.flatten())
+            .filter_map(|f| {
+                let seed: u64 = f.file_name().to_str()?.strip_suffix(".wav")?.parse().ok()?;
+                let kept = chosen == Some(seed) || held.contains(&seed);
+                Some((seed % 10, kept, f.metadata().and_then(|m| m.modified()).ok(), seed))
+            })
+            .collect();
+        found.sort();
+        let mut at: std::collections::BTreeMap<u64, u64> = Default::default();
+        for (place, _, _, seed) in found {
+            at.insert(place, seed);
+        }
+        at.into_values()
+            .map(|seed| Candidate { seed, url: format!("/personas/{name}.candidates/{seed}.wav"), held: held.contains(&seed) })
+            .collect()
+    }
+
+    /// Keep a candidate where it is, or let it go, when the others are drawn again.
+    pub fn hold(&self, name: &str, seed: u64, on: bool) -> Result<()> {
+        let p = self.file(name);
+        let mut v = read_json(&p);
+        let mut held: Vec<u64> = self.candidates(name, &v).iter().filter(|c| c.held && c.seed != seed).map(|c| c.seed).collect();
+        if on {
+            if !self.cand_dir(name).join(format!("{seed}.wav")).is_file() {
+                bail!("候補が見つからない");
+            }
+            held.push(seed);
+        }
+        v["held"] = json!(held);
+        write_json(&p, &v)
     }
 
     pub fn create(&self, name: &str) -> Result<()> {
@@ -390,7 +422,7 @@ impl Personas {
         write_json(&p, &v)
     }
 
-    /// Generate candidate voices from the description, one after another.
+    /// Generate candidate voices from the description, one for each place asked for.
     pub fn start_candidates(
         self: &Arc<Self>,
         name: &str,
@@ -411,7 +443,7 @@ impl Personas {
             .unwrap_or(0);
         let on_change = Arc::new(on_change);
         // All at once: the server batches them, so four take about as long as one.
-        for k in 0..CANDIDATES as u64 {
+        for k in self.busy.lock().unwrap().get(name).cloned().unwrap_or_default() {
             let (me, name, dir, backend, on_change) =
                 (self.clone(), name.to_string(), dir.clone(), backend.clone(), on_change.clone());
             let req = Request {
@@ -426,15 +458,26 @@ impl Personas {
             tokio::spawn(async move {
                 let seed = base * 10 + k;
                 match backend.generate(&req, seed).await {
-                    Ok(wav) => {
-                        let _ = std::fs::write(dir.join(format!("{seed}.wav")), wav);
-                    }
+                    // The one that was in its place goes only once the new one is there.
+                    Ok(wav) => match std::fs::write(dir.join(format!("{seed}.wav")), wav) {
+                        Ok(()) => {
+                            for f in std::fs::read_dir(&dir).into_iter().flat_map(|rd| rd.flatten()) {
+                                let old = f.file_name().to_str().and_then(|n| n.strip_suffix(".wav")?.parse::<u64>().ok());
+                                if old.is_some_and(|o| o != seed && o % 10 == k) {
+                                    let _ = std::fs::remove_file(f.path());
+                                }
+                            }
+                        }
+                        Err(e) => {
+                            me.errors.lock().unwrap().insert(name.clone(), e.to_string());
+                        }
+                    },
                     Err(e) => {
                         me.errors.lock().unwrap().insert(name.clone(), format!("{e:#}"));
                     }
                 }
                 if let Some(n) = me.busy.lock().unwrap().get_mut(&name) {
-                    *n = n.saturating_sub(1);
+                    n.retain(|x| *x != k);
                 }
                 on_change();
             });
@@ -442,16 +485,24 @@ impl Personas {
     }
 
     /// Marks candidates as being made, from the press on: the model may have to be fetched first.
+    /// The ones held, and the one that is the voice now, stay where they are.
     /// False when they are being made already.
     pub fn ask_candidates(&self, name: &str) -> Result<bool> {
-        if read_json(&self.file(name))["voice_caption"].as_str().unwrap_or_default().trim().is_empty() {
+        let v = read_json(&self.file(name));
+        if v["voice_caption"].as_str().unwrap_or_default().trim().is_empty() {
             bail!("先に声の説明を書く");
         }
         let mut b = self.busy.lock().unwrap();
-        if b.get(name).copied().unwrap_or(0) > 0 {
+        if b.get(name).is_some_and(|n| !n.is_empty()) {
             return Ok(false);
         }
-        b.insert(name.to_string(), CANDIDATES);
+        let chosen = v["ref_from_candidate"].as_u64();
+        let kept: Vec<u64> = self.candidates(name, &v).iter().filter(|c| c.held || chosen == Some(c.seed)).map(|c| c.seed % 10).collect();
+        let places: Vec<u64> = (0..CANDIDATES).filter(|k| !kept.contains(k)).collect();
+        if places.is_empty() {
+            bail!("4つとも残すようになっている。どれかの保留を外す");
+        }
+        b.insert(name.to_string(), places);
         self.errors.lock().unwrap().remove(name);
         Ok(true)
     }
@@ -470,7 +521,7 @@ impl Personas {
         if self.exists(new) {
             bail!("「{new}」はもういる");
         }
-        if *self.busy.lock().unwrap().get(old).unwrap_or(&0) > 0 {
+        if self.busy.lock().unwrap().get(old).is_some_and(|n| !n.is_empty()) {
             bail!("候補を作っている途中なので、終わってから変える");
         }
         let mut v = read_json(&self.file(old));
@@ -612,6 +663,38 @@ mod tests {
         assert!(p.remove_image("faces/boy.svg").is_err());
         p.unfix("あいこ").unwrap();
         assert_eq!(p.view("あいこ").voice_url, None);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn held_and_chosen_candidates_stay_when_the_others_are_drawn_again() {
+        let dir = std::env::temp_dir().join(format!("321cue-hold-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let p = Personas::new(dir.clone());
+        p.create("あ").unwrap();
+        assert!(p.ask_candidates("あ").is_err(), "no description yet");
+        p.update("あ", Some("若い女性の声".into()), None, None, None, None).unwrap();
+        std::fs::create_dir_all(p.cand_dir("あ")).unwrap();
+        for seed in [10, 11, 12, 13] {
+            std::fs::write(p.cand_dir("あ").join(format!("{seed}.wav")), b"RIFF").unwrap();
+        }
+        p.hold("あ", 11, true).unwrap();
+        p.fix("あ", 13).unwrap();
+        assert!(p.hold("あ", 99, true).is_err());
+        assert!(p.ask_candidates("あ").unwrap());
+        assert_eq!(p.view("あ").making, [0, 2]);
+        assert!(!p.ask_candidates("あ").unwrap(), "being made already");
+        p.refuse_candidates("あ", "止めた".into());
+        // The held one keeps its place though a newer one is there.
+        std::fs::write(p.cand_dir("あ").join("21.wav"), b"RIFF").unwrap();
+        assert_eq!(p.view("あ").candidates.iter().map(|c| (c.seed, c.held)).collect::<Vec<_>>(), [(10, false), (11, true), (12, false), (13, false)]);
+        p.hold("あ", 10, true).unwrap();
+        p.hold("あ", 12, true).unwrap();
+        assert!(p.ask_candidates("あ").is_err(), "nothing left to draw");
+        p.hold("あ", 11, false).unwrap();
+        assert!(p.ask_candidates("あ").unwrap());
+        assert_eq!(p.view("あ").making, [1]);
         std::fs::remove_dir_all(dir).unwrap();
     }
 

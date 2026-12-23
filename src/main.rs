@@ -293,6 +293,7 @@ async fn run(args: Args, window: Option<window::Handle>) -> anyhow::Result<()> {
         .route("/api/personas/{name}", get(persona_get).patch(persona_update).delete(persona_delete))
         .route("/api/personas/{name}/candidates", post(persona_candidates).delete(persona_clear))
         .route("/api/personas/{name}/fix", post(persona_fix))
+        .route("/api/personas/{name}/hold", post(persona_hold))
         .route("/api/personas/{name}/try", post(persona_trial))
         .route("/api/personas/{name}/trials", post(persona_trials))
         .route("/api/personas/{name}/unfix", post(persona_unfix))
@@ -1021,6 +1022,21 @@ async fn persona_fix(State(h): State<App>, Path(name): Path<String>, Json(b): Js
     if let Err(r) = check_name(&name) { return r; }
     match e.personas.fix(&name, b.seed) {
         Ok(()) => { e.personas_changed(); StatusCode::NO_CONTENT.into_response() }
+        Err(err) => fail(StatusCode::BAD_REQUEST, format!("{err:#}")),
+    }
+}
+
+#[derive(Deserialize)]
+struct HoldBody {
+    seed: u64,
+    on: bool,
+}
+
+async fn persona_hold(State(h): State<App>, Path(name): Path<String>, Json(b): Json<HoldBody>) -> Response {
+    let e = h.cur();
+    if let Err(r) = check_name(&name) { return r; }
+    match e.personas.hold(&name, b.seed, b.on) {
+        Ok(()) => { let _ = e.changed.send(()); StatusCode::NO_CONTENT.into_response() }
         Err(err) => fail(StatusCode::BAD_REQUEST, format!("{err:#}")),
     }
 }
