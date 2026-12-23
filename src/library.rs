@@ -9,7 +9,7 @@ const MAX_DEPTH: usize = 6;
 const MAX_FILES: usize = 5000;
 
 fn skip_dir(name: &str) -> bool {
-    name.starts_with('.') || name.ends_with(".takes") || name == "node_modules" || name == "target"
+    name.starts_with('.') || name.ends_with(".takes") || name.ends_with(".media") || name == "node_modules" || name == "target"
 }
 
 /// Every script (.txt) under `root`, as paths relative to it with `/`, sorted.
@@ -243,6 +243,8 @@ mod tests {
         std::fs::write(root.join("カフェ/第1話.txt"), "# 店\n@あいこ いらっしゃいませ\n").unwrap();
         std::fs::write(root.join("カフェ/第1話.takes/abc/x.txt"), "").unwrap();
         std::fs::write(root.join("メモ.txt"), "@みけ やあ\n").unwrap();
+        std::fs::create_dir_all(root.join("メモ.media")).unwrap();
+        assert_eq!(dirs(&root), vec!["カフェ".to_string()]);
         assert_eq!(list(&root), vec!["カフェ/第1話.txt".to_string(), "メモ.txt".to_string()]);
         assert_eq!(resolve(&root, "カフェ/第2話").unwrap(), root.join("カフェ/第2話.txt"));
         assert!(resolve(&root, "../外").is_err());
