@@ -14,6 +14,7 @@ state() { api GET /api/state | python3 -c "import json,sys; s=json.load(sys.stdi
 shot() { screencapture -x "$shown/$1.png"; }
 up() { pgrep -xq 321cue && echo up || echo gone; }
 until_is() { for _ in $(seq "$1"); do [ "$($2)" = "$3" ] && return; sleep 1; done; }
+making() { state '"yes" if s["lines_generating"] else "no"'; }
 answers() { curl -s -m 2 -o /dev/null "$url/" && echo yes || echo no; }
 quit() { osascript -e 'tell application id "com.nomadoor.321cue" to quit' 2>&1; }
 
@@ -32,7 +33,7 @@ if a[1] == "click" {
     let all = TISCreateInputSourceList(nil, true).takeRetainedValue() as! [TISInputSource]
     for s in all {
         let id = Unmanaged<CFString>.fromOpaque(TISGetInputSourceProperty(s, kTISPropertyInputSourceID)).takeUnretainedValue() as String
-        if id.hasPrefix(a[2]) { print(id, TISEnableInputSource(s), TISSelectInputSource(s)) }
+        if id == a[2] { print(id, TISEnableInputSource(s), TISSelectInputSource(s)) }
     }
 }
 S
@@ -40,7 +41,7 @@ hand="$shown/../hand"; swiftc -o "$hand" "$shown/../hand.swift" 2>&1 | grep erro
 key() { osascript -e "tell application \"System Events\" to $1" 2>&1; sleep "${2:-0.6}"; }
 script() { cat ~/321CUE/*.txt; }
 japanese=com.apple.inputmethod.Kotoeri.RomajiTyping
-"$hand" ime $japanese; sleep 3; "$hand" ime com.apple.keylayout.ABC; "$hand" ime com.apple.keylayout.US
+"$hand" ime $japanese; "$hand" ime $japanese.Japanese; sleep 3; "$hand" ime com.apple.keylayout.ABC; "$hand" ime com.apple.keylayout.US
 
 open "$app"; until_is 60 answers yes; sleep 5
 ok "it opens" "$(answers)" yes
@@ -67,13 +68,15 @@ if [ -n "${LINE:-}" ]; then
   echo "copied: $(pbpaste)"; case "$(pbpaste)" in *abc*) ok copy yes yes;; *) ok copy no yes;; esac
   key 'key code 124'; key 'keystroke "v" using command down' 1; shot 6-pasted
   key 'keystroke "z" using command down' 1; shot 7-undone
-  "$hand" ime $japanese.Japanese; sleep 2; "$hand" click $LINE; sleep 1; key 'key code 124 using command down'
+  "$hand" ime $japanese.Japanese; sleep 2
   key 'key code 124'; before=$(script | wc -l)
   key 'keystroke "nihongo"' 1; shot 8-converting; key 'keystroke " "' 1; shot 9-candidates
   key 'key code 36' 1; shot 10-settled
+  # Settled without choosing among candidates, too.
+  key 'keystroke "desu"' 1; key 'key code 36' 1; shot 11-settled-kana
   quit; until_is 15 up gone; ok "it ends with a line being written" "$(up)" gone
   ok "no line is added by the settling Enter" "$(script | wc -l)" "$before"
-  case "$(script)" in *日本語*) ok "the line is kept" yes yes;; *) ok "the line is kept" no yes;; esac
+  case "$(script)" in *日本語です*) ok "the line is kept" yes yes;; *) ok "the line is kept" no yes;; esac
   script
 fi
 echo "== voices"
@@ -83,16 +86,16 @@ api POST /api/generate '{}'; echo
 began=$(date +%s)
 for _ in $(seq 120); do
   now=$(state '(s["lines_waiting"], s["lines_generating"], (s["health"] or {}).get("detail"))'); [ "$now" != "${was:-}" ] && echo "$(($(date +%s) - began))s $now"; was=$now
-  [ "$(state 's["lines_generating"]')" = 1 ] && break; sleep 1
+  [ "$(making)" = yes ] && break; sleep 1
 done
-if [ "$(state 's["lines_generating"]')" != 1 ]; then
+if [ "$(making)" != yes ]; then
   # GitHub's Mac has only a borrowed GPU: when the engine cannot use it, its voices are made without one.
   grep -m1 -n . ~/.local/share/321cue/speech.log; grep -niE 'error|fail|assert|device|abort' ~/.local/share/321cue/speech.log | head -20
   engine=$(ls -d ~/.local/share/321cue/engines/speech-*/); "$engine/speech" devices
   mv "$engine/speech" "$engine/speech.real"
   printf '#!/bin/sh\nd=$(dirname "$0")\nif [ "$1" = worker ]; then exec "$d/speech.real" "$@" --device CPU; fi\nexec "$d/speech.real" "$@"\n' > "$engine/speech"; chmod +x "$engine/speech"
   api POST /api/generate '{}'; echo; began=$(date +%s)
-  until_generating() { state 's["lines_generating"]'; }; until_is 120 until_generating 1
+  until_is 120 making yes
 fi
 quit; sleep 2; shot 3-asked
 key 'key code 53' 2
