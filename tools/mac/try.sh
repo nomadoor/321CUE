@@ -17,12 +17,6 @@ until_is() { for _ in $(seq "$1"); do [ "$($2)" = "$3" ] && return; sleep 1; don
 answers() { curl -s -m 2 -o /dev/null "$url/" && echo yes || echo no; }
 quit() { osascript -e 'tell application id "com.nomadoor.321cue" to quit' 2>&1; }
 
-open "$app"; until_is 60 answers yes; sleep 5
-ok "it opens" "$(answers)" yes
-shot 1-opened
-osascript -e 'tell application "System Events" to tell process "321cue" to get {name, position, size} of windows' -e 'tell application "System Events" to tell process "321cue" to get name of menu bar items of menu bar 1' 2>&1
-ls -R ~/321CUE | head -20
-
 # A hand for the mouse and the choice of keyboard.
 cat > "$shown/../hand.swift" <<'S'
 import Carbon
@@ -45,6 +39,15 @@ S
 hand="$shown/../hand"; swiftc -o "$hand" "$shown/../hand.swift" 2>&1 | grep error
 key() { osascript -e "tell application \"System Events\" to $1" 2>&1; sleep "${2:-0.6}"; }
 script() { cat ~/321CUE/*.txt; }
+japanese=com.apple.inputmethod.Kotoeri.RomajiTyping
+"$hand" ime $japanese; sleep 3; "$hand" ime com.apple.keylayout.ABC; "$hand" ime com.apple.keylayout.US
+
+open "$app"; until_is 60 answers yes; sleep 5
+ok "it opens" "$(answers)" yes
+shot 1-opened
+osascript -e 'tell application "System Events" to tell process "321cue" to get {name, position, size} of windows' -e 'tell application "System Events" to tell process "321cue" to get name of menu bar items of menu bar 1' 2>&1
+ls -R ~/321CUE | head -20
+
 
 echo "== a folder is chosen"
 api POST /api/pick-folder "{\"start\":\"$HOME\"}" > "$shown/../picked" & sleep 4; shot 2-folder; key 'key code 36' 1; wait $!
@@ -64,7 +67,7 @@ if [ -n "${LINE:-}" ]; then
   echo "copied: $(pbpaste)"; case "$(pbpaste)" in *abc*) ok copy yes yes;; *) ok copy no yes;; esac
   key 'key code 124'; key 'keystroke "v" using command down' 1; shot 6-pasted
   key 'keystroke "z" using command down' 1; shot 7-undone
-  "$hand" ime com.apple.inputmethod.Kotoeri.RomajiTyping; sleep 2
+  "$hand" ime $japanese.Japanese; sleep 2; "$hand" click $LINE; sleep 1; key 'key code 124 using command down'
   key 'key code 124'; before=$(script | wc -l)
   key 'keystroke "nihongo"' 1; shot 8-converting; key 'keystroke " "' 1; shot 9-candidates
   key 'key code 36' 1; shot 10-settled
