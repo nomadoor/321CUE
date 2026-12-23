@@ -532,28 +532,24 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
 .words-open:hover { color: var(--fg); }
 .words-open .ic { width: 14px; height: 14px; transition: transform .15s; }
 .words-open.open .ic { transform: rotate(90deg); }
-/* The voice in use, in a place of its own above the ways to have another. */
-.voice-now { display: flex; align-items: center; gap: 12px; height: 40px; margin-bottom: 16px; }
-.voice-now .cand { width: 168px; flex-shrink: 0; }
-.voice-now .note { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* Two ways: the tab in front is one surface with all that it changes. */
-.tabs { display: flex; }
-.tabs button { height: 36px; padding: 0 16px; border-radius: 10px 10px 0 0; font-size: 13px; color: var(--sub); white-space: nowrap; }
-.tabs button:hover { color: var(--fg); }
-.tabs button.on { background: var(--seg); color: var(--fg); font-weight: 600; }
-.way:not([hidden]) { display: flex; flex-direction: column; min-height: 244px; padding: 12px; background: var(--seg); border-radius: 0 12px 12px 12px; }
-.way .from { background: var(--page); }
-#p-by-audio { border-radius: 12px; }
-#p-by-audio .from { flex: 1; }
-.way .cand { background: var(--page); }
-.way .cand:not(.none):not(.sel):hover { background: var(--side); }
-.way .cand.none { background: none; }
-.way .pk-inline { background: var(--page); }
-.way .pk-inline .pk-head { background: var(--page); }
+/* The voice in use belongs to the persona, with its face and name. */
+.voice-now { display: flex; align-items: center; gap: 10px; height: 28px; font-size: 12px; color: var(--sub); }
+.voice-now .cand, .voice-now .cand:hover { height: 100%; background: none; }
+.voice-now .cand .hear { padding: 0; }
+.voice-now .wave { flex: none; width: 64px; }
+.voice-now .cand:hover .wave i { opacity: .7; }
+/* A recording takes one line; the whole of it takes the drop. */
+.from-file { display: flex; align-items: center; gap: 8px; height: 48px; padding: 0 8px 0 14px; border-radius: 12px; background: var(--seg); transition: background .15s; }
+.from-file.over { background: var(--fill); }
+.from-file.busy .from-say { animation: pulse 1.2s ease-in-out infinite; }
+.from-file .from-say { padding: 0; white-space: nowrap; text-overflow: ellipsis; line-height: 48px; }
+.from-file .note { margin: 0 8px 0 0; white-space: nowrap; }
+.from-file .make { height: 32px; padding: 0 14px; flex-shrink: 0; }
+.from-file .make.again { background: var(--mark); }
+.from-file .make.quiet { background: none; color: var(--sub); }
+.from-file .make.quiet:hover { color: var(--fg); }
 /* What the voice is had from, the button that has it in the same box: words, or a recording. */
-.from { display: flex; flex-direction: column; height: 132px; border-radius: 12px; background: var(--seg); transition: background .15s; }
-.from.over { background: var(--fill); }
-.from.busy .from-say { animation: pulse 1.2s ease-in-out infinite; }
+.from { position: relative; display: flex; flex-direction: column; height: 132px; border-radius: 12px; background: var(--seg); transition: background .15s; }
 .from-say { flex: 1; min-height: 0; overflow: hidden; padding: 12px 14px; font-size: 14px; line-height: 1.7; overflow-wrap: anywhere; }
 .from-say.none { color: var(--ghost); }
 .from-foot { display: flex; align-items: center; gap: 8px; padding: 0 8px 8px 14px; }
@@ -561,23 +557,23 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
 .from .words-open { margin-left: -5px; }
 .from .make { height: 32px; padding: 0 14px; }
 .from .make.again { background: var(--mark); }
-.from .make.quiet { background: none; color: var(--sub); }
-.from .make.quiet:hover { color: var(--fg); }
-.p-end { display: flex; align-items: center; justify-content: flex-end; gap: 12px; margin-top: 8px; height: 32px; }
+.p-end { margin-bottom: 20px; display: flex; align-items: center; justify-content: flex-end; gap: 12px; margin-top: 8px; height: 32px; }
 .p-changes { font-size: 12px; color: var(--sub); }
-.p-end .make:not([hidden]) { height: 32px; padding: 0 14px; }
+.p-end .err, .p-end .prep:not([hidden]) { flex: 1; min-width: 0; }
+.p-end .err { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; line-height: 1.3; }
+.p-end .make:not([hidden]) { flex-shrink: 0; height: 32px; padding: 0 14px; }
 .p-sec .err:not(:empty) { font-size: 12px; }
-/* Under the description, the words to build it from: the acting window's picker, laid in the page. */
-.pk-inline { margin-top: 10px; background: var(--side); border-radius: 12px; padding: 10px 0 6px; font-feature-settings: "palt"; letter-spacing: .02em; }
+/* Over what is under the description, the words to build it from: the acting window's picker. */
+.pk-inline { position: absolute; z-index: 20; top: calc(100% + 6px); left: 0; right: 0; box-shadow: var(--float); background: var(--raise); border-radius: 12px; padding: 10px 0 6px; font-feature-settings: "palt"; letter-spacing: .02em; }
 .pk-inline .pk-search input { background: transparent; padding: 0; margin: 0; height: 26px; font-size: 13px; border: 0; outline: 0; flex: 1; min-width: 0; color: var(--fg); }
-.pk-inline .pk-search { background: var(--raise); }
+.pk-inline .pk-search { background: var(--seg); }
 .pk-inline .pk-search input::placeholder { color: var(--ghost); }
 .pk-inline .pk-body { height: 224px; }
-.pk-inline .pk-head { background: var(--side); }
+.pk-inline .pk-head { background: var(--raise); }
 .pk-inline .pk-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .pk-inline .pk-item { font-size: 13px; height: 28px; }
 .pk-inline .pk-item:hover { background: var(--fill); }
-.pk-inline .pk-tab.on { background: var(--raise); }
+.pk-inline .pk-tab.on { background: var(--seg); }
 .pk-inline .pk-item.cur { font-weight: 700; color: var(--fg); background: var(--fill); }
 .make { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 16px; border-radius: 9px; background: var(--fg); color: var(--page); font-size: 13px; font-weight: 600; }
 .make .ic { width: 15px; height: 15px; }
@@ -597,7 +593,6 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
 .cand .hold .ic { width: 15px; height: 15px; }
 .cand .hold:hover, .cand .hold.on { color: var(--fg); }
 .cand .hold.on .ic { fill: currentColor; }
-.cand .in-use { padding: 0 12px 0 8px; font-size: 11px; font-weight: 600; white-space: nowrap; }
 .cand.sel, .cand.sel:hover { background: var(--fg); color: var(--page); }
 .cand.sel .wave i:not(.past) { opacity: .5; }
 .cand.sel .hold { color: var(--mute); }

@@ -300,28 +300,16 @@ function paintPerson(fillInputs) {
   paintNow(p);
   // reference voice
   const why = INPUT_WHY(info);
-  // The voice is heard in the trial lines; here only why none can be made, if so.
-  $("p-ref-note").textContent = why || "";
   // caption
   const capOff = !!(info && !inputs.voice_caption);
-  // Two ways to have a voice, one at a time: made from words, or taken from a recording. It opens
-  // on the one the voice in use came from; a model that takes no words has only the other.
+  // Two ways to have a voice, both in sight: made from words, or taken from a recording.
   const own = !!(p.voice_url && p.voice_file);
-  const how = capOff ? "audio" : personHow.get(p.name) || (own ? "audio" : "words");
-  for (const b of $("p-how").children) {
-    b.classList.toggle("on", b.dataset.how === how);
-    b.setAttribute("aria-selected", b.dataset.how === how);
-    const off = b.dataset.how === "words" && capOff;
-    b.toggleAttribute("aria-disabled", off);
-    if (off) b.dataset.tip = "このモデルでは、声の特徴から声を作れません"; else delete b.dataset.tip;
-  }
-  $("p-by-words").hidden = how !== "words";
-  $("p-by-audio").hidden = how !== "audio";
   $("p-own-name").textContent = own ? `${p.voice_file}${p.voice_seconds ? `　${p.voice_seconds.toFixed(1)}秒` : ""}` : "音声ファイルをここにドロップ";
   $("p-own-name").classList.toggle("none", !own);
   $("p-own-swap").innerHTML = own ? "差し替える" : `${svg("upload")}ファイルを選択`;
   $("p-own-swap").classList.toggle("again", own);
   $("p-own-drop").hidden = !own;
+  $("p-own-note").hidden = own;
   $("p-caption").disabled = capOff;
   if (fillInputs) {
     $("p-caption").value = p.voice_caption;
@@ -338,12 +326,13 @@ function paintPerson(fillInputs) {
   const lines = p.used.reduce((n, x) => n + x.lines, 0);
   $("p-decide").hidden = !other;
   $("p-decide").textContent = p.voice_url ? "この声に変更する" : "この声にする";
-  $("p-changes").textContent = other && lines ? `台本${p.used.length}本の${lines}行が、この声に変更されます` : "";
+  $("p-changes").textContent = other && lines && !makeError ? `台本${p.used.length}本の${lines}行が、この声に変更されます` : "";
   paintPrep($("p-prep"), h);
   $("p-model-state").textContent = !h || h.preparing || !can(chosen) ? "" : h.loaded === chosen ? "読み込み済み" : "声を作るときに読み込みます";
   const refused = (persona(p.name) || {}).refused;
-  $("p-error").textContent = p.error || makeError;
-  $("p-refused").textContent = refused ? `このモデルでは、この声を使えませんでした（${refused}）` : "";
+  // One line for why there is no voice, in the row kept for it.
+  $("p-error").textContent = makeError || (other || (h && h.preparing) ? "" : p.error || (refused ? `このモデルでは、この声を使えませんでした（${refused}）` : capOff ? "このモデルでは、声の特徴から声を作れません" : why || ""));
+  $("p-error").title = $("p-error").textContent;
   // parameters the model declares
   const pb = $("p-params");
   const holding = !!pb.querySelector(".fld.dragging, .fld.editing");
@@ -425,7 +414,7 @@ function paintMake() {
   const again = p.candidates.length > 0 && !p.error && (p.drawn_from === null || p.drawn_from.trim() === $("p-caption").value.trim());
   $("p-make").innerHTML = again ? `${svg("shuffle")}シャッフル` : `${svg("sparkles")}声を作る`;
   $("p-make").classList.toggle("again", again);
-  $("p-make").disabled = p.generating > 0 || p.candidates.filter(c => c.seed !== p.chosen && (c.held || c.seed === picked(p))).length === 4;
+  $("p-make").disabled = $("p-caption").disabled || p.generating > 0 || p.candidates.filter(c => c.seed !== p.chosen && (c.held || c.seed === picked(p))).length === 4;
 }
 // The candidate in hand: the one pressed, till it is made the voice.
 function picked(p) {
@@ -433,15 +422,13 @@ function picked(p) {
 }
 // The voice in use has a place of its own, whichever way it was had; the four are only for candidates.
 function paintNow(p) {
-  const box = $("p-now"), key = JSON.stringify([p.name, p.voice_url, p.voice_file]);
+  const box = $("p-now"), key = JSON.stringify([p.name, p.voice_url]);
   if (box.dataset.key === key) return;
   box.dataset.key = key;
   box.textContent = "";
-  if (!p.voice_url) { box.append(el("span", "note", "声はまだありません")); return; }
+  if (!p.voice_url) { box.append(el("span", "", "声はまだありません")); return; }
   const d = voiceCell(p.voice_url, "採用中の声");
-  d.append(el("span", "in-use", "採用中"));
-  box.append(d);
-  if (p.voice_file) box.append(el("span", "note", p.voice_file));
+  box.append(d, el("span", "", "採用中の声"));
 }
 // One voice to be heard: resting on it plays it.
 function voiceCell(url, label) {
@@ -473,7 +460,7 @@ function paintCandidates(p, h) {
       const d = voiceCell(c.url, `候補${k + 1}`);
       box.append(d);
       d.dataset.seed = c.seed;
-      d.querySelector(".hear").onclick = () => { pick = c.seed; paintPerson(false); };
+      d.querySelector(".hear").onclick = () => { pick = c.seed; makeError = ""; paintPerson(false); };
       const hold = el("button", "hold" + (c.held ? " on" : ""));
       hold.innerHTML = svg("pin");
       hold.dataset.tip = "保留";
@@ -788,20 +775,17 @@ function markVoiceWords() {
 }
 candidatePicker($("p-words"), "voice", "声の言葉", c => { if (person && !$("p-caption").disabled) { toggleCaptionWord(c.label); markVoiceWords(); } }, null, null,
   { inline: true, onFree: q => { if (person) { toggleCaptionWord(q); markVoiceWords(); } }, onCancel: () => document.activeElement.blur() }).then(markVoiceWords);
-$("p-caption").addEventListener("input", () => { markVoiceWords(); makeError = ""; if (person) { $("p-error").textContent = person.error || ""; paintMake(); } });
-const personHow = new Map();
-for (const b of $("p-how").children) b.onclick = () => {
-  if (!person || b.hasAttribute("aria-disabled")) return;
-  personHow.set(person.name, b.dataset.how);
-  paintPerson(false);
-};
-// The words are help for when nothing comes to mind: shut until asked for, opened in place.
-$("p-words-open").onclick = () => {
+$("p-caption").addEventListener("input", () => { markVoiceWords(); makeError = ""; if (person) paintPerson(false); });
+function openWords(on) {
   const w = $("p-words");
-  w.hidden = !w.hidden;
-  $("p-words-open").classList.toggle("open", !w.hidden);
-  if (!w.hidden) { markVoiceWords(); const pb = w.querySelector(".pk-body"); if (pb) pb.dispatchEvent(new Event("scroll")); }
-};
+  w.hidden = !on;
+  $("p-words-open").classList.toggle("open", on);
+  $("p-words-open").setAttribute("aria-expanded", on);
+  if (on) { markVoiceWords(); const pb = w.querySelector(".pk-body"); if (pb) pb.dispatchEvent(new Event("scroll")); }
+}
+$("p-words-open").onclick = () => openWords($("p-words").hidden);
+// It lies over what is under the box, so nothing moves; a press elsewhere puts it away.
+document.addEventListener("mousedown", e => { if (!$("p-words").hidden && !e.target.closest("#p-words, #p-caption, #p-words-open")) openWords(false); });
 // A recording brought in: whatever the browser can play (wav, mp3, m4a, a video's sound…) is
 // turned into a plain wav here, one channel, at most the 120 seconds Irodori takes.
 const OWN_MAX_SECONDS = 120;
