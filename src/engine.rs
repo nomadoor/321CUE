@@ -781,8 +781,8 @@ impl Engine {
         Ok(())
     }
 
-    /// `voice`: another voice than its own, for a candidate to be heard in the same lines.
-    fn persona(&self, g: &mut Inner, name: &str, voice: Option<PathBuf>) -> Result<(Option<String>, Option<String>, Option<String>, Value, Option<String>), String> {
+    /// `voice`: another voice than its own, with its model, for a candidate to be heard in the same lines.
+    fn persona(&self, g: &mut Inner, name: &str, voice: Option<(PathBuf, Option<String>)>) -> Result<(Option<String>, Option<String>, Option<String>, Value, Option<String>), String> {
         let p = self.personas.dir.join(format!("{name}.json"));
         let bytes = match std::fs::read(&p) {
             Ok(b) => b,
@@ -791,6 +791,7 @@ impl Engine {
             Err(_) => return Err(format!("ペルソナ「{name}」が見つかりません（{}）", p.display())),
         };
         let v: Value = serde_json::from_slice(&bytes).map_err(|e| format!("ペルソナ「{name}」のファイルを読み込めません: {e}"))?;
+        let (voice, voice_model) = voice.unzip();
         let ref_wav = voice.or_else(|| v["ref_wav"].as_str().map(|s| self.personas.dir.join(s)));
         let ref_sha = match &ref_wav {
             None => None,
@@ -817,7 +818,7 @@ impl Engine {
             return Err(format!("「{name}」の声が設定されていません。ペルソナのページで設定してください"));
         }
         let params = v.get("params").cloned().unwrap_or(json!({}));
-        let model = v["model"].as_str().filter(|m| !m.is_empty()).map(String::from);
+        let model = voice_model.unwrap_or_else(|| v["model"].as_str().filter(|m| !m.is_empty()).map(String::from));
         Ok((ref_wav.map(|p| p.to_string_lossy().into_owned()), ref_sha, voice_caption, params, model))
     }
 
@@ -827,7 +828,7 @@ impl Engine {
         self.request_in(g, line, None)
     }
 
-    fn request_in(&self, g: &mut Inner, line: &script::Line, voice: Option<PathBuf>) -> Result<(Request, Option<String>), String> {
+    fn request_in(&self, g: &mut Inner, line: &script::Line, voice: Option<(PathBuf, Option<String>)>) -> Result<(Request, Option<String>), String> {
         let name = line.speaker.as_deref().unwrap_or_default();
         if name.is_empty() {
             return Err("話す人がいません".into());
@@ -874,7 +875,7 @@ impl Engine {
         let raw = if direction.is_empty() { format!("@{name} {text}") } else { format!("@{name}({direction}) {text}") };
         let line = script::parse(&raw).into_iter().find(|l| l.speaker.is_some()).ok_or("サンプルセリフを読み取れません")?;
         let voice = match seed {
-            Some(s) => Some(self.personas.candidate_file(name, s).ok_or("候補が見つかりません")?),
+            Some(s) => Some(self.personas.candidate_voice(name, s).ok_or("候補が見つかりません")?),
             None => None,
         };
         let (req, blocked) = {
@@ -920,9 +921,9 @@ impl Engine {
         Ok(url)
     }
 
-    /// The model a persona's voice is made with now, or why it cannot be.
+    /// The model a persona's next candidates are made with, or why they cannot be.
     pub fn persona_model(&self, name: &str) -> Result<String, String> {
-        let chosen = self.personas.view(name).model;
+        let chosen = self.personas.view(name).cast_model;
         let g = self.inner.lock().unwrap();
         match model_for(g.health.as_ref(), &g.failed, name, chosen.as_deref())? {
             (m, None) => Ok(m),

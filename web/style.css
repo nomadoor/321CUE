@@ -355,7 +355,6 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
 /* A voice software's name over its models. */
 .menu .mh { padding: 6px 10px 2px; font-size: 11px; color: var(--sub); }
 .menu .mh:not(:first-child) { margin-top: 4px; }
-.param .pick .by { font-weight: 400; font-size: 12px; color: var(--sub); }
 .submenu { width: 160px; }
 #selbar, #rowbar { display: flex; gap: 2px; padding: 3px; }
 #rowbar[hidden] { display: none; }
@@ -634,13 +633,19 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
 .wave i.past { opacity: 1; }
 .param { display: grid; grid-template-columns: 128px auto auto 1fr; align-items: center; column-gap: 4px; margin-bottom: 6px; font-size: 13px; min-height: 36px; }
 .param > span:first-child { color: var(--sub); }
-.param .pick { grid-column: 2 / -1; justify-self: start; display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 10px 0 12px; border-radius: 8px; background: var(--seg); font-size: 13px; font-weight: 600; color: var(--fg); max-width: 100%; }
-.param .pick .ic { width: 14px; height: 14px; transform: rotate(90deg); color: var(--sub); }
-.param .pick:disabled { color: var(--sub); }
 .param .fld { height: 30px; font-size: 13px; width: 64px; padding: 0 12px; }
 .param .fld-n { justify-items: start; }
 .param .note { grid-column: 2 / -1; margin: 4px 0 0 12px; }
 .param .fld.set .fld-v { font-weight: 700; }
+.p-model-name { grid-column: 2 / -1; margin-left: 12px; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.p-model-name .by, .from-foot .pick .by { margin-left: 8px; font-weight: 400; color: var(--sub); }
+/* The model voices are made with stands by the button that makes them. */
+.from-foot .pick { display: flex; align-items: center; min-width: 0; height: 32px; padding: 0 6px 0 10px; border-radius: 8px; font-size: 12px; color: var(--sub); }
+.from-foot .pick span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.from-foot .pick .ic { width: 14px; height: 14px; flex-shrink: 0; margin-left: 4px; transform: rotate(90deg); }
+.from-foot .pick:hover:not(:disabled) { background: var(--fill); color: var(--fg); }
+.cands .cand[data-model] .wave { margin-bottom: 14px; }
+.cands .cand[data-model]::after { content: attr(data-model); position: absolute; left: 14px; right: 14px; bottom: 7px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10px; opacity: .6; pointer-events: none; }
 /* Trial lines: each can be heard; the acting small above its words. */
 .trial { display: flex; flex-direction: column; gap: 2px; margin: 0 -12px; }
 .trow { position: relative; display: flex; align-items: center; gap: 14px; padding: 10px 12px; border-radius: 10px; overflow: hidden; }

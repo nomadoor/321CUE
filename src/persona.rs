@@ -31,6 +31,8 @@ pub struct Candidate {
     pub held: bool,
     /// The name of the recording it is, if it was brought in and not made from words.
     pub file: Option<String>,
+    /// The model it speaks with. Made the persona's voice, it brings its model with it.
+    pub model: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -49,12 +51,16 @@ pub struct PersonaView {
     pub candidates: Vec<Candidate>,
     /// The description the candidates were last drawn from.
     pub drawn_from: Option<String>,
+    /// And the model they were drawn with.
+    pub drawn_model: Option<String>,
     pub generating: usize,
     /// The places (0 to 3) whose voices are being made; a voice's place is the last digit of its seed.
     pub making: Vec<u64>,
     pub error: Option<String>,
-    /// The model chosen for this persona, if any.
+    /// The model its voice speaks with, if any. It changes only with the voice.
     pub model: Option<String>,
+    /// The model the next candidates are made with.
+    pub cast_model: Option<String>,
     /// Which picture it wears: `faces/…` (shipped) or `images/…` (added), if any.
     pub image: Option<String>,
     /// URL of the portrait, if one was put.
@@ -113,6 +119,15 @@ fn write_json(p: &Path, v: &Value) -> Result<()> {
     std::fs::write(&tmp, serde_json::to_string_pretty(v)? + "\n")?;
     std::fs::rename(tmp, p)?;
     Ok(())
+}
+
+fn model_in(v: &Value) -> Option<String> {
+    v.as_str().filter(|m| !m.is_empty()).map(String::from)
+}
+
+/// The model voices are looked for with: another than its voice's, if one was chosen for that.
+fn cast_model(v: &Value) -> Option<String> {
+    model_in(&v["cast_model"]).or_else(|| model_in(&v["model"]))
 }
 
 fn seconds_now() -> u64 {
@@ -292,10 +307,12 @@ impl Personas {
             voice_url,
             candidates,
             drawn_from: v["drawn_from"].as_str().map(String::from),
+            drawn_model: model_in(&v["drawn_model"]),
             generating: making.len(),
             making,
             error: self.errors.lock().unwrap().get(name).cloned(),
-            model: v["model"].as_str().filter(|m| !m.is_empty()).map(String::from),
+            model: model_in(&v["model"]),
+            cast_model: cast_model(&v),
             image: if image_url.is_some() { v["image"].as_str().map(String::from) } else { None },
             image_url,
             color: v["color"].as_u64().filter(|k| *k < COLORS as u64).map(|k| k as u8),
@@ -330,9 +347,19 @@ impl Personas {
                     url: format!("/personas/{name}.candidates/{seed}.wav"),
                     held: held.contains(&seed),
                     file: v["voices"][seed.to_string()].as_str().map(String::from),
+                    model: model_in(&v["voice_models"][seed.to_string()]).or_else(|| model_in(&v["model"])),
                 }
             })
             .collect()
+    }
+
+    /// Candidates made before their model was kept are the persona's model: written down before that changes.
+    fn note_models(&self, name: &str, v: &mut Value) {
+        for c in self.candidates(name, v) {
+            if let Some(m) = c.model {
+                v["voice_models"][c.seed.to_string()] = json!(m);
+            }
+        }
     }
 
     /// Keep a candidate where it is, or let it go, when the others are drawn again.
@@ -388,7 +415,10 @@ impl Personas {
             }
         }
         if let Some(m) = model {
-            v["model"] = json!(m);
+            // A voice and its model go together: with a voice there, it is for the next candidates.
+            self.note_models(name, &mut v);
+            let at = if v["ref_wav"].is_string() { "cast_model" } else { "model" };
+            v[at] = json!(m);
         }
         if let Some(c) = voice_caption {
             v["voice_caption"] = json!(c);
@@ -407,6 +437,13 @@ impl Personas {
         Some(self.cand_dir(name).join(format!("{seed}.wav"))).filter(|p| p.is_file())
     }
 
+    /// A candidate's file and the model it speaks with.
+    pub fn candidate_voice(&self, name: &str, seed: u64) -> Option<(PathBuf, Option<String>)> {
+        let v = read_json(&self.file(name));
+        let model = model_in(&v["voice_models"][seed.to_string()]).or_else(|| model_in(&v["model"]));
+        self.candidate_file(name, seed).map(|f| (f, model))
+    }
+
     /// A number not used yet for a voice in place `k` of the four.
     fn new_seed(&self, name: &str, k: u64) -> u64 {
         (seconds_now()..).map(|b| b * 10 + k).find(|s| self.candidate_file(name, *s).is_none()).unwrap()
@@ -423,11 +460,13 @@ impl Personas {
         let p = self.file(name);
         let mut v = read_json(&p);
         let mut held: Vec<u64> = self.candidates(name, &v).iter().filter(|c| c.held && c.seed != seed).map(|c| c.seed).collect();
+        self.note_models(name, &mut v);
         let old = v["ref_wav"].as_str().and_then(|r| std::fs::read(self.dir.join(r)).ok()).filter(|old| *old != new);
         if let Some(old) = old {
             let back = self.new_seed(name, seed % 10);
             std::fs::write(self.cand_dir(name).join(format!("{back}.wav")), &old)?;
             v["voices"][back.to_string()] = v["ref_file"].clone();
+            v["voice_models"][back.to_string()] = v["model"].clone();
             held.push(back);
             // Older versions left the candidate it came from in its place: not the same voice twice.
             if let Some(f) = v["ref_from_candidate"].as_u64().filter(|c| *c != seed).and_then(|c| self.candidate_file(name, c))
@@ -443,6 +482,10 @@ impl Personas {
         v["ref_wav"] = json!(dst);
         v["ref_from_candidate"] = json!(seed);
         v["ref_file"] = v["voices"][seed.to_string()].clone();
+        if let Some(m) = model_in(&v["voice_models"][seed.to_string()]) {
+            v["model"] = json!(m);
+        }
+        v.as_object_mut().map(|o| o.remove("cast_model"));
         v["held"] = json!(held);
         write_json(&p, &v)?;
         std::fs::remove_file(src)?;
@@ -470,6 +513,7 @@ impl Personas {
         let seed = self.new_seed(name, k);
         std::fs::write(dir.join(format!("{seed}.wav")), wav)?;
         v["voices"][seed.to_string()] = json!(file.chars().take(120).collect::<String>());
+        v["voice_models"][seed.to_string()] = json!(cast_model(&v));
         let mut held: Vec<u64> = there.iter().filter(|c| c.held).map(|c| c.seed).collect();
         held.push(seed);
         v["held"] = json!(held);
@@ -486,6 +530,9 @@ impl Personas {
             o.remove("ref_wav");
             o.remove("ref_from_candidate");
             o.remove("ref_file");
+            if let Some(m) = o.remove("cast_model") {
+                o.insert("model".into(), m);
+            }
         }
         write_json(&p, &v)
     }
@@ -506,10 +553,15 @@ impl Personas {
         }
         let places = self.busy.lock().unwrap().get(name).cloned().unwrap_or_default();
         let seeds: Vec<u64> = places.iter().map(|k| self.new_seed(name, *k)).collect();
-        // The names of recordings that are gone go too.
-        let mut about = v["voices"].as_object().cloned().unwrap_or_default();
-        about.retain(|s, _| s.parse().is_ok_and(|s| self.candidate_file(name, s).is_some()));
-        v["voices"] = Value::Object(about);
+        // What is kept of voices that are gone goes too.
+        for about in ["voices", "voice_models"] {
+            let mut m = v[about].as_object().cloned().unwrap_or_default();
+            m.retain(|s, _| s.parse().is_ok_and(|s| self.candidate_file(name, s).is_some()));
+            v[about] = Value::Object(m);
+        }
+        for s in &seeds {
+            v["voice_models"][s.to_string()] = json!(model);
+        }
         if let Err(e) = write_json(&self.file(name), &v) {
             return self.refuse_candidates(name, format!("{e:#}"));
         }
@@ -571,6 +623,7 @@ impl Personas {
             bail!("4つとも保留中です。どれかの保留を解除してください");
         }
         v["drawn_from"] = v["voice_caption"].clone();
+        v["drawn_model"] = json!(cast_model(&v));
         write_json(&self.file(name), &v)?;
         b.insert(name.to_string(), places);
         self.errors.lock().unwrap().remove(name);
@@ -721,12 +774,48 @@ mod tests {
     }
 
     #[test]
+    fn a_voice_keeps_its_model_and_the_two_change_together() {
+        let d = std::env::temp_dir().join(format!("321cue-voice-model-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let ps = Personas::new(d.clone());
+        let model = |m: &str| ps.update("あ", None, None, Some(m.into()), None, None).unwrap();
+        let wav = |n: usize| crate::backend::wav_bytes(&vec![0; n], 24_000);
+        ps.create("あ").unwrap();
+        model("甲");
+        // One left by a version that kept no model of its own is the persona's of then.
+        std::fs::create_dir_all(ps.cand_dir("あ")).unwrap();
+        std::fs::write(ps.cand_dir("あ").join("10.wav"), wav(100)).unwrap();
+        model("乙");
+        assert_eq!(ps.view("あ").candidates[0].model.as_deref(), Some("甲"));
+        ps.fix("あ", 10).unwrap();
+        assert_eq!(ps.view("あ").model.as_deref(), Some("甲"), "the voice brings its model");
+        // With a voice there, another model is for what is made next, not for the voice.
+        model("乙");
+        let v = ps.view("あ");
+        assert_eq!((v.model.as_deref(), v.cast_model.as_deref()), (Some("甲"), Some("乙")));
+        ps.bring_voice("あ", &wav(200), "声.wav").unwrap();
+        let c = ps.view("あ").candidates[0].clone();
+        assert_eq!(c.model.as_deref(), Some("乙"));
+        assert_eq!(ps.candidate_voice("あ", c.seed).unwrap().1.as_deref(), Some("乙"));
+        ps.fix("あ", c.seed).unwrap();
+        let v = ps.view("あ");
+        assert_eq!((v.model.as_deref(), v.cast_model.as_deref()), (Some("乙"), Some("乙")));
+        // The voice so far goes down with its own model, and comes back with it.
+        assert_eq!(v.candidates[0].model.as_deref(), Some("甲"));
+        ps.fix("あ", v.candidates[0].seed).unwrap();
+        assert_eq!(ps.view("あ").model.as_deref(), Some("甲"));
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
     fn fixing_a_candidate_sets_the_reference() {
         let dir = std::env::temp_dir().join(format!("321cue-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let p = Personas::new(dir.clone());
         p.create("あいこ").unwrap();
+        p.update("あいこ", None, None, Some("v5-Small".into()), None, None).unwrap();
         std::fs::create_dir_all(p.cand_dir("あいこ")).unwrap();
         std::fs::write(p.cand_dir("あいこ").join("7.wav"), b"RIFF").unwrap();
         p.fix("あいこ", 7).unwrap();
@@ -735,7 +824,7 @@ mod tests {
         let id = p.add_image("png", b"PNG").unwrap();
         p.set_image("あいこ", &id).unwrap();
         assert!(p.view("あいこ").image_url.unwrap().starts_with("/personas/images/"));
-        p.update("あいこ", None, None, Some("v5-Small".into()), Some(json!({"speed": 1.2})), None).unwrap();
+        p.update("あいこ", None, None, None, Some(json!({"speed": 1.2})), None).unwrap();
         assert_eq!(p.view("あいこ").params["speed"], 1.2);
         p.update("あいこ", None, None, None, Some(json!({"speed": null})), None).unwrap();
         assert!(p.view("あいこ").params.get("speed").is_none());
