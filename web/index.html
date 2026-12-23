@@ -275,7 +275,7 @@
       </div></div>
       <div class="f"><div class="fl">形式</div><div class="fv"><span class="ex-val">wav</span></div></div>
       <div class="f"><div class="fl">保存先</div><div class="fv" id="ex-dest"></div></div>
-      <div class="f"><div class="fl">中身</div><div class="fv"><span class="ex-val" id="ex-what"></span></div></div>
+      <div class="f"><div class="fl">内容</div><div class="fv"><span class="ex-val" id="ex-what"></span></div></div>
       <div class="ex-foot"><span class="note err" id="ex-msg"></span><button id="ex-go" class="primary"><svg class="ic"><use href="#i-download"/></svg>書き出す</button></div>
     </div>
   </section>
@@ -298,25 +298,25 @@
         <div class="urlrow" id="set-urlrow"><input id="set-url" spellcheck="false" placeholder="http://127.0.0.1:8088"><button id="set-url-save">接続</button><button id="set-url-off" hidden>外す</button><span class="note" id="set-url-msg"></span></div>
         <div class="note" id="set-backend"></div><div class="note" id="set-acting"></div>
       </div></div>
-      <div class="f"><div class="fl">常に手動で生成<div class="note">自動にしていても、「生成」を押すまで生成しません。従量課金のサービス向けです</div></div><div class="fv">
+      <div class="f"><div class="fl">常に手動で生成<div class="note">「生成」を押すまで生成しません。従量課金のサービス向けです</div></div><div class="fv">
         <div class="seg" id="set-manual"><button data-on="1">オン</button><button data-on="0">オフ</button></div>
       </div></div>
       <div class="f"><div class="fl">サンプルセリフ<div class="note">ペルソナのページで再生するセリフです。「# グループ名」「> 演技」に続けて、次の行にセリフを書きます</div></div><div class="fv">
         <textarea id="set-samples" spellcheck="false" rows="14"></textarea>
         <div class="row-btns"><button id="set-samples-reset" class="ghost">既定に戻す</button><span class="note" id="set-samples-msg"></span></div>
       </div></div>
-      <div class="f gap"><div class="fl">保存先<div class="note">フォルダのパスを入力するか、フォルダを選びます</div></div><div class="fv"><div class="paths" id="set-paths"></div><div class="note err" id="set-paths-msg"></div></div></div>
-      <div class="f"><div class="fl">未採用テイクの削除<div class="note">採用中のテイクと、今のセリフのテイクは残ります。削除すると元に戻せません</div></div><div class="fv">
+      <div class="f gap"><div class="fl">保存先<div class="note">パスを入力するか、フォルダを選びます</div></div><div class="fv"><div class="paths" id="set-paths"></div><div class="note err" id="set-paths-msg"></div></div></div>
+      <div class="f"><div class="fl">未採用テイクの削除<div class="note">採用中と、今のセリフのテイクは残ります。元には戻せません</div></div><div class="fv">
         <button id="set-cleanup" class="ghost">削除</button>
         <span class="note" id="set-cleanup-msg"></span>
       </div></div>
       <div class="f"><div class="fl">🔞 NSFW<div class="note">演技と効果音の候補に、性的な言葉を含めます</div></div><div class="fv">
         <div class="seg" id="set-nsfw"><button data-on="1">表示</button><button data-on="0">非表示</button></div>
       </div></div>
-      <div class="f"><div class="fl">使い方のガイド<div class="note">サンプルの台本を開いて、使い方を順番に説明します</div></div><div class="fv">
+      <div class="f"><div class="fl">使い方のガイド<div class="note">サンプルの台本で、使い方を説明します</div></div><div class="fv">
         <button id="set-guide" class="ghost">見る</button>
       </div></div>
-      <div class="f"><div class="fl">321CUE の終了<div class="note">ブラウザのタブを閉じても、321CUE は動き続けます</div></div><div class="fv">
+      <div class="f"><div class="fl">321CUE の終了<div class="note">タブを閉じても、321CUE は動き続けます</div></div><div class="fv">
         <button id="set-quit" class="ghost">終了</button>
         <span class="note" id="set-quit-msg"></span>
       </div></div>
