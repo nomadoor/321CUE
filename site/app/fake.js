@@ -4,15 +4,13 @@
 const FIG = (window.frameElement && frameElement.dataset.fig) || "write";
 document.documentElement.dataset.fig = FIG;
 localStorage.setItem("cue.theme", "dark");
-if (FIG === "voice") history.replaceState(null, "", `#/person/${encodeURIComponent(CASTING.name)}`);
-else if (!location.hash) location.hash = "#/";
+if (!location.hash) location.hash = "#/";
 {
   const SCENE = "# 通話中\n@ニナ(眠そうに、ゆっくり) (あくび)ふわあ……ごめん、いま寝てた。\n@イチ(呆れて) 知ってる。寝息、聞こえてたし。\n@ニナ(慌てて) えっ、うそ。いつから？\n";
   const START = {
     write: SCENE,
     acting: "@ニナ もういい、勝手にして。でも、ちゃんと帰ってきてね。\n",
     filler: "@ニナ(ゆっくり) ごめん、いま寝てた。\n",
-    voice: "",
     timeline: SCENE + "@ニナ ていうか、起こしてよ。\n",
   }[FIG];
   const NAME = "通話中";
@@ -25,12 +23,6 @@ else if (!location.hash) location.hash = "#/";
   const COLOR = { ニナ: 0, イチ: 1 };
   const people = ["ニナ", "イチ"].map(name =>
     ({ name, has_voice: true, voice_url: "", image_url: "", color: COLOR[name], voice_caption: "", refused: null, changed: "" }));
-  // The one a voice is made for: only the voices made beforehand are here, whatever else is written.
-  let cast, tried;
-  const own = `/api/personas/${encodeURIComponent(CASTING.name)}`, clip = (seed, k) => `voices/8${seed % 10}${k}.mp3`;
-  const casting = () => ({ name: CASTING.name, voice_caption: "", sample: CASTING.sample, voice_url: null, chosen: null, voice_file: null, voice_seconds: null, candidates: [], drawn_from: null, drawn_model: null,
-    generating: 0, making: [], error: null, model: CASTING.model, cast_model: CASTING.model, image: null, image_url: null, color: 6, params: {}, free: [], changed: null, used: [] });
-  const persons = () => FIG === "voice" ? [{ ...people[0], name: cast.name, has_voice: !!cast.voice_url, voice_url: cast.voice_url, color: cast.color }] : people;
   let text, version = 0, auto = true, tl, made, chosen, told = false;
   const spokenRaws = () => text.split("\n").filter(l => /^[@＠]/.test(l));
   const events = new Set();
@@ -48,7 +40,6 @@ else if (!location.hash) location.hash = "#/";
     text = START; made = {}; chosen = {}; version++;
     tl = { lines: spokenRaws().map((_, i) => ({ gap: i ? 0.35 : null })), sounds: [], lanes: {} };
     for (const l of spokenRaws()) made[l.trim()] = 4;
-    cast = casting(); tried = new Set();
   }
   reset();
   function state() {
@@ -73,16 +64,14 @@ else if (!location.hash) location.hash = "#/";
     const busy = lines.filter(l => l.generating).length;
     return {
       path: `C:/台本/${NAME}.txt`, version: String(version), text, lines, queued: 0, running: busy,
-      health: { software: "speech.cpp", ok: true, model: "", detail: "", preparing: false, models: [CASTING.model], loaded: "", switchable: true, by_model: { [CASTING.model]: { inputs: { reference: true, voice_caption: true }, params: [] } }, inputs: {}, params: [], groups: [] },
-      takes_per_line: 4, personas: persons(), lines_waiting: 0, lines_generating: busy, auto, always_manual: false, can_pick: false,
+      health: { software: "speech.cpp", ok: true, model: "", detail: "", preparing: false, models: [], loaded: "", switchable: true, by_model: {}, inputs: {}, params: [], groups: [] },
+      takes_per_line: 4, personas: people, lines_waiting: 0, lines_generating: busy, auto, always_manual: false, can_pick: false,
       acting: { acting: Object.fromEntries(ACTING.known.map(c => [c.label, c])), sound: Object.fromEntries(ACTING.sound.items.map(c => [c.label, c])) },
       acting_status: "", video: null, timeline: tl,
     };
   }
   const line = i => tl.lines[i] ||= {};
   const NOT_HERE = "このページの見本では使えません";
-  const no = why => new Response(why, { status: 501 });
-  const said = (seed, words) => { const k = TRIAL_SETS.find(s => s[1][0][1] === CASTING.sample)[1].findIndex(l => l[1] === words); return k < 0 ? null : clip(seed ?? cast.chosen, k + 1); };
   const answers = {
     "GET /api/state": state,
     "GET /api/scripts": () => ({ root: "C:/台本", current: `${NAME}.txt`, scripts: [`${NAME}.txt`, "雨宿り.txt", "ラジオ/第1回.txt", "ラジオ/第2回.txt"], changed: {}, dirs: ["ラジオ"], order: {}, recent: [] }),
@@ -117,42 +106,20 @@ else if (!location.hash) location.hash = "#/";
     "POST /api/lane": ({ key, ...l }) => { tl.lanes[key] = l; setTimeout(tell); return {}; },
     "PUT /api/timeline": b => { tl = structuredClone(b); setTimeout(tell); return {}; },
     "POST /api/focus": () => ({}),
-    [`GET ${own}`]: () => cast,
-    [`PATCH ${own}`]: b => { Object.assign(cast, b); return {}; },
-    [`POST ${own}/candidates`]: () => {
-      if (!cast.voice_caption.trim()) return no("声の特徴を入力してください");
-      if (cast.voice_caption.trim() !== CASTING.caption || cast.candidates.length) return no("このページの見本では、ほかの声は作れません");
-      const mine = cast;
-      Object.assign(cast, { making: [0, 1, 2, 3], generating: 4, candidates: [], drawn_from: CASTING.caption, drawn_model: CASTING.model });
-      setTimeout(tell);
-      CASTING.seeds.forEach((seed, k) => setTimeout(() => {
-        if (cast !== mine) return;
-        cast.making = cast.making.filter(x => x !== k);
-        cast.generating--;
-        cast.candidates.push({ seed, url: clip(seed, 0), held: false, file: null, model: CASTING.model });
-        tell();
-      }, 1500 + k * 120));
-      return {};
-    },
-    [`POST ${own}/trials`]: b => ({ have: b.lines.map(l => { const u = said(b.seed, l[1]); return tried.has(u) ? u : null; }) }),
-    [`POST ${own}/try`]: b => { const url = said(b.seed, b.text); if (!url) return no(NOT_HERE); tried.add(url); return { url }; },
-    [`POST ${own}/hold`]: b => { cast.candidates.find(c => c.seed === b.seed).held = b.on; return {}; },
-    [`POST ${own}/fix`]: b => { Object.assign(cast, { chosen: b.seed, voice_url: clip(b.seed, 0) }); setTimeout(tell); return {}; },
   };
   const realFetch = window.fetch.bind(window);
   window.fetch = async (url, o = {}) => {
     if (typeof url !== "string" || !url.startsWith("/api/")) return realFetch(url, o);
     const [path, q] = url.split("?"), f = answers[`${o.method || "GET"} ${path}`];
     if (!f) return new Response(NOT_HERE, { status: 501 });
-    const a = f(o.body ? JSON.parse(o.body) : {}, new URLSearchParams(q));
     // Copied, as an answer over the wire is.
-    return a instanceof Response ? a : new Response(JSON.stringify(a), { status: 200 });
+    return new Response(JSON.stringify(f(o.body ? JSON.parse(o.body) : {}, new URLSearchParams(q))), { status: 200 });
   };
   window.EventSource = class { constructor() { events.add(this); setTimeout(() => this.onopen && this.onopen({})); } close() { events.delete(this); } addEventListener() {} };
   window.CUE = { reset, voicesOf, showing: () => false };
   // Only the script's own screen is here: the ways out of it say so instead.
   addEventListener("click", e => {
-    if (!e.target.closest("a, #to-settings, #export, #new-script, #new-folder, #scripts, #title-edit, #search-ico, #tv-empty, .redo, #p-own-swap") && !/(のページを開く|のペルソナを作る)$/.test((e.target.closest(".pk-free") || {}).textContent)) return;
+    if (!e.target.closest("a, #to-settings, #export, #new-script, #new-folder, #scripts, #title-edit, #search-ico, #tv-empty, .redo") && !/(のページを開く|のペルソナを作る)$/.test((e.target.closest(".pk-free") || {}).textContent)) return;
     e.preventDefault(); e.stopImmediatePropagation();
     flash(NOT_HERE);
   }, true);

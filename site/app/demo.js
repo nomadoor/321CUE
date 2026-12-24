@@ -1,10 +1,6 @@
 // The demonstration: a hand drawn on the page does what a person's would, on the app itself.
 "use strict";
 {
-  // The voices here are files of the site's own: whose they are is told by their names.
-  personaOfUrl = url => /^voices\/8/.test(url || "") ? CASTING.name : null;
-  // The persona's face follows the voice under the hand: the drawn one too.
-  $("p-cands").querySelector = function (s) { return Element.prototype.querySelector.call(this, on ? s.replace(":hover", ".demo-over") : s); };
   const wait = ms => new Promise(r => setTimeout(r, ms));
   const hand = document.createElement("div");
   hand.id = "demo-hand";
@@ -20,9 +16,9 @@
     const t = document.elementFromPoint(x, y);
     if (t !== under) {
       const was = chain(under), now = chain(t);
-      for (const n of was) if (!now.includes(n)) { n.classList.remove("demo-over"); fire(n, MouseEvent, "mouseleave", { bubbles: false }); }
+      for (const n of was) if (!now.includes(n)) { fire(n, MouseEvent, "mouseleave", { bubbles: false }); n.classList.remove("demo-over"); }
       under = t;
-      for (const n of now) if (!was.includes(n)) { n.classList.add("demo-over"); fire(n, MouseEvent, "mouseenter", { bubbles: false }); }
+      for (const n of now) if (!was.includes(n)) { fire(n, MouseEvent, "mouseenter", { bubbles: false }); n.classList.add("demo-over"); }
       fire(t, MouseEvent, "mouseover");
     }
     fire(captured || t, PointerEvent, "pointermove", { buttons });
@@ -90,7 +86,7 @@
       captured = null;
     };
     async function press(n, fx, fy) { await glide(spot(n, fx, fy)); await rest(120); down(); await rest(90); const t = under; up(); fire(t.isConnected ? t : under, MouseEvent, "click"); await rest(60); }
-    async function type(s, ms = 95) { for (const c of s) { document.execCommand("insertText", false, c); await rest(/[。、]/.test(c) ? 230 : ms); } }
+    async function type(s) { for (const c of s) { document.execCommand("insertText", false, c); await rest(/[。、]/.test(c) ? 230 : 95); } }
     const key = k => fire(document.activeElement, KeyboardEvent, "keydown", { key: k });
     // The take is rested on until it has been said.
     async function hear(n) { await glide(spot(n, .55, .8)); await until(() => current && !audio.paused, 3000).catch(e => { if (e === GONE) throw e; }); await until(() => audio.paused || audio.ended, 9000); await rest(250); }
@@ -210,36 +206,6 @@
       await until(() => !scene, 30000);
       await rest(300);
     },
-    async voice({ rest, until, press, type, glide, spot }) {
-      const voices = () => [...document.querySelectorAll("#p-cands .say .hear")];
-      const heard = () => current && !audio.paused;
-      say("どんな声かを文章で書く");
-      await press($("p-caption"), .3, .4);
-      $("p-caption").focus();
-      await rest(300);
-      await type(CASTING.caption, 70);
-      await rest(500);
-      say("声の候補が4つできる");
-      await press($("p-make"));
-      await until(() => voices().length === 4);
-      await rest(500);
-      say("カーソルをのせて聴きくらべる");
-      for (const k of [0, 1]) {
-        await glide(spot(voices()[k], .5, .7));
-        await until(heard, 3000);
-        await until(() => !heard() || current.say > 0, 9000);
-      }
-      say("気に入った声を押す");
-      await press(voices()[2], .5, .7);
-      await until(heard, 3000);
-      await until(() => current && current.say === 2, 12000);
-      await until(() => !heard(), 6000);
-      await rest(400);
-      // Not pressed: the page would change to the persona's own, away from what was just shown.
-      say("決めるときは「店長の声にする」を押す");
-      await glide(spot($("p-take"), .5, .6));
-      await rest(1500);
-    },
   };
 
   async function put() {
@@ -250,7 +216,6 @@
     CUE.reset();
     undoStack.length = redoStack.length = 0;
     tlTime = 0;
-    if (FIG === "voice") { person = null; await openPerson(CASTING.name); }
     await refresh(true);
     paintPlayhead();
   }

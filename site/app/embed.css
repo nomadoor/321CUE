@@ -11,9 +11,6 @@
 :is([data-fig="acting"], [data-fig="filler"]) :is(#side, #side-grip, #timeline, header.bar) { display: none !important; }
 [data-fig="timeline"] :is(#side, #side-grip, .editor-wrap, header.bar, #tl-grip) { display: none !important; }
 [data-fig="timeline"] #timeline { height: 100% !important; flex: 1; border: 0; }
-[data-fig="voice"] :is(#side, #side-grip, .p-top, .p-own, .p-set, #p-used-in, #p-tune) { display: none !important; }
-[data-fig="voice"] .person { padding-bottom: 20px; }
-[data-fig="voice"] :is(#p-avatar, #p-name) { pointer-events: none; }
 /* On a phone: the columns closer together, the face without the name. The app itself is for a wide window. */
 @media (max-width: 560px) {
   header.bar .views, #gen, .tools, .status, #export, .row .handle, .row .who .nm span:first-child:not(.av), .row.heading .kind,
@@ -38,8 +35,4 @@
   #timeline { padding-inline: 12px; }
   .tl-names { width: 46px; }
   .tl-keys { width: auto; }
-  [data-fig="voice"] .person { padding-left: 14px; padding-right: 8px; }
-  .p-self { margin-bottom: 20px; }
-  .p-avatar { width: 96px; }
-  #p-caption { height: 86px; font-size: 13px; }
 }

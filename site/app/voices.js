@@ -829,5 +829,3 @@ const VOICES = {
 }
 ]
 };
-// Four of the voices made from the words, by their places (the last figure of the seed), each with the three lines of the ふつう set (the files 8<place><line>).
-const CASTING = { name: "店長", caption: "中くらいの高さの大人の女性の声。前に出る豊かな響きで、わずかにハスキーな質感。", seeds: [10, 11, 12, 13], model: "irodori-tts-v5", sample: "おはよう、今日は雨だって" };
