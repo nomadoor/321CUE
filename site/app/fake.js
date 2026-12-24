@@ -17,7 +17,7 @@ if (!location.hash) location.hash = "#/";
   const START = inNames({
     write: SCENE,
     acting: "@ニナ もういい、勝手にして。でも、ちゃんと帰ってきてね。\n",
-    filler: "@ニナ \n",
+    filler: "@ニナ しょうがないなあ。今回だけだよ。\n",
     timeline: SCENE + "@ニナ ていうか、起こしてよ。\n",
     text: `# ${NAME}\n@ニナ(慌てて) 待って、乗ります！\n@イチ(冷静に) もう出たよ。今のが最後。\n@ニナ (深いため息)うそでしょ。[どうやって帰ろう](泣きそうに)。\n@イチ(優しく) 歩く？　三駅だけど。\n@ニナ じゃあ、歩こっか。\n`,
     agent: `# ${NAME}\n@イチ(焦って) ごめん、鍵なくした。\n@ニナ(呆れて) また？　今月、三回目だよ。\n@イチ(申し訳なさそうに) ちゃんと、ポケットに入れたはずなんだけど。\n`,
@@ -61,7 +61,7 @@ if (!location.hash) location.hash = "#/";
       o.takes = Array(PER).fill(null);
       if (!words) return o;
       const v = voicesOf(raw), k = raw.trim();
-      if (!v) { o.error = CUE.showing() ? null : NONE; return o; }   // half written by the hand
+      if (!v) { o.error = NONE; return o; }
       o.key = k;
       const done = made[k] || 0;
       o.takes = v.map((t, i) => i < done ? { id: t.f, url: `voices/${t.f}.mp3`, seconds: t.s } : null);
