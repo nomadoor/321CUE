@@ -86,9 +86,16 @@ impl Embeddings {
         if enabled {
             let s2 = s.clone();
             tokio::spawn(async move {
-                if let Err(e) = s2.load().await {
+                // Not reached (no network yet): asked again after a while, each time a longer one.
+                let mut wait = 15;
+                while let Err(e) = s2.load().await {
                     eprintln!("演技の変換: {e:#}");
-                    *s2.status.write().unwrap() = Status::Off(format!("{e:#}"));
+                    if !e.is::<reqwest::Error>() {
+                        return s2.fail(format!("{e:#}"));
+                    }
+                    s2.set(&format!("ダウンロードできなかったため、しばらくしてからもう一度試します（{e:#}）"));
+                    tokio::time::sleep(std::time::Duration::from_secs(wait)).await;
+                    wait = (wait * 2).min(300);
                 }
             });
         }
@@ -151,15 +158,13 @@ impl Embeddings {
         }
         let own = self.data.join("models").join(REPO.split('/').next_back().unwrap());
         std::fs::create_dir_all(&own)?;
-        let client = reqwest::Client::new();
         for (f, want) in FILES {
             let path = own.join(f);
             if path.exists() {
                 continue;
             }
-            self.set(&format!("モデルをダウンロードしています（{f}、初回のみ）"));
             let url = format!("https://huggingface.co/{REPO}/resolve/{REVISION}/{f}");
-            let bytes = client.get(&url).send().await?.error_for_status()?.bytes().await?;
+            let bytes = crate::update::fetch(&url, |p| self.set(&format!("モデルをダウンロードしています（初回のみ）　{p}%"))).await?;
             if crate::speech::hex(&sha2::Sha256::digest(&bytes)) != want {
                 return Err(anyhow!("ダウンロードしたモデルが壊れています（{f} の SHA-256 が一致しません）"));
             }

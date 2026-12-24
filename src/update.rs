@@ -54,6 +54,19 @@ const RELEASES: &str = "https://github.com/nomadoor/321CUE/releases";
 fn web() -> reqwest::Result<reqwest::Client> {
     reqwest::Client::builder().user_agent(concat!("321CUE/", env!("CARGO_PKG_VERSION"))).connect_timeout(Duration::from_secs(15)).read_timeout(Duration::from_secs(30)).build()
 }
+/// A whole file, telling how far it has got in percent.
+pub async fn fetch(url: &str, far: impl Fn(u64)) -> Result<Vec<u8>> {
+    let mut resp = web()?.get(url).send().await?.error_for_status()?;
+    let total = resp.content_length().unwrap_or(0);
+    let mut all = Vec::new();
+    while let Some(c) = resp.chunk().await? {
+        all.extend_from_slice(&c);
+        if total > 0 {
+            far((all.len() as u64 * 100 / total).min(100));
+        }
+    }
+    Ok(all)
+}
 
 fn numbers(v: &str) -> Option<[u32; 3]> {
     v.split('.').map(|n| n.parse().ok()).collect::<Option<Vec<u32>>>()?.try_into().ok()
@@ -132,16 +145,7 @@ impl Update {
     async fn download(&self) -> Result<Vec<u8>> {
         let (file, _) = FILE.context("no release for this computer")?;
         let version = ask().await?.context("新しいバージョンがありません")?;
-        let mut resp = web()?.get(format!("{RELEASES}/download/v{version}/{file}")).send().await?.error_for_status()?;
-        let total = resp.content_length().unwrap_or(0);
-        let mut zip = Vec::new();
-        while let Some(c) = resp.chunk().await? {
-            zip.extend_from_slice(&c);
-            if total > 0 {
-                self.percent.store((zip.len() as u64 * 100 / total).min(100) as u8, Ordering::Relaxed);
-            }
-        }
-        Ok(zip)
+        fetch(&format!("{RELEASES}/download/v{version}/{file}"), |p| self.percent.store(p as u8, Ordering::Relaxed)).await
     }
 
     /// Clears away the version before this one, once it has ended.

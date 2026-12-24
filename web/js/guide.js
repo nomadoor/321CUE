@@ -48,6 +48,7 @@ const GUIDE = [
   { at: () => guideRow.el.querySelector(".side"), align: "right", prep: true, press: ".cell.ready",
     pass: () => { if (!state.auto && !guideTakes()) guideRow = rows.find(guideTakes) || guideRow; return !state.auto && !guideTakes(); },
     say: () => guideTakes() ? T`${state.auto ? T`声ができました。` : ""}数字にカーソルをのせると、その声を聴けます。気に入った数字を押してください。`
+      : (lineState(rows.indexOf(guideRow)) || {}).again && !state.health.preparing ? T`声を作れませんでした。「!」を押すと、もう一度試します。`
       : (lineState(rows.indexOf(guideRow)) || {}).error ? T`声を作れませんでした。` : T`声を作っています。`,
     done: () => guideChose },
   { at: () => clipEls.get(`l${guideRow.id}`), side: "above",

@@ -166,17 +166,10 @@ impl Speech {
             return Ok((path, wsl));
         }
         self.say("音声エンジンをダウンロードしています（初回のみ）");
-        let base = format!("https://github.com/nyosegawa/speech.cpp/releases/download/v{VERSION}");
-        let file = format!("speech-{VERSION}-{build}.zip");
-        let mut resp = reqwest::get(format!("{base}/{file}")).await?.error_for_status()?;
-        let total = resp.content_length().unwrap_or(0);
-        let mut zip = Vec::new();
-        while let Some(c) = resp.chunk().await? {
-            zip.extend_from_slice(&c);
-            if total > 0 {
-                self.say(format!("音声エンジンをダウンロードしています（初回のみ）　{}%", zip.len() as u64 * 100 / total));
-            }
-        }
+        let url = format!("https://github.com/nyosegawa/speech.cpp/releases/download/v{VERSION}/speech-{VERSION}-{build}.zip");
+        let zip = crate::update::fetch(&url, |p| self.say(format!("音声エンジンをダウンロードしています（初回のみ）　{p}%")))
+            .await
+            .map_err(|e| anyhow::anyhow!("音声エンジンをダウンロードできませんでした。インターネットの接続を確認してください（{e:#}）"))?;
         let got = hex(&Sha256::digest(&zip));
         if got != want {
             bail!("ダウンロードした speech.cpp が壊れています（SHA-256 が一致しません）");
@@ -218,7 +211,7 @@ impl Speech {
         }
         let status = child.wait().await?;
         if !status.success() {
-            bail!("{name} をダウンロードできませんでした（{}）", last.trim());
+            bail!("音声モデルをダウンロードできませんでした。インターネットの接続と、ディスクの空き容量を確認してください（{}）", last.trim());
         }
         Ok(())
     }
@@ -438,7 +431,11 @@ fn terminal(v: Value) -> Option<Result<Value, GenError>> {
 }
 
 /// How far a download has got, of a line `speech pull` prints: "  87 MB of 842 MB, 10%, 5.2 MB/s".
+/// The first of them comes after a tenth, so the line before it tells that it has begun.
 fn pulled(line: &str) -> Option<String> {
+    if line.starts_with("Fetching ") {
+        return Some(format!("0 MB / {}　0%", line.split_once(" (")?.1.split_once(')')?.0));
+    }
     let mut parts = line.trim().split(", ");
     let size = parts.next()?.replace(" of ", " / ");
     Some(format!("{size}　{}", parts.find(|p| p.ends_with('%'))?))
@@ -481,7 +478,8 @@ mod tests {
     #[test]
     fn how_far_a_download_has_got() {
         assert_eq!(pulled("  87 MB of 842 MB, 10%, 5.2 MB/s").unwrap(), "87 MB / 842 MB　10%");
-        assert_eq!(pulled("fetching irodori-tts-v5-pdd4"), None);
+        assert_eq!(pulled("Fetching irodori-tts-v5, Irodori-TTS-1.3B-v5-Q8_0.gguf (1.66 GB), from https://x into C:\\x").unwrap(), "0 MB / 1.66 GB　0%");
+        assert_eq!(pulled("Fetched irodori-tts-v5 in 10 s and checked its SHA-256"), None);
     }
 
     #[test]

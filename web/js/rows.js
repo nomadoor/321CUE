@@ -721,8 +721,8 @@ function paintTakes(i, side) {
       } else {
         c.classList.add(failed ? "failed" : "pending");
         c.textContent = failed ? "!" : String(k + 1);
-        c.title = ls && ls.error ? ls.error : state.auto ? T`行を離れると生成します` : T`クリックでこの行を生成`;
-        if (!failed && !state.auto) {
+        c.title = ls && ls.again ? `${ls.error}\n${T`クリックでもう一度生成`}` : ls && ls.error ? ls.error : state.auto ? T`行を離れると生成します` : T`クリックでこの行を生成`;
+        if (ls && ls.again || !failed && !state.auto) {
           c.classList.add("ask");
           c.onclick = () => api("POST", "/api/generate", { raw: row.raw });
         }
@@ -782,9 +782,9 @@ function paintMarks() {
     m.style.height = `${Math.max(3, (row.el.offsetHeight / total) * h)}px`;
     marks.push(m);
   });
+  bar.append(...marks);
   readAhead(near);
 }
-  bar.append(...marks);
 // A press on a row beside its words (between its columns): the caret goes into the words at the
 // nearest place to the hand, not where the browser would put it (the head of the line).
 editor.addEventListener("mousedown", e => {

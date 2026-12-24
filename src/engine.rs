@@ -80,7 +80,7 @@ struct Inner {
     /// Models whose server could not be started, and why. Their lines wait until asked again.
     failed: HashMap<String, String>,
     /// Whether words outside the palette could be turned at the last check.
-    acting_ready: bool,
+    acting: Option<crate::embed::Status>,
     ref_hash_cache: HashMap<PathBuf, (SystemTime, String)>,
     /// The script as another program left it at the last look, until it is the same twice.
     seen: Option<String>,
@@ -129,6 +129,8 @@ pub struct LineView {
     /// Takes that failed and wait to be asked for again, and what kind of failure it was.
     pub failed: usize,
     pub failure: Option<GenError>,
+    /// Its model could not be fetched or loaded: asked for again (`generate`), that is tried again.
+    pub again: bool,
     /// What is sent to the backend for this line: the words with the acting turned into tags.
     pub sent: Option<String>,
     /// For dialogue with its own acting: the tag it turns into, the base of the line.
@@ -1035,6 +1037,7 @@ impl Engine {
 
     /// A trial line, made the first time it is asked for. Returns its address.
     pub async fn trial(&self, name: &str, seed: Option<u64>, params: Option<Value>, direction: &str, text: &str) -> Result<String, String> {
+        self.inner.lock().unwrap().failed.clear();
         let (req, path, url) = self.trial_file(name, seed, params, direction, text)?;
         if path.is_file() {
             return Ok(url);
@@ -1055,7 +1058,9 @@ impl Engine {
     /// The model a persona's next candidates are made with, or why they cannot be.
     pub fn persona_model(&self, name: &str) -> Result<String, String> {
         let chosen = self.personas.view(name).cast_model;
-        let g = self.inner.lock().unwrap();
+        let mut g = self.inner.lock().unwrap();
+        // Asked for by hand: a model that could not be fetched or loaded is tried again.
+        g.failed.clear();
         match model_for(g.health.as_ref(), &g.failed, name, chosen.as_deref())? {
             (m, None) => Ok(m),
             (_, Some(why)) => Err(why),
@@ -1204,9 +1209,9 @@ impl Engine {
         let preparing = h.preparing;
         let changed = {
             let mut g = self.inner.lock().unwrap();
-            let ready = self.cfg.acting.ready();
+            let acting = Some(self.cfg.acting.status());
             let changed = g.health.as_ref().map(|o| (o.ok, o.preparing, &o.model, &o.detail, &o.groups)) != Some((h.ok, h.preparing, &h.model, &h.detail, &h.groups))
-                || ready != g.acting_ready;
+                || acting != g.acting;
             // A software that answers again: what failed while it did not is tried again.
             for (name, models, up) in &h.groups {
                 let was_down = g.health.as_ref().is_some_and(|o| o.groups.iter().any(|(n, _, ok)| n == name && !ok));
@@ -1215,7 +1220,7 @@ impl Engine {
                 }
             }
             g.health = Some(h);
-            g.acting_ready = ready;
+            g.acting = acting;
             changed
         };
         if changed {
@@ -1602,6 +1607,7 @@ impl Engine {
                 error: g.errors.get(&line.raw).cloned(),
                 failed: 0,
                 failure: None,
+                again: false,
                 sent: None,
                 base: None,
                 gap: None,
@@ -1627,6 +1633,7 @@ impl Engine {
                 if let Ok((req, why)) = self.request_for(&mut g, &line, d - 1) {
                     if why.is_some() {
                         held.insert(lines.len());
+                        view.again = g.failed.contains_key(&req.model);
                     }
                     let key = Self::key_of(&req);
                     let names = self.take_slots(&key);

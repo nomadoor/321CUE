@@ -226,7 +226,7 @@ getJson("/api/update").then(s => {
 function paintGen() {
   if (!state) return;
   const typed = rows.some(r => r.dirty);
-  const n = state.auto ? 0 : state.lines_waiting;
+  const n = state.auto ? 0 : state.lines_waiting + state.lines.filter(l => l.again && l.takes.some(t => !t)).length;
   $("gen-go").querySelector("span").textContent = state.auto ? T`自動生成` : n ? T`生成 ${n}行` : T`生成`;
   $("gen-go").disabled = !state.auto && !typed && !n;
   $("gen-go").dataset.tip = state.auto ? T`行を離れると生成します。クリックすると、入力中の行もすぐに生成します` : T`クリックで生成`;
