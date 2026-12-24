@@ -1037,7 +1037,7 @@ impl Engine {
 
     /// A trial line, made the first time it is asked for. Returns its address.
     pub async fn trial(&self, name: &str, seed: Option<u64>, params: Option<Value>, direction: &str, text: &str) -> Result<String, String> {
-        self.inner.lock().unwrap().failed.clear();
+        self.try_again();
         let (req, path, url) = self.trial_file(name, seed, params, direction, text)?;
         if path.is_file() {
             return Ok(url);
@@ -1055,12 +1055,19 @@ impl Engine {
         Ok(url)
     }
 
+    /// Something is asked for by hand: a model that could not be fetched or loaded is tried again.
+    fn try_again(&self) {
+        let failed = std::mem::take(&mut self.inner.lock().unwrap().failed);
+        if !failed.is_empty() {
+            self.reconcile();
+        }
+    }
+
     /// The model a persona's next candidates are made with, or why they cannot be.
     pub fn persona_model(&self, name: &str) -> Result<String, String> {
         let chosen = self.personas.view(name).cast_model;
-        let mut g = self.inner.lock().unwrap();
-        // Asked for by hand: a model that could not be fetched or loaded is tried again.
-        g.failed.clear();
+        self.try_again();
+        let g = self.inner.lock().unwrap();
         match model_for(g.health.as_ref(), &g.failed, name, chosen.as_deref())? {
             (m, None) => Ok(m),
             (_, Some(why)) => Err(why),
@@ -2635,6 +2642,7 @@ mod model_tests {
         assert!(!e.state().lines[1].again && e.state().lines[1].error.is_none());
         fail();
         assert_eq!(e.persona_model("B").as_deref(), Ok("偽の声2"));
+        assert!(e.state().lines[1].error.is_none(), "its line is not left with a mark that cannot be pressed");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
