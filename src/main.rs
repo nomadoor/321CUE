@@ -268,7 +268,12 @@ async fn run(args: Args, window: Option<window::Handle>) -> anyhow::Result<()> {
     let data = data_dir();
     own_folder(&data)?;
     let key = new_key();
-    std::fs::write(key_file(args.port), &key)?;
+    let file = key_file(args.port);
+    let _ = std::fs::remove_file(&file);
+    let mut new = std::fs::OpenOptions::new();
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut new, 0o600);
+    std::io::Write::write_all(&mut new.write(true).create_new(true).open(file)?, key.as_bytes())?;
     // Given on the command line, used this time only; else the settings page's choice.
     let personas = args.personas.clone().or_else(|| saved_dir(&data, "personas")).unwrap_or_else(|| data.join("personas"));
     own_folder(&personas)?;
@@ -1400,10 +1405,12 @@ async fn put_video(State(h): State<App>, Query(q): Query<VideoQuery>, body: axum
     }
     let e = h.cur();
     let rel = format!("{}.media/{name}", e.script_stem());
-    let path = e.script_dir().join(&rel);
-    let tmp = path.with_file_name(format!("{name}.part"));
+    let dir = match e.media_dir() {
+        Ok(d) => d,
+        Err(err) => return fail(StatusCode::INTERNAL_SERVER_ERROR, format!("{err:#}")),
+    };
+    let (path, tmp) = (dir.join(&name), dir.join(format!("{name}.part")));
     let run = async {
-        tokio::fs::create_dir_all(path.parent().unwrap()).await?;
         let _ = tokio::fs::remove_file(&tmp).await;
         let mut f = tokio::fs::File::create_new(&tmp).await?;
         let mut st = body.into_data_stream();
@@ -1450,14 +1457,17 @@ async fn put_sound(State(h): State<App>, Query(q): Query<SoundQuery>, body: axum
         return fail(StatusCode::BAD_REQUEST, "この音声は配置できません");
     }
     let e = h.cur();
-    let dir = e.script_dir().join(format!("{}.media", e.script_stem()));
+    let dir = match e.media_dir() {
+        Ok(d) => d,
+        Err(err) => return fail(StatusCode::INTERNAL_SERVER_ERROR, format!("{err:#}")),
+    };
     let mut name = format!("{stem}.wav");
     let mut n = 2;
     while dir.join(&name).exists() {
         name = format!("{stem}_{n}.wav");
         n += 1;
     }
-    if let Err(err) = std::fs::create_dir_all(&dir).and_then(|_| std::fs::write(dir.join(&name), &body)) {
+    if let Err(err) = engine::write_atomic(&dir.join(&name), &body) {
         return fail(StatusCode::INTERNAL_SERVER_ERROR, format!("{err:#}"));
     }
     let rel = format!("{}.media/{name}", e.script_stem());
@@ -1955,12 +1965,17 @@ async fn trash_items(State(h): State<App>, Json(b): Json<TrashBody>) -> Response
             _ => return fail(StatusCode::NOT_FOUND, format!("「{it}」が見つかりません")),
         }
     }
+    let id = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0).to_string();
+    let bin = library::trash_dir(&root).join(&id);
+    // What is taken out is written down before anything moves: without it nothing could be put back.
+    let note = |items: &[String]| engine::write_atomic(&bin.join("items.json"), serde_json::to_string(items).unwrap_or_default().as_bytes());
+    if let Err(e) = own_folder(&bin).map_err(anyhow::Error::from).and_then(|_| note(&b.items)) {
+        return fail(StatusCode::INTERNAL_SERVER_ERROR, format!("ゴミ箱へ移動できません：{e:#}"));
+    }
     let hits_cur = paths.iter().any(|(_, p)| cur == *p || (p.is_dir() && cur.starts_with(p)));
     if hits_cur {
         old.close();
     }
-    let id = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0).to_string();
-    let bin = library::trash_dir(&root).join(&id);
     let mut done = Vec::new();
     let mut errs = Vec::new();
     for (it, p) in &paths {
@@ -1976,7 +1991,9 @@ async fn trash_items(State(h): State<App>, Json(b): Json<TrashBody>) -> Response
             Err(e) => errs.push(format!("{it}: {e:#}")),
         }
     }
-    let _ = std::fs::write(bin.join("items.json"), serde_json::to_string(&done).unwrap_or_default());
+    if !errs.is_empty() {
+        let _ = note(&done);
+    }
     if hits_cur {
         let next = if cur.exists() {
             cur
@@ -2016,6 +2033,10 @@ async fn restore_trash(State(h): State<App>, Json(b): Json<RestoreBody>) -> Resp
     }
     let bin = library::trash_dir(&root).join(&b.id);
     let items: Vec<String> = std::fs::read_to_string(bin.join("items.json")).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
+    // Not "all put back": the folder would be deleted with what is in it.
+    if items.is_empty() {
+        return fail(StatusCode::CONFLICT, format!("元の場所が分からないので、戻せません。中身は残っています：{}", bin.display()));
+    }
     let mut errs = Vec::new();
     for it in &items {
         let rel = it.trim_end_matches('/');
