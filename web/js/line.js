@@ -714,9 +714,9 @@ function historyKey(e, row) {
   // Text mode: the line is typed as it is, and the browser's own undo goes back a key at a time.
   // Rich: the line is drawn again at each key, so the browser has nothing to go back to; what was
   // typed is kept as a step of the script's history and that is undone.
-  // Once all that was typed is taken back, the next step back is the script's.
+  // Once all that was typed is taken back so (not by hand), the next step back is the script's.
   const forth = k === "y" || e.shiftKey;
-  if (row && row.dirty && (forth || readRow(row) !== row.raw)) return false;
+  if (row && row.dirty && (forth || !row.undone || readRow(row) !== row.raw)) return false;
   e.preventDefault();
   if (forth) redo(); else undo();
   return true;

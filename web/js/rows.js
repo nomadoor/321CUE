@@ -70,7 +70,7 @@ function makeRow(raw) {
   const text = r.querySelector(".text");
   // Only what is typed in opens a mark: a letter taken away (Backspace) that leaves a ( or [ before
   // the caret is not the start of a new one.
-  text.addEventListener("input", e => { row.dirty = true; if ($("gen-go").disabled) paintGen(); fitHead(row, e.isComposing); if (!e.isComposing && liveKind(row)) { fitHead(row); return; } if (!e.isComposing && (!e.inputType || e.inputType === "insertText" || e.inputType === "insertCompositionText")) typedMark(row); idleCommit(row); paintThreads(); });
+  text.addEventListener("input", e => { row.dirty = true; row.undone = e.inputType === "historyUndo"; if ($("gen-go").disabled) paintGen(); fitHead(row, e.isComposing); if (!e.isComposing && liveKind(row)) { fitHead(row); return; } if (!e.isComposing && (!e.inputType || e.inputType === "insertText" || e.inputType === "insertCompositionText")) typedMark(row); idleCommit(row); paintThreads(); });
   text.addEventListener("compositionend", () => setTimeout(() => { fitHead(row); if (!liveKind(row)) typedMark(row); fitHead(row); }));
   // Several lines pasted are several lines of the script, each as its mark says; a line with no mark
   // is said by the one speaking, as a line begun with Enter is. One line goes in as typed letters do.
