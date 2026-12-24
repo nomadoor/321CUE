@@ -680,7 +680,7 @@ let searchTimer = null;
 $("search").addEventListener("input", () => { clearTimeout(searchTimer); searchTimer = setTimeout(runSearch, 180); });
 $("search").addEventListener("keydown", e => {
   if (e.key === "Escape") { $("search").value = ""; runSearch(); $("search").blur(); }
-  if (e.key === "Enter") { const first = $("results").querySelector(".item"); if (first) first.click(); }
+  if (e.key === "Enter" && !e.isComposing) { const first = $("results").querySelector(".item"); if (first) first.click(); }
 });
 async function runSearch() {
   const q = $("search").value.trim();

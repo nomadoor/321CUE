@@ -71,7 +71,7 @@ async function paintSettings() {
     // or chosen by its folder button.
     if (!$("set-paths").contains(document.activeElement)) $("set-paths").replaceChildren(...[[T`台本`, "root", cfg.root], [T`ペルソナ`, "personas", cfg.personas]].map(([name, which, path]) => {
       const [field, inp] = folderField(path);
-      inp.onkeydown = e => { if (e.key === "Enter") inp.blur(); if (e.key === "Escape") { inp.value = path; inp.blur(); } };
+      inp.onkeydown = e => { if (e.isComposing) return; if (e.key === "Enter") inp.blur(); if (e.key === "Escape") { inp.value = path; inp.blur(); } };
       inp.onchange = async () => {
         $("set-paths-msg").textContent = "";
         const r = await send("PATCH", "/api/settings", { [which]: inp.value, untitled: T`無題` });
@@ -101,7 +101,7 @@ async function setBackend(body) {
 }
 $("set-url-save").onclick = () => setBackend({ kind: "irodori", url: $("set-url").value.trim() });
 $("set-url-off").onclick = () => setBackend({ kind: "speech" });
-$("set-url").addEventListener("keydown", e => { if (e.key === "Enter") $("set-url-save").click(); });
+$("set-url").addEventListener("keydown", e => { if (e.key === "Enter" && !e.isComposing) $("set-url-save").click(); });
 onChoice($("set-theme"), "theme", setTheme);
 onChoice($("set-lang"), "lang", async l => {
   if (l === LANG) return;
