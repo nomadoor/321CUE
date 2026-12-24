@@ -207,6 +207,7 @@ fn main() -> std::process::ExitCode {
     };
     // Ends the child processes with it, and does not wait for a model still loading.
     rt.shutdown_timeout(Duration::from_secs(2));
+    let _still = update::no_more_moves();
     match r {
         Ok(again) => {
             if again { update::open_again() }
@@ -436,7 +437,7 @@ struct QuitQuery {
     again: bool,
 }
 async fn quit_app(State(h): State<App>, Query(q): Query<QuitQuery>) -> StatusCode {
-    h.again.store(q.again, std::sync::atomic::Ordering::Relaxed);
+    h.again.store(q.again && h.window.is_some(), std::sync::atomic::Ordering::Relaxed);
     let quit = h.quit.clone();
     // After this answer has gone out.
     tokio::spawn(async move {
@@ -465,8 +466,13 @@ async fn update_ask() -> Response {
     }
 }
 async fn update_place(State(h): State<App>) -> Response {
-    match h.update.place().await {
-        Ok(()) => StatusCode::NO_CONTENT.into_response(),
+    if h.window.is_none() {
+        return StatusCode::NOT_FOUND.into_response();
+    }
+    // On its own: it goes on to its end though the page that asked is loaded again.
+    match tokio::spawn(async move { h.update.place().await }).await {
+        Ok(Ok(())) => StatusCode::NO_CONTENT.into_response(),
+        Ok(Err(e)) => fail(StatusCode::INTERNAL_SERVER_ERROR, e),
         Err(e) => fail(StatusCode::INTERNAL_SERVER_ERROR, e),
     }
 }

@@ -36,6 +36,14 @@ fn beside(own: &Path) -> PathBuf {
     own.with_file_name(".321cue-update")
 }
 
+/// The same, made anew and empty.
+fn room(own: &Path) -> std::io::Result<PathBuf> {
+    let part = beside(own);
+    let _ = std::fs::remove_dir_all(&part);
+    std::fs::create_dir(&part)?;
+    Ok(part)
+}
+
 pub fn can() -> bool {
     FILE.is_some() && own().is_some()
 }
@@ -60,19 +68,35 @@ pub async fn ask() -> Result<Option<String>> {
     Ok((Some(latest) > numbers(NOW)).then(|| latest.map(|n| n.to_string()).join(".")))
 }
 
+/// Held while one is moved out and the other in, and by a program about to end: never between the two.
+static MOVING: std::sync::Mutex<()> = std::sync::Mutex::new(());
+/// Waits for a move that is going on; none begins while what it returns is kept.
+pub fn no_more_moves() -> impl Drop {
+    MOVING.lock().unwrap_or_else(|e| e.into_inner())
+}
+/// A file just written may be held for a moment by what looks for viruses.
+fn moved(from: &Path, to: &Path) -> std::io::Result<()> {
+    for _ in 0..30 {
+        if std::fs::rename(from, to).is_ok() {
+            return Ok(());
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    std::fs::rename(from, to)
+}
+
 /// Puts the unpacked `inner` of the zip where `own` is. What is running can be moved, not written over.
 fn swap(own: &Path, inner: &str, zip: Vec<u8>) -> Result<()> {
-    let part = beside(own);
-    let _ = std::fs::remove_dir_all(&part);
-    std::fs::create_dir(&part)?;
+    let part = room(own)?;
     zip::ZipArchive::new(std::io::Cursor::new(zip))?.extract(&part)?;
     let (new, old) = (part.join(inner), part.join("old"));
     if !new.exists() {
         bail!("{inner}");
     }
-    std::fs::rename(own, &old)?;
-    if let Err(e) = std::fs::rename(&new, own) {
-        std::fs::rename(&old, own)?;
+    let _moving = no_more_moves();
+    moved(own, &old)?;
+    if let Err(e) = moved(&new, own) {
+        moved(&old, own)?;
         return Err(e.into());
     }
     Ok(())
@@ -89,10 +113,13 @@ impl Update {
         if own().is_some_and(|p| p.to_string_lossy().contains("/AppTranslocation/")) {
             bail!("321CUE を「アプリケーション」に入れて開き直してから、アップデートしてください");
         }
+        let (own, (_, inner)) = own().zip(FILE).context("no release for this computer")?;
+        let not = |e: anyhow::Error| anyhow::anyhow!("321CUE を入れ替えられませんでした（{e:#}）");
+        // Where this person may not write is told before the download, not after it.
+        room(&own).map_err(|e| not(e.into()))?;
         self.percent.store(0, Ordering::Relaxed);
         let zip = self.download().await.map_err(|e| anyhow::anyhow!("ダウンロードできませんでした（{e:#}）"))?;
-        let (own, (_, inner)) = own().zip(FILE).context("no release for this computer")?;
-        tokio::task::spawn_blocking(move || swap(&own, inner, zip)).await?.map_err(|e| anyhow::anyhow!("321CUE を入れ替えられませんでした（{e:#}）"))?;
+        tokio::task::spawn_blocking(move || swap(&own, inner, zip)).await?.map_err(not)?;
         *placed = true;
         Ok(())
     }

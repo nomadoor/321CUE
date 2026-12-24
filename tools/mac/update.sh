@@ -1,7 +1,7 @@
 #!/bin/bash
 # An older 321CUE in Applications is brought up to the latest release by its own button, on GitHub's Mac.
 # After try.sh: it uses the hand made there, and the app in target/mac is made anew as version 0.0.9.
-set -u
+set -uo pipefail
 cd "$(dirname "$0")/../.."
 shown=$PWD/target/mac/shown
 hand=$PWD/target/mac/hand
@@ -15,7 +15,7 @@ version() { defaults read "$app/Contents/Info" CFBundleShortVersionString; }
 perl -0pi -e 's/(name = "cue321"\nversion = ")[^"]*/${1}0.0.9/' Cargo.toml Cargo.lock
 tools/mac/app.sh | tail -1 || exit 1
 latest=$(curl -sIL -o /dev/null -w '%{url_effective}' https://github.com/nomadoor/321CUE/releases/latest | sed -n 's|.*/tag/v||p')
-echo "the latest is $latest"
+echo "the latest is $latest"; csrutil status
 ditto target/mac/321CUE.app "$app"
 open "$app"; for _ in $(seq 60); do [ "$(answers)" = yes ] && break; sleep 1; done
 curl -s -X PATCH -H 'Content-Type: application/json' -d '{"guide":false}' "$url/api/settings" > /dev/null
