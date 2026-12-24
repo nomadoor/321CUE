@@ -4,6 +4,7 @@
 const FIG = (window.frameElement && frameElement.dataset.fig) || "write";
 document.documentElement.dataset.fig = FIG;
 localStorage.setItem("cue.theme", "dark");
+localStorage.setItem("cue-view", "rich");   // kept for all the figures at once: one left in text is not the others' view
 // In the language of the page this stands in (build.py puts it on <html>). The acting and the sounds
 // have their English names there; the lines and their voices are the same.
 const L = (ja, en) => (document.documentElement.lang === "en" ? en : ja);
@@ -18,6 +19,8 @@ if (!location.hash) location.hash = "#/";
     acting: "@ニナ もういい、勝手にして。でも、ちゃんと帰ってきてね。\n",
     filler: "@ニナ(ゆっくり) ごめん、いま寝てた。\n",
     timeline: SCENE + "@ニナ ていうか、起こしてよ。\n",
+    text: SCENE + "@ニナ もういい、勝手にして。[でも、ちゃんと帰ってきてね](泣きそうに)。\n",
+    agent: SCENE,
   }[FIG]);
   const NONE = L("このページの見本には、この声がありません。アプリでは、どのセリフも声になります", "This demo has no voice for this line. In the app, every line gets one");
   // A space between the marks and the words changes nothing in the voice, nor does a 。 chosen with them.
@@ -76,6 +79,23 @@ if (!location.hash) location.hash = "#/";
     };
   }
   const line = i => tl.lines[i] ||= {};
+  function write(words) {
+    const was = spokenRaws(), old = tl.lines, picks = chosen;
+    text = words; version++; chosen = {};
+    // A line keeps its place on the timeline and its take: found by its whole, else by its place.
+    const now = spokenRaws();
+    tl.lines = now.map((l, i) => {
+      const k = was.indexOf(l), from = k >= 0 ? k : now.length === was.length ? i : -1;
+      if (from >= 0 && picks[from]) chosen[i] = picks[from];
+      return { ...(from >= 0 ? old[from] : { gap: i ? 0.35 : null }) };
+    });
+    for (const l of now) {
+      if (auto) make(l);
+      if (!voicesOf(l) && !was.includes(l) && plainWords(parseRaw(l).body) && !told && !CUE.showing()) { told = true; setTimeout(() => flash(why(l), 5000), 300); }
+    }
+    setTimeout(tell);
+    return { version: String(version), lost: [] };
+  }
   const NOT_HERE = L("このページの見本では使えません", "Not available in this demo");
   const answers = {
     "GET /api/state": state,
@@ -85,23 +105,7 @@ if (!location.hash) location.hash = "#/";
       const all = ACTING[q.get("want")], w = q.get("q");
       return w ? { groups: all.groups, items: all.items.filter(c => named(c.label).includes(w)) } : all;
     },
-    "PUT /api/script": b => {
-      const was = spokenRaws(), old = tl.lines, picks = chosen;
-      text = b.text; version++; chosen = {};
-      // A line keeps its place on the timeline and its take: found by its whole, else by its place.
-      const now = spokenRaws();
-      tl.lines = now.map((l, i) => {
-        const k = was.indexOf(l), from = k >= 0 ? k : now.length === was.length ? i : -1;
-        if (from >= 0 && picks[from]) chosen[i] = picks[from];
-        return { ...(from >= 0 ? old[from] : { gap: i ? 0.35 : null }) };
-      });
-      for (const l of now) {
-        if (auto) make(l);
-        if (!voicesOf(l) && !was.includes(l) && plainWords(parseRaw(l).body) && !told && !CUE.showing()) { told = true; setTimeout(() => flash(why(l), 5000), 300); }
-      }
-      setTimeout(tell);
-      return { version: String(version), lost: [] };
-    },
+    "PUT /api/script": b => write(b.text),
     "POST /api/generate": b => { (b.raw ? [b.raw] : spokenRaws()).forEach(make); setTimeout(tell); return {}; },
     "POST /api/auto": b => { auto = b.on; if (auto) spokenRaws().forEach(make); setTimeout(tell); return {}; },
     "POST /api/adopt": b => { chosen[b.dialogue] = b.take; setTimeout(tell); return {}; },
@@ -121,7 +125,11 @@ if (!location.hash) location.hash = "#/";
     return new Response(JSON.stringify(f(o.body ? JSON.parse(o.body) : {}, new URLSearchParams(q))), { status: 200 });
   };
   window.EventSource = class { constructor() { events.add(this); setTimeout(() => this.onopen && this.onopen({})); } close() { events.delete(this); } addEventListener() {} };
-  window.CUE = { reset, voicesOf, showing: () => false };
+  window.CUE = {
+    reset, voicesOf, showing: () => false,
+    // Lines written by an agent, over MCP: the page hears of them as of any change it did not make.
+    agent: (lines, from) => { const all = text.trimEnd().split("\n"); all.splice(from ?? all.length, lines.length, ...lines.map(inNames)); write(all.join("\n") + "\n"); return lines.map(inNames); },
+  };
   // Only the script's own screen is here: the ways out of it say so instead.
   addEventListener("click", e => {
     if (!e.target.closest("a, #to-settings, #export, #new-script, #new-folder, #scripts, #title-edit, #search-ico, #tv-empty, .redo") && !/(のページを開く|のペルソナを作る)$|^(Open the page of|Create the persona) /.test((e.target.closest(".pk-free") || {}).textContent)) return;

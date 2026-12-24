@@ -11,10 +11,16 @@
 :is([data-fig="acting"], [data-fig="filler"]) :is(#side, #side-grip, #timeline, header.bar) { display: none !important; }
 [data-fig="timeline"] :is(#side, #side-grip, .editor-wrap, header.bar, #tl-grip) { display: none !important; }
 [data-fig="timeline"] #timeline { height: 100% !important; flex: 1; border: 0; }
+[data-fig="text"] :is(#side, #side-grip, #timeline, .tools, #gen, #export, .status), [data-fig="agent"] :is(#side, #side-grip, #timeline) { display: none !important; }
 /* On a phone: the columns closer together, the face without the name. The app itself is for a wide window. */
 @media (max-width: 560px) {
   header.bar .views, #gen, .tools, .status, #export, .row .handle, .row .who .nm span:first-child:not(.av), .row.heading .kind,
   .tl-names :is(button, [role="switch"]), .tl-group, .tl-zoom, .tl-vol, #tl-in, #tl-out, #tl-inout-x, #tl-pin, #tl-trash, #tl-loop, #tl-master, #tl-note { display: none !important; }
+  [data-fig="text"] header.bar .views { display: flex !important; }
+  [data-fig="text"] .plain-wrap { padding-inline: 0; }
+  [data-fig="text"] .plain-back { left: 0; right: 0; }
+  [data-fig="text"] .plain-side, [data-fig="agent"] :is(header.bar, .row.heading) { display: none !important; }
+  [data-fig="text"] :is(.plain-back, .plain-ta) { font-size: 13px; }
   #view-script { padding-left: 12px !important; padding-right: 12px !important; }
   [data-fig="write"] #timeline { display: none !important; }
   [data-fig="timeline"] #view-script { padding: 0 !important; }

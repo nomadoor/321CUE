@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
-<link rel="stylesheet" href="style.css?v=938ec922">
+<link rel="stylesheet" href="style.css?v=38ec967d">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -85,6 +85,31 @@
     <p>セリフごとに分けると、字幕（SRT）とタイムライン（FCPXML、OTIO）も同時に書き出されます。タイムラインをDaVinci Resolveなどの対応する動画編集ソフトで読み込むと、321CUEで決めた位置にセリフが並び、そのまま編集を始められます。</p>
   </section>
 
+  <section>
+    <div class="text">
+      <h2>台本の中身は、ただのテキスト</h2>
+      <p>台本は、ふつうのテキストファイル（.txt）として保存されます。演技もフィラーも、Markdownのような簡単な記法で書いてあるだけです。UIで選んでも、文字で書いても、同じ台本になります。</p>
+    </div>
+    <figure data-fig="text"></figure>
+    <dl class="marks text">
+      <dt>@ニナ<b>(怒って)</b> もういい、勝手にして。</dt><dd>行全体の演技</dd>
+      <dt>もういい。<b>[</b>でも、帰ってきてね<b>](泣きそうに)</b></dt><dd>[ ] の中だけの演技</dd>
+      <dt><b>(あくび)</b>ごめん、いま寝てた。</dt><dd>フィラー</dd>
+    </dl>
+  </section>
+
+  <section>
+    <div class="text">
+      <h2>AIエージェントと一緒に作る</h2>
+      <p>321CUEはMCPに対応しています。いつも使っているAIエージェントをつなぐと、続きを書く、演技をつける、声を作るといった作業を会話で頼めます。</p>
+      <p>エージェントが書いた行は、開いている台本にすぐ入ります。同じ台本を自分で直しながら進めることもできます。エージェントは声を聴けないので、どの声にするかは、自分で聴いて決めてください。</p>
+    </div>
+    <figure data-fig="agent"></figure>
+    <div class="text">
+      <p>つなぐときは、321CUEを開いたまま、エージェントのMCPの設定に<code>http://127.0.0.1:3210/mcp</code>を追加します。</p>
+    </div>
+  </section>
+
   <section class="text">
     <h2>声を作るしくみ</h2>
     <p>321CUEは、台本を書き、声を聴いて選び、並べるためのUIです。声は、内蔵の音声合成エンジン<a href="https://github.com/nyosegawa/speech.cpp">speech.cpp</a>が、自分のパソコンの中で作ります。</p>
@@ -127,6 +152,6 @@
   </section>
 </main>
 <div id="next"><button>次は、演技をつける<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div>
-<script src="site.js?v=938ec922"></script>
+<script src="site.js?v=38ec967d"></script>
 </body>
 </html>

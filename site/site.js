@@ -45,6 +45,30 @@ async function greet() {
   await new Promise(done => { hello.onended = hello.onerror = done; hello.play().catch(done); });
 }
 
+// The agent's side of its figure: any one that speaks MCP, so it has no name and no face.
+function talk(frame) {
+  const box = document.createElement("div");
+  box.className = "chat";
+  box.innerHTML = `<b>${L("AIエージェント", "AI agent")}</b><div class="said"></div><div class="ask"></div>`;
+  frame.before(box);
+  const said = box.querySelector(".said"), ask = box.querySelector(".ask");
+  const add = (kind, words) => {
+    said.querySelectorAll(".wait").forEach(n => n.remove());
+    const n = said.appendChild(document.createElement("p"));
+    n.className = kind;
+    n.textContent = words;
+    said.scrollTop = said.scrollHeight;
+  };
+  const chat = {
+    clear() { said.textContent = ""; ask.textContent = ""; },
+    type(c) { ask.textContent += c; },
+    send() { add("you", ask.textContent); ask.textContent = ""; add("wait", L("考え中…", "Thinking…")); },
+    wrote(lines) { add("wrote", `${L("台本に書き込みました", "Wrote in the script")}\n${lines.join("\n")}`); add("wait", L("考え中…", "Thinking…")); },
+    reply(words) { add("it", words); },
+  };
+  return chat;
+}
+
 // ---------- the figures: 321CUE itself in a frame, first shown by a hand, then given over ----------
 const figs = [...document.querySelectorAll("figure")].map(box => {
   const kind = box.dataset.fig;
@@ -56,6 +80,7 @@ const figs = [...document.querySelectorAll("figure")].map(box => {
   frame.title = `${L("321CUE の画面：", "321CUE: ")}${box.parentElement.querySelector("h2").textContent}`;
   frame.src = `${APP}index.html${location.search ? `${location.search}&` : "?"}${V}#/`;
   veil.before(frame);
+  const chat = kind === "agent" ? talk(frame) : null;
   const f = { box, frame, seen: false, inView: false, state: "wait", cue: () => frame.contentWindow && frame.contentWindow.CUE };
   const button = (icon, text) => { again.innerHTML = `<svg viewBox="0 0 24 24">${ICON[icon]}</svg>${text}`; };
   const say = (text, over) => { now.textContent = text; now.classList.toggle("over", !!over); };
@@ -76,7 +101,8 @@ const figs = [...document.querySelectorAll("figure")].map(box => {
     button("stop", L("止める", "Stop"));
     cue.volume(vol);
     if (kind !== "write") hello.pause();
-    const how = await cue.play({ loud, onsay: t => { if (f.turn === me) say(t); } });
+    if (chat) chat.clear();
+    const how = await cue.play({ loud, chat, onsay: t => { if (f.turn === me) say(t); } });
     if (f.turn !== me || how === "stopped") return;
     f.idle();
     if (kind === "write") lead();

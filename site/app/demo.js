@@ -179,6 +179,56 @@
       await hear(cells(0)[2]);
       await rest(400);
     },
+    async text({ rest, until, press, glide, type, hear, cells }) {
+      const word = `(${named("怒って")})`, name = "@ニナ";
+      await rest(500);
+      say(L("「テキスト」を押すと、台本の中身が見える", "Click “Text” to see what is in the script"));
+      await press(document.querySelector('#view [data-view="text"]'));
+      await until(() => view === "text" && plainBack.querySelectorAll(".ln").length > 4);
+      await rest(1500);
+      say(L(`名前のすぐあとに、「${word}」と書く`, `Write “${word}” right after the name`));
+      const r = plainBack.querySelectorAll(".ln")[4].getBoundingClientRect(), wide = document.createRange();
+      wide.selectNodeContents(plainBack.querySelectorAll(".ln")[4].firstChild);
+      await glide([wide.getBoundingClientRect().right, r.top + 18]);
+      const at = plain.value.lastIndexOf(name) + name.length;
+      plain.focus();
+      plain.setSelectionRange(at, at);
+      await rest(400);
+      await type(word);
+      await rest(700);
+      say(L("「リッチ」に戻すと、演技がついている", "Go back to “Rich”, and the line has its acting"));
+      await press(document.querySelector('#view [data-view="rich"]'));
+      document.activeElement.blur();   // the line with the caret shows its marks
+      await until(() => view === "rich" && rows[4].raw.includes(word) && cells(4).length === 4);
+      await rest(500);
+      say(L("声も、怒った言い方に変わる", "The voice is furious too: “Fine, do what you want. But do come home, okay?”"));
+      await hear(cells(4)[0]);
+      await rest(400);
+    },
+    async agent({ rest, until, press, hear, cells, chat }) {
+      const ask = async words => { for (const c of words) { chat.type(c); await rest(L(75, 32)); } await rest(400); chat.send(); await rest(1200); };
+      const ready = async i => { await until(() => rows[i] && cells(i).length === 4 && cells(i)[0].dataset.url.includes(CUE.voicesOf(rows[i].raw)[0].f)); editor.scrollTop = editor.scrollHeight; await rest(300); };
+      const last = end => `@ニナ(怒って) もういい、勝手にして。[でも、ちゃんと帰ってきてね](${end})。`;
+      say(L("続きを頼む", "Ask for what comes next"));
+      await ask(L("この続きを書いて。演技もつけて", "Write what comes next, with acting"));
+      say(L("エージェントが台本に書くと、声ができる", "The agent writes in the script, and the voices are made"));
+      chat.wrote(CUE.agent(["@ニナ ていうか、起こしてよ。", last("泣きそうに")]));
+      await ready(5);
+      chat.reply(L("2行書きました。最後の行は、怒ったあと、泣きそうになります。", "I added two lines. The last one starts out furious and ends up tearful."));
+      await rest(900);
+      say(L("聴いて、直したいところを伝える", "Listen, and say what to change"));
+      await hear(cells(5)[0]);
+      await ask(L("最後は、優しく言ってほしい", "Make the end gentle"));
+      chat.wrote(CUE.agent([last("優しく")], 5));
+      await ready(5);
+      chat.reply(L("「泣きそうに」を「優しく」に変えました。", `I changed “${named("泣きそうに")}” to “${named("優しく")}”.`));
+      await rest(700);
+      say(L("聴きくらべて、声を決める", "Compare the takes and choose one"));
+      await hear(cells(5)[0]);
+      await hear(cells(5)[1]);
+      await press(cells(5)[1], .55, .8);
+      await rest(900);
+    },
     async timeline({ rest, until, press, glide, spot, down, up }) {
       const clip = () => document.querySelectorAll("#tl-canvas .clip")[1];
       say(L("2つのセリフを聴いてみる", "Listen to two lines"));
@@ -213,6 +263,7 @@
     closeSelbar(true);
     if (document.activeElement) document.activeElement.blur();
     getSelection().removeAllRanges();
+    if (view !== "rich") await setView("rich");
     CUE.reset();
     undoStack.length = redoStack.length = 0;
     tlTime = 0;
@@ -220,7 +271,7 @@
     paintPlayhead();
   }
   // Ends with "done" (shown to its end), "stopped" (the person took over) or "failed".
-  async function play({ loud: yes, onsay }) {
+  async function play({ loud: yes, onsay, chat }) {
     const me = ++run;
     say = onsay || (() => {});
     on = true;
@@ -232,7 +283,7 @@
       [x, y] = [innerWidth * .62, innerHeight * .8];
       hand.hidden = false;
       moved();
-      const s = steps(me);
+      const s = { ...steps(me), chat };
       await s.rest(500);
       await SHOW[FIG](s);
     } catch (e) {
