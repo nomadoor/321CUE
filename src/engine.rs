@@ -629,24 +629,27 @@ impl Engine {
         Ok(())
     }
 
-    /// How fast a line is spoken, times its persona's usual. The voice is made again for that line
-    /// alone; the take it had is kept as 旧, and is the line's again when the speed is put back.
-    pub fn set_line_speed(&self, dialogue: usize, speed: Option<f64>) -> Result<()> {
+    /// How fast these lines are spoken, times their personas' usual. The voice is made again for
+    /// them alone; the take a line had is kept as 旧, and is its own again when the speed is put back.
+    pub fn set_line_speed(&self, dialogues: &[usize], speed: Option<f64>) -> Result<()> {
         {
             let mut g = self.inner.lock().unwrap();
-            // As far as its persona's own speed leaves room for.
-            let speaker = script::parse(&g.text).into_iter().filter(|l| l.kind == Kind::Dialogue).nth(dialogue).and_then(|l| l.speaker);
-            let usual = speaker.and_then(|n| self.personas.view(&n).params["speed"].as_f64()).filter(|x| *x > 0.0).unwrap_or(1.0);
+            let speakers: Vec<_> = script::parse(&g.text).into_iter().filter(|l| l.kind == Kind::Dialogue).map(|l| l.speaker).collect();
             let (min, max) = backend::SPEED;
-            g.sidecar.get_mut(dialogue).context("no such line")?.speed =
-                speed.filter(|x| *x != 1.0).map(|x| (x.clamp(min / usual, max / usual) * 100.0).round() / 100.0).filter(|x| *x != 1.0);
-            if let Some(key) = self.key_at(&mut g, dialogue) {
-                let e = &mut g.sidecar[dialogue];
-                let mine = |t: &Option<String>| t.as_ref().is_some_and(|t| t.starts_with(&format!("{key}/")));
-                if mine(&e.old) && !mine(&e.take) {
-                    std::mem::swap(&mut e.take, &mut e.old);
-                } else if e.take.is_some() && !mine(&e.take) {
-                    e.old = e.take.take();
+            anyhow::ensure!(dialogues.iter().all(|d| *d < g.sidecar.len()), "no such line");
+            for &d in dialogues {
+                // As far as its persona's own speed leaves room for.
+                let usual = speakers.get(d).cloned().flatten().and_then(|n| self.personas.view(&n).params["speed"].as_f64()).filter(|x| *x > 0.0).unwrap_or(1.0);
+                g.sidecar[d].speed =
+                    speed.filter(|x| *x != 1.0).map(|x| (x.clamp(min / usual, max / usual) * 100.0).round() / 100.0).filter(|x| *x != 1.0);
+                if let Some(key) = self.key_at(&mut g, d) {
+                    let e = &mut g.sidecar[d];
+                    let mine = |t: &Option<String>| t.as_ref().is_some_and(|t| t.starts_with(&format!("{key}/")));
+                    if mine(&e.old) && !mine(&e.take) {
+                        std::mem::swap(&mut e.take, &mut e.old);
+                    } else if e.take.is_some() && !mine(&e.take) {
+                        e.old = e.take.take();
+                    }
                 }
             }
             self.save_sidecar(&g)?;
@@ -2320,17 +2323,23 @@ mod model_tests {
         let take = Some(format!("{}/1", was[0]));
         e.adopt(0, take.clone()).unwrap();
         let undo = e.state().timeline;
-        e.set_line_speed(0, Some(1.1)).unwrap();
+        e.set_line_speed(&[0], Some(1.1)).unwrap();
         let now = keys();
         assert!(now[0] != was[0] && now[1..] == was[1..], "that line alone");
         assert_eq!(sent(), json!({ "speed": 0.99 }), "times the persona's own");
         let line = || e.state().timeline.lines[0].clone();
         assert_eq!((line().take, line().old), (None, take.clone()));
-        e.set_line_speed(0, Some(1.0)).unwrap();
+        e.set_line_speed(&[0], Some(1.0)).unwrap();
         assert_eq!((keys(), line().take, line().speed), (was.clone(), take.clone(), None));
-        e.set_line_speed(0, Some(9.0)).unwrap();
+        e.set_line_speed(&[0], Some(9.0)).unwrap();
         assert_eq!(line().speed, Some((backend::SPEED.1 / 0.9 * 100.0).round() / 100.0), "no faster than a model goes");
         assert!(sent()["speed"].as_f64().unwrap() <= backend::SPEED.1);
+        // Several at once, or none of them when one is not there.
+        let all: Vec<usize> = (0..was.len()).collect();
+        e.set_line_speed(&all, Some(1.1)).unwrap();
+        assert!(keys().iter().zip(&was).all(|(a, b)| a != b), "every line of them");
+        assert!(e.set_line_speed(&[0, 99], Some(0.9)).is_err());
+        assert_eq!(line().speed, Some(1.1));
         e.set_timeline(undo).unwrap();
         assert_eq!((keys(), line().take), (was, take));
         let _ = std::fs::remove_dir_all(&dir);

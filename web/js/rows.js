@@ -372,7 +372,7 @@ function setPaintContext() {
 // A row is painted from its place, its line, what the server knows of it and the context above. When
 // none of these changed since it was last painted, painting it again would draw the same thing.
 function rowKey(i) {
-  return `${i}\u0000${rows[i].raw}\u0000${JSON.stringify(lineState(i))}\u0000${paintContext}`;
+  return `${i}\u0000${rows[i].raw}\u0000${JSON.stringify(lineState(i))}\u0000${speedOf(rows[i], i)}\u0000${paintContext}`;
 }
 // Paint the rows that changed, and fit all their acting labels in one pass of measuring.
 function paintRows(all) {
@@ -507,8 +507,8 @@ function setLineActing(row, label) {
 }
 // How fast a line is spoken, times what is usual for its persona. Kept on the row for the moment its
 // words are new and nothing is known of them yet.
-function speedOf(row) {
-  const ls = lineState(rows.indexOf(row));
+function speedOf(row, i = rows.indexOf(row)) {
+  const ls = lineState(i);
   if (ls && ls.dialogue != null) row.speed = (TL().lines[ls.dialogue] || {}).speed || 1;
   return row.speed || 1;
 }
@@ -524,15 +524,23 @@ function speedRow(row) {
   s.setAttribute("aria-label", told(d.label));
   const now = () => Math.round(s.value * 100) / 100;
   const show = () => { v.textContent = T`${now()}倍`; s.style.setProperty("--at", `${100 * (s.value - min) / (max - min)}%`); };
-  s.oninput = show;
-  s.onchange = () => {
-    const x = now(), i = rows.indexOf(row);
-    // Among chosen lines, every spoken one of them gets it.
-    const of = [i, ...pickedBesides(i)].map(j => rows[j]).filter(r => parseRaw(r.raw).kind === "dialogue");
-    tlEdit(async number => { for (const r of of) await api("POST", "/api/linespeed", { dialogue: number(r), speed: x }); });
+  // Among chosen lines, every spoken one of them gets it.
+  const i = rows.indexOf(row), of = [i, ...pickedBesides(i)].map(j => rows[j]).filter(r => parseRaw(r.raw).kind === "dialogue");
+  const mixed = of.some(r => speedOf(r) !== speedOf(row));
+  let sent = mixed ? null : speedOf(row);
+  const put = () => {
+    const x = now();
+    if (x === sent) return;
+    sent = x;
+    show();
+    tlEdit(number => api("POST", "/api/linespeed", { dialogues: of.map(number), speed: x }));
   };
+  s.oninput = show;
+  // A press where it stands is no change to the browser, but makes lines of several speeds one.
+  s.onchange = s.onclick = put;
   r.append(el("span", "", told(d.label)), s, v);
   show();
+  if (mixed) v.textContent = "—";
   return r;
 }
 // The window for a line's own acting, under the place it was asked from.

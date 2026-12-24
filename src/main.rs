@@ -1607,12 +1607,12 @@ async fn set_line_gain(State(h): State<App>, Json(b): Json<LineGainBody>) -> Res
 
 #[derive(Deserialize)]
 struct LineSpeedBody {
-    dialogue: usize,
+    dialogues: Vec<usize>,
     speed: Option<f64>,
 }
 
 async fn set_line_speed(State(h): State<App>, Json(b): Json<LineSpeedBody>) -> Response {
-    match h.cur().set_line_speed(b.dialogue, b.speed) {
+    match h.cur().set_line_speed(&b.dialogues, b.speed) {
         Ok(()) => StatusCode::NO_CONTENT.into_response(),
         Err(err) => fail(StatusCode::BAD_REQUEST, format!("{err:#}")),
     }
