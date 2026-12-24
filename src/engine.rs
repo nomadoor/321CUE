@@ -1629,7 +1629,7 @@ impl Engine {
                 // Actings put together are told one by one as well, for the page to show each.
                 let mut ws = vec![w.clone()];
                 if want == Want::Acting {
-                    ws.extend(w.split([',', '、', '，']).map(|p| p.trim().to_string()).filter(|p| !p.is_empty() && *p != w));
+                    ws.extend(self.cfg.acting.parts(&w).into_iter().filter(|p| *p != w));
                 }
                 for w in ws {
                     if w.is_empty() || !acting[key][&w].is_null() {

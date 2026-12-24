@@ -83,9 +83,9 @@ const VOICE_GUIDE = [
   { ...picks, at: () => hasVoices() && $("p-cands"), prep: true,
     say: () => { const n = $("p-cands").querySelectorAll(".say").length, order = T`「候補が話すセリフ」を上から順に話します。`; return !n ? T`声を作っています。できた声は、${order}` : n > 1 || person.generating ? T`声ができました。どの声も、${order}聴きくらべて、気に入った声を押してください。` : T`声ができました。押すと、${order}`; },
     done: chosenVoice },
-  { ...picks, at: () => chosenVoice() && $("p-cands"),
+  { ...picks, at: () => (taking || chosenVoice()) && $("p-cands"),
     say: () => T`この声でよければ、「${person.name}の声にする」を押してください。`,
-    done: () => !casting(person) && person.voice_url !== guideFrom.voice },
+    done: () => !casting(person) && person.voice_url !== guideFrom.voice && $("p-change").offsetParent },
   { at: () => $("p-change"), say: () => T`${person.name}の声が決まりました。あとで変えたくなったら、ここから変えられます。` },
 ];
 let steps = GUIDE;

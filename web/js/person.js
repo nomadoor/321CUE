@@ -127,8 +127,9 @@ function paintSpeaking() {
   if (!speaking || speaking.name !== now || speaking.url !== current.url) {
     const same = speaking && speaking.name === now;
     if (speaking && !same) { speaking.mix = 0; showSpeaking(0); }
-    const me = speaking = { name: now, url: current.url, env: null, mix: same ? speaking.mix : 0, last: performance.now() };
-    envelopeOf(me.url).then(e => { me.env = e; });
+    const me = speaking = { name: now, url: current.url, env: same ? speaking.env : null, mix: same ? speaking.mix : 0, last: performance.now() };
+    // Until the next line's is read, it is drawn on with the last one's.
+    envelopeOf(me.url).then(e => { if (e) me.env = e; });
   }
   speaking.stopped = 0;
   speaking.t = audio.currentTime;
@@ -759,17 +760,20 @@ async function flyVoice() {
   const a = w.getBoundingClientRect(), z = $("p-avatar").getBoundingClientRect();
   await w.animate([{ transform: "none" }, { transform: `translate(${z.left + z.width / 2 - a.left - a.width / 2}px, ${z.top + z.height / 2 - a.top - a.height / 2}px) scale(.5)`, opacity: .2 }], { duration: 200, easing: "ease-in" }).finished.catch(() => {});
 }
+let taking = false;   // the chosen voice is being put on: until it is seen on the persona, none is chosen
 $("p-take").onclick = async () => {
   const p = person, c = p && wornBy(p);
   if (!c) return;
-  $("p-take").disabled = true;
-  if (!await api("POST", personApi(p.name, "fix"), { seed: c.seed })) { $("p-take").disabled = false; return; }
-  await flyVoice();
-  if (!person || person.name !== p.name) return;
-  changing = false;
-  worn = null;
-  if (fromScript) { location.hash = "#/"; showChanged(p.name); }
-  else reloadPerson();
+  $("p-take").disabled = taking = true;
+  try {
+    if (!await api("POST", personApi(p.name, "fix"), { seed: c.seed })) { $("p-take").disabled = false; return; }
+    await flyVoice();
+    if (!person || person.name !== p.name) return;
+    changing = false;
+    worn = null;
+    if (fromScript) { location.hash = "#/"; showChanged(p.name); }
+    else await reloadPerson();
+  } finally { taking = false; }
 };
 const fmtParam = (v, d) => (d.step >= 1 ? String(Math.round(v)) : Number(v).toFixed(2));
 // The models as a menu under the button, the one in use ticked.

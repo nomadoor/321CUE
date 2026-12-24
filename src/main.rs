@@ -2173,7 +2173,8 @@ async fn open_script(State(h): State<App>, Json(b): Json<NameBody>) -> Response 
         && read_settings(&h.set.data)["guide"] == true
         && untouched(&h.set.root(), other)
     {
-        return trash_items(State(h), Json(TrashBody { items: vec![other.0.into()], untitled: None })).await;
+        // The script asked for is open already: one that cannot be moved just now (a take being read) stays.
+        let _ = trash_items(State(h), Json(TrashBody { items: vec![other.0.into()], untitled: None })).await;
     }
     StatusCode::NO_CONTENT.into_response()
 }

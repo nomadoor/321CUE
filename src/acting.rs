@@ -185,16 +185,20 @@ impl Acting {
     }
 
     /// Actings put together, each on its own: 得意げに,早口で (、 and ， too, as the IME types them).
-    /// An English name may hold a comma itself (`cheerful, animated`): the longest one is taken whole.
-    fn parts(&self, w: &str) -> Vec<String> {
-        let ps: Vec<&str> = w.split([',', '、', '，']).map(str::trim).filter(|p| !p.is_empty()).collect();
-        let (mut out, mut i) = (Vec::new(), 0);
-        // No more of them than the longest name has.
-        let most = self.entries.iter().map(|e| e.en().split(',').count()).max().unwrap_or(1);
+    /// A name may hold a comma itself (`cheerful, animated`, ほう、と感心して): the longest one is taken whole.
+    pub fn parts(&self, w: &str) -> Vec<String> {
+        const BY: [char; 3] = [',', '、', '，'];
+        let split = |s: &str| s.split(BY).map(|p| p.trim().to_lowercase()).filter(|p| !p.is_empty()).collect::<Vec<_>>();
+        let ps: Vec<&str> = w.split(BY).map(str::trim).filter(|p| !p.is_empty()).collect();
+        if ps.len() < 2 {
+            return ps.into_iter().map(String::from).collect();
+        }
+        let of = self.entries.iter().filter(|e| Want::Acting.takes(e.kind)).flat_map(|e| e.ja.iter().map(String::as_str).chain([e.en()]));
+        let names: Vec<(Vec<String>, &str)> = of.filter(|n| n.contains(BY)).map(|n| (split(n), n)).collect();
+        let (low, mut out, mut i) = (split(w), Vec::new(), 0);
         while i < ps.len() {
-            let named = |n: &usize| { let w = ps[i..i + n].join(", "); self.entries.iter().any(|e| e.en().eq_ignore_ascii_case(&w)) };
-            let n = (2..=most.min(ps.len() - i)).rev().find(named).unwrap_or(1);
-            out.push(ps[i..i + n].join(", "));
+            let (n, name) = names.iter().filter(|(p, _)| low[i..].starts_with(p)).map(|(p, name)| (p.len(), *name)).max_by_key(|x| x.0).unwrap_or((1, ps[i]));
+            out.push(name.to_string());
             i += n;
         }
         out
@@ -272,6 +276,9 @@ impl Acting {
         // Put together, each is turned on its own and they are read as one description, the scoped
         // one (<whisper>) last.
         let parts = self.parts(&w);
+        if want == Want::Acting && parts.len() == 1 && parts[0] != w {
+            return self.convert(&parts[0], want);
+        }
         if want == Want::Acting && parts.len() > 1 {
             let cs = parts.iter().map(|p| self.convert(p, want)).collect::<Result<Vec<_>, _>>()?;
             let plain: Vec<&str> = cs.iter().filter(|c| !c.scoped).map(|c| c.tag.trim_matches(['[', ']'])).collect();
@@ -396,6 +403,8 @@ mod tests {
             ("明るく、声をひそめて", "cheerful, animated, hushed, tense"),
             ("慌てて、恥ずかしそうに", "Flustered, stammering, hesitant, shy"),
             ("声をひそめて、ささやいて", "whisper, hushed, tense"),
+            ("明るく、ほう、と感心して", "cheerful,animated，mildly impressed"),
+            ("大声で,怒って", "furious,shouting"),
         ] {
             assert_eq!(a.convert(ja, Want::Acting).unwrap().tag, a.convert(en, Want::Acting).unwrap().tag);
         }

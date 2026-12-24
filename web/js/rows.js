@@ -55,7 +55,8 @@ function offsetOf(text, node, at) {
 // The letters of a line chosen from one place in it to the one the hand is at.
 function chooseTo(text, from, e) {
   const b = text.getBoundingClientRect();
-  const f = offsetAtPoint(text, e.clientX, Math.max(b.top + 1, Math.min(b.bottom - 1, e.clientY)));
+  // Beside the line it is at that end of it.
+  const f = offsetAtPoint(text, Math.max(b.left + 1, Math.min(b.right - 1, e.clientX)), Math.max(b.top + 1, Math.min(b.bottom - 1, e.clientY)));
   const s = f === null ? null : rangeAt(text, from, from), t = s && rangeAt(text, f, f);
   if (t) getSelection().setBaseAndExtent(s.startContainer, s.startOffset, t.startContainer, t.startOffset);
 }
