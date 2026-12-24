@@ -94,6 +94,24 @@ pub struct Sidecar {
     pub lanes: std::collections::BTreeMap<String, Lane>,
 }
 
+impl Sidecar {
+    /// A file written by hand or by someone else: times no timeline has (over a day) would have
+    /// the page and the export make room for them.
+    pub fn sane(mut self) -> Self {
+        const DAY: f64 = 86_400.0;
+        for e in &mut self.lines {
+            e.at = e.at.map(|x| x.clamp(0.0, DAY));
+            e.gap = e.gap.map(|x| x.clamp(-DAY, DAY));
+        }
+        for s in &mut self.sounds {
+            for x in [&mut s.start, &mut s.from, &mut s.len, &mut s.seconds, &mut s.fade_in, &mut s.fade_out] {
+                *x = x.clamp(0.0, DAY);
+            }
+        }
+        self
+    }
+}
+
 /// Where two lists hold the same things in the same order: the longest such run of (place in a, place in b).
 pub fn meet<A, B>(a: &[A], b: &[B], eq: impl Fn(&A, &B) -> bool) -> Vec<(usize, usize)> {
     // What is the same from the top and from the bottom needs no table: an edit is small, a script may not be.
@@ -196,6 +214,13 @@ mod tests {
     }
     fn s(v: &[&str]) -> Vec<String> {
         v.iter().map(|x| x.to_string()).collect()
+    }
+
+    #[test]
+    fn times_no_timeline_has_are_brought_in() {
+        let s: Sidecar = serde_json::from_str(r#"{"version":1,"lines":[{"line":"@a 1","at":1e300,"gap":-1e300}],"sounds":[{"id":"1","file":"x","name":"x","seconds":-5,"lane":0,"start":1e300,"from":0,"len":2}]}"#).unwrap();
+        let s = s.sane();
+        assert_eq!((s.lines[0].at, s.lines[0].gap, s.sounds[0].start, s.sounds[0].seconds, s.sounds[0].len), (Some(86_400.0), Some(-86_400.0), 86_400.0, 0.0, 2.0));
     }
 
     #[test]

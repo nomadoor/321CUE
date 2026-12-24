@@ -356,6 +356,10 @@ async fn call(port: u16, name: &str, args: &Value) -> Result<Value, String> {
                     b[k] = args[k].clone();
                 }
             }
+            // The lines are sent there: an agent misled by what it read must not choose where.
+            if args["backend"]["url"].as_str().is_some_and(|u| !crate::is_here(u)) {
+                return Err("ほかのコンピューターのアドレスは、エージェントからは設定できない。人に、画面の「設定」で入れてもらう".into());
+            }
             if let Some(on) = args["auto"].as_bool() {
                 api.post("/api/auto", json!({ "on": on })).await?;
             }

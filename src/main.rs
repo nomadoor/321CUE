@@ -558,6 +558,10 @@ fn make_backend(kind: &str, url: &str, data: &std::path::Path) -> anyhow::Result
             if !(u.starts_with("http://") || u.starts_with("https://")) {
                 anyhow::bail!("接続先は http:// か https:// で始めてください: {u}");
             }
+            // The paths of the voice software come after it.
+            if u.contains(['?', '#', '@', '\\']) {
+                anyhow::bail!("接続先に ?、#、@ は使えません: {u}");
+            }
             // Beside the built-in one, never in its place: a persona's model chooses which makes its voice.
             let ir = backend::Backend::irodori(u, load_server_commands(data));
             if speech::Speech::supported() { backend::Backend::many(vec![backend::Backend::Speech(speech::Speech::new(data)), ir]) } else { ir }
@@ -744,6 +748,10 @@ async fn pick_folder(State(h): State<App>, Json(b): Json<PickAsk>) -> Response {
 
 fn open_folder(dir: &std::path::Path) -> std::io::Result<()> {
     use std::process::Command;
+    // Anything else would be run, or opened in the software for it.
+    if !dir.is_dir() {
+        return Err(std::io::Error::other(format!("フォルダが見つかりません：{}", dir.display())));
+    }
     let wsl = cfg!(target_os = "linux") && std::fs::read_to_string("/proc/version").is_ok_and(|v| v.to_lowercase().contains("microsoft"));
     let mut c = if cfg!(target_os = "windows") {
         let mut c = Command::new("explorer");
@@ -751,6 +759,10 @@ fn open_folder(dir: &std::path::Path) -> std::io::Result<()> {
         c
     } else if cfg!(target_os = "macos") {
         let mut c = Command::new("open");
+        // A folder with a kind (.app) is a program to a Mac: shown where it is, not run.
+        if dir.extension().is_some_and(|x| x != "export") {
+            c.arg("-R");
+        }
         c.arg(dir);
         c
     } else if wsl {
@@ -1297,16 +1309,22 @@ async fn set_gap(State(h): State<App>, Json(b): Json<GapBody>) -> Response {
     }
 }
 
+/// Whether a host, with a port or without, is this computer.
+fn local(a: &str) -> bool {
+    let host = a.rsplit_once(':').filter(|(_, p)| p.bytes().all(|b| b.is_ascii_digit())).map_or(a, |(h, _)| h);
+    ["127.0.0.1", "localhost", "[::1]"].iter().any(|l| host.eq_ignore_ascii_case(l))
+}
+/// Whether an address leads to this computer.
+pub(crate) fn is_here(url: &str) -> bool {
+    url.trim().split_once("://").is_some_and(|(_, r)| local(r.split(['/', '?', '#', '\\']).next().unwrap_or_default()))
+}
+
 /// Whether a request is this app's own: its Host is local (else a site whose name was pointed at
 /// 127.0.0.1 could read everything), and its Origin, sent by browsers, is that very host and port
 /// (else any open page could post here, another program's page on this computer too). What a browser
 /// says comes from another page is refused, but for a link followed to the page itself. Agents and
 /// command lines send neither.
 fn from_here(headers: &axum::http::HeaderMap, page: bool) -> bool {
-    let local = |a: &str| {
-        let host = a.rsplit_once(':').filter(|(_, p)| p.bytes().all(|b| b.is_ascii_digit())).map_or(a, |(h, _)| h);
-        ["127.0.0.1", "localhost", "[::1]"].iter().any(|l| host.eq_ignore_ascii_case(l))
-    };
     let said = |name: &str| headers.get(name).map(|v| v.to_str().unwrap_or("?"));
     let host = said("host");
     host.is_none_or(local)
@@ -1383,7 +1401,7 @@ async fn put_video(State(h): State<App>, Query(q): Query<VideoQuery>, body: axum
     let e = h.cur();
     let rel = format!("{}.media/{name}", e.script_stem());
     let path = e.script_dir().join(&rel);
-    let tmp = path.with_extension("part");
+    let tmp = path.with_file_name(format!("{name}.part"));
     let run = async {
         tokio::fs::create_dir_all(path.parent().unwrap()).await?;
         let mut f = tokio::fs::File::create(&tmp).await?;
@@ -1427,7 +1445,7 @@ async fn put_sound(State(h): State<App>, Query(q): Query<SoundQuery>, body: axum
     let base: String = q.name.chars().map(|c| if r#"\/:*?"<>|"#.contains(c) || c.is_control() { '_' } else { c }).collect();
     let stem = std::path::Path::new(&base).file_stem().map(|x| x.to_string_lossy().into_owned()).unwrap_or_default();
     let stem = stem.trim_start_matches('.');
-    if stem.is_empty() || export::read_wav(&body).is_err() {
+    if stem.is_empty() || export::read_wav(&body).is_err() || !(q.seconds > 0.0 && q.seconds.is_finite() && q.start.is_finite()) {
         return fail(StatusCode::BAD_REQUEST, "この音声は配置できません");
     }
     let e = h.cur();
@@ -1554,6 +1572,8 @@ async fn export_wav(State(h): State<App>, ask: Option<Json<Option<ExportAsk>>>) 
             "" => export_dir_of(&h),
             t => match typed_dir(t) {
                 Ok(d) => d,
+                // A file of that name is there: opened as a folder later, it would be run.
+                Err(err) if std::path::Path::new(t).exists() => return fail(StatusCode::BAD_REQUEST, err),
                 Err(err) => match std::path::Path::new(t).parent().map(|p| typed_dir(&p.to_string_lossy())) {
                     Some(Ok(p)) => p.join(std::path::Path::new(t).file_name().unwrap_or_default()),
                     _ => return fail(StatusCode::BAD_REQUEST, err),
@@ -1570,6 +1590,12 @@ async fn export_wav(State(h): State<App>, ask: Option<Json<Option<ExportAsk>>>) 
     } else {
         None
     };
+    let to = dir.clone();
+    let made = match tokio::task::spawn_blocking(move || e2.export(to.as_deref().map(|d| (split, d)))).await.unwrap() {
+        Ok(x) => x,
+        Err(err) => return fail(StatusCode::BAD_REQUEST, format!("{err:#}")),
+    };
+    // The choice is kept once something was written there.
     if ask.is_some() {
         let mut keep = read_settings(&h.set.data)["export"].clone();
         if !keep.is_object() {
@@ -1586,10 +1612,7 @@ async fn export_wav(State(h): State<App>, ask: Option<Json<Option<ExportAsk>>>) 
             return fail(StatusCode::INTERNAL_SERVER_ERROR, err);
         }
     }
-    match tokio::task::spawn_blocking(move || e2.export(dir.as_deref().map(|d| (split, d)))).await.unwrap() {
-        Ok(x) => Json(x).into_response(),
-        Err(err) => fail(StatusCode::BAD_REQUEST, format!("{err:#}")),
-    }
+    Json(made).into_response()
 }
 
 #[derive(serde::Serialize)]
@@ -1940,9 +1963,9 @@ async fn trash_items(State(h): State<App>, Json(b): Json<TrashBody>) -> Response
     let mut done = Vec::new();
     let mut errs = Vec::new();
     for (it, p) in &paths {
-        let rel = it.trim_end_matches('/');
-        let to = bin.join(rel);
+        let to = bin.join(p.strip_prefix(&root).unwrap_or(p));
         let r = (|| -> anyhow::Result<()> {
+            anyhow::ensure!(to.starts_with(&bin), "ゴミ箱へ移動できません");
             std::fs::create_dir_all(to.parent().unwrap())?;
             if p.is_dir() { std::fs::rename(p, &to)?; } else { Engine::move_files(p, to.parent().unwrap())?; }
             Ok(())
@@ -1987,7 +2010,7 @@ struct RestoreBody {
 /// What one taking-out took, put back where it was (what has a namesake there now stays out).
 async fn restore_trash(State(h): State<App>, Json(b): Json<RestoreBody>) -> Response {
     let root = h.set.root();
-    if !b.id.chars().all(|c| c.is_ascii_digit()) {
+    if b.id.is_empty() || !b.id.chars().all(|c| c.is_ascii_digit()) {
         return fail(StatusCode::BAD_REQUEST, "id");
     }
     let bin = library::trash_dir(&root).join(&b.id);
@@ -1995,9 +2018,9 @@ async fn restore_trash(State(h): State<App>, Json(b): Json<RestoreBody>) -> Resp
     let mut errs = Vec::new();
     for it in &items {
         let rel = it.trim_end_matches('/');
-        let from = bin.join(rel);
-        let to = root.join(rel);
         let r = (|| -> anyhow::Result<()> {
+            let to = if it.ends_with('/') { library::resolve_dir(&root, it)? } else { library::resolve(&root, it)? };
+            let from = bin.join(to.strip_prefix(&root)?);
             std::fs::create_dir_all(to.parent().unwrap())?;
             if it.ends_with('/') {
                 if to.exists() { anyhow::bail!("「{rel}」はすでにあります"); }
@@ -2158,6 +2181,13 @@ mod tests {
             }
             from_here(&h, false)
         };
+        assert!(is_here("http://127.0.0.1:8088/") && is_here(" http://LOCALHOST:1") && is_here("http://[::1]"));
+        for u in ["http://127.0.0.1.evil.example", "http://evil.example/127.0.0.1", "http://evil.example?http://localhost", "http://localhost@evil.example", "localhost", ""] {
+            assert!(!is_here(u), "{u}");
+        }
+        for u in ["http://127.0.0.1:3210/api/quit#", "http://127.0.0.1/?a=", "http://a@b/", "ftp://a"] {
+            assert!(make_backend("irodori", u, std::path::Path::new("")).is_err(), "{u}");
+        }
         assert!(ask("127.0.0.1:3210", None));
         assert!(ask("localhost:3210", Some("http://localhost:3210")));
         assert!(!ask("localhost:3210", Some("http://localhost:8080")), "another program's page");

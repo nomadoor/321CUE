@@ -161,7 +161,7 @@ impl Speech {
         let file = format!("speech-{VERSION}-{build}.zip");
         let mut resp = reqwest::get(format!("{base}/{file}")).await?.error_for_status()?;
         let total = resp.content_length().unwrap_or(0);
-        let mut zip = Vec::with_capacity(total as usize);
+        let mut zip = Vec::new();
         while let Some(c) = resp.chunk().await? {
             zip.extend_from_slice(&c);
             if total > 0 {

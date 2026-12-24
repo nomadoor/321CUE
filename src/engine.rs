@@ -386,7 +386,7 @@ impl Engine {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Sidecar::default()),
             Err(e) => return Err(e).with_context(|| format!("{} を読み込めません", p.display())),
         };
-        serde_json::from_slice(&b).or_else(|e| {
+        serde_json::from_slice(&b).map(Sidecar::sane).or_else(|e| {
             // The next change writes a new one: what cannot be read is put aside, not lost.
             let aside = p.with_extension("json.broken");
             eprintln!("{} を読み取れません（{e}）。{} に残します", p.display(), aside.display());
@@ -573,8 +573,8 @@ impl Engine {
             let r = |x: f64| (x * 1000.0).round() / 1000.0;
             if let Some(x) = v.get("lane").and_then(Value::as_u64) { s.lane = x as u32; }
             if let Some(x) = num("start") { s.start = r(x.max(0.0)); }
-            if let Some(x) = num("from") { s.from = r(x.clamp(0.0, s.seconds)); }
-            if let Some(x) = num("len") { s.len = r(x.clamp(0.01, s.seconds - s.from)); }
+            if let Some(x) = num("from") { s.from = r(x.min(s.seconds).max(0.0)); }
+            if let Some(x) = num("len") { s.len = r(x); }
             s.len = s.len.min(s.seconds - s.from).max(0.01);
             if let Some(x) = num("gain") { s.gain = (x.clamp(-60.0, 24.0) * 10.0).round() / 10.0; }
             if let Some(x) = num("fade_in") { s.fade_in = r(x.max(0.0)); }
@@ -724,7 +724,8 @@ impl Engine {
             Ok(())
         };
         let Ok(rd) = std::fs::read_dir(self.takes_dir()) else { return Ok((0, 0, 0)) };
-        for d in rd.flatten().map(|d| d.path()).filter(|p| p.is_dir()) {
+        // Not a link to a folder: what is in it is not takes of this script.
+        for d in rd.flatten().filter(|d| d.file_type().is_ok_and(|t| t.is_dir())).map(|d| d.path()) {
             let key = d.file_name().unwrap_or_default().to_string_lossy().into_owned();
             let discarded = d.join("discarded");
             if discarded.exists() {
@@ -798,6 +799,9 @@ impl Engine {
             anyhow::bail!("テイクが見つかりません");
         }
         let dir = self.takes_dir().join(key);
+        if dir.is_symlink() {
+            anyhow::bail!("テイクのフォルダが、ほかの場所へのリンクになっています");
+        }
         let mut adopted: HashSet<String> = {
             let g = self.inner.lock().unwrap();
             g.sidecar.iter().filter_map(|e| e.take.clone()).collect()
@@ -847,7 +851,7 @@ impl Engine {
 
     /// `voice`: another voice than its own, with its model, for a candidate to be heard in the same lines.
     fn persona(&self, g: &mut Inner, name: &str, voice: Option<(PathBuf, Option<String>)>) -> Result<(Option<String>, Option<String>, Option<String>, Value, Option<String>), String> {
-        let p = self.personas.dir.join(format!("{name}.json"));
+        let p = self.personas.file(name);
         let bytes = match std::fs::read(&p) {
             Ok(b) => b,
             // The mock voice needs no persona; trying the editor should not need setup.
@@ -1856,7 +1860,7 @@ fn safe_file_name(s: &str) -> String {
 }
 
 fn walk(p: &Path) -> Vec<PathBuf> {
-    if p.is_dir() {
+    if p.is_dir() && !p.is_symlink() {
         std::fs::read_dir(p).map(|rd| rd.flatten().flat_map(|e| walk(&e.path())).collect()).unwrap_or_default()
     } else {
         vec![p.to_path_buf()]
@@ -2174,11 +2178,28 @@ mod model_tests {
             e.inner.lock().unwrap().sidecar[0].take = Some(id);
             assert!(e.state().lines[0].old_takes.is_empty());
         }
+        let id = e.add_sound("話.media/x.wav".into(), "雨".into(), 0.005, 0, 0.0).unwrap();
+        for v in [json!({ "from": 0.004, "len": 9 }), json!({ "from": -1, "len": -1 }), json!({ "from": 9, "len": 1 })] {
+            e.patch_sound(&id, &v).unwrap();
+        }
         for v in ["外/1.wav".to_string(), format!("{out}/1.wav"), r"\\server\share.media/1.wav".into(), "C:.media/1.wav".into()] {
             e.set_video(Some(v), None).unwrap();
             assert_eq!((e.video_path(), e.state().video), (None, None));
         }
         assert!(e.redo("../外").is_err() && away.join("1.wav").exists());
+        // A speaker can be written in any way in a script.
+        std::fs::write(away.join("人.json"), "{}").unwrap();
+        for name in ["../外/人".to_string(), format!("{out}/人"), r"\\server\share\人".into(), "C:人".into()] {
+            assert_eq!(e.personas.file(&name), dir.join("personas/?.json"), "{name}");
+        }
+        // A folder of takes that leads elsewhere is not cleaned out.
+        #[cfg(unix)]
+        {
+            e.refresh_health().await;
+            std::os::unix::fs::symlink(&away, e.takes_dir().join("abc")).unwrap();
+            e.cleanup(false).unwrap();
+            assert!(away.join("1.wav").exists() && e.redo("abc").is_err());
+        }
         for r in [format!("{out}/1.wav"), "../外/1.wav".into(), r"\\server\share\1.wav".into()] {
             std::fs::write(dir.join("personas/A.json"), json!({ "ref_wav": r }).to_string()).unwrap();
             e.reconcile();

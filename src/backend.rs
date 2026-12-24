@@ -183,9 +183,11 @@ impl Backend {
     pub fn irodori(url: &str, cmds: Option<ServerCommands>) -> Self {
         let mut client = reqwest::Client::builder().timeout(Duration::from_secs(600));
         // On this computer: not by way of a proxy set for the web, which would read the lines.
-        if ["127.0.0.1", "localhost", "[::1]"].iter().any(|h| url.contains(&format!("//{h}"))) {
+        if crate::is_here(url) {
             client = client.no_proxy();
         }
+        // It answers itself, and sends nothing of the script on to another.
+        client = client.redirect(reqwest::redirect::Policy::none());
         let client = client.build().expect("http client");
         let server = cmds.filter(|c| !c.models.is_empty() && !c.start.trim().is_empty()).map(|cmds| Server {
             cmds,
@@ -752,7 +754,7 @@ fn wav_seconds_in(bytes: &[u8], total: usize) -> Option<f64> {
         let size = u32::from_le_bytes(bytes[pos + 4..pos + 8].try_into().ok()?) as usize;
         let body = pos + 8;
         if id == b"fmt " && body + 12 <= bytes.len() {
-            byte_rate = Some(u32::from_le_bytes(bytes[body + 8..body + 12].try_into().ok()?));
+            byte_rate = Some(u32::from_le_bytes(bytes[body + 8..body + 12].try_into().ok()?)).filter(|r| *r > 0);
         } else if id == b"data" {
             let len = size.min(total.saturating_sub(body));
             return Some(len as f64 / byte_rate? as f64);
