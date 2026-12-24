@@ -390,13 +390,10 @@ impl Engine {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Sidecar::default()),
             Err(e) => return Err(e).with_context(|| format!("{} を読み込めません", p.display())),
         };
-        serde_json::from_slice(&b).map(Sidecar::sane).or_else(|e| {
-            // The next change writes a new one: what cannot be read is put aside, not lost.
-            let aside = p.with_extension("json.broken");
-            eprintln!("{} を読み取れません（{e}）。{} に残します", p.display(), aside.display());
-            std::fs::rename(&p, aside)?;
-            Ok(Sidecar::default())
-        })
+        Ok(serde_json::from_slice(&b).map(Sidecar::sane).unwrap_or_else(|e| {
+            eprintln!("{} を読み取れません（{e}）", p.display());
+            Sidecar::default()
+        }))
     }
 
     fn save_sidecar(&self, g: &Inner) -> Result<()> {
@@ -410,7 +407,12 @@ impl Engine {
         };
         let mut s = serde_json::to_string_pretty(&sc)?;
         s.push('\n');
-        write_atomic(&self.sidecar_path(), s.as_bytes())
+        let p = self.sidecar_path();
+        // What cannot be read is put aside, not lost; and only now, as it may be another program's, beside a text only looked at.
+        if std::fs::read(&p).is_ok_and(|b| serde_json::from_slice::<Sidecar>(&b).is_err()) {
+            std::fs::rename(&p, p.with_extension("json.broken"))?;
+        }
+        write_atomic(&p, s.as_bytes())
     }
 
     fn notify(&self) {
@@ -2423,6 +2425,7 @@ mod model_tests {
         std::fs::write(dir.join("話.json"), "{ \"lines\": [").unwrap();
         let cfg = Config { script: dir.join("話.txt"), personas: e.personas.clone(), takes_per_line: 1, workers: 1, auto: Default::default(), always_manual: false, acting: Acting::new(crate::embed::Embeddings::off()), changed: broadcast::channel(1).0 };
         let e = Engine::new(cfg, Arc::new(Backend::mock())).unwrap();
+        assert!(!dir.join("話.json.broken").exists());
         e.set_gap(1, Some(2.0)).unwrap();
         assert_eq!(std::fs::read_to_string(dir.join("話.json.broken")).unwrap(), "{ \"lines\": [");
         assert!(std::fs::read_to_string(dir.join("話.json")).unwrap().contains("2.0"));

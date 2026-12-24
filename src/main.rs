@@ -690,8 +690,16 @@ const UNTITLED: &str = "無題";
 
 /// The script to open in a folder: the one open there last, else the newest, else a new one.
 fn script_in(r: &std::path::Path, untitled: &str) -> PathBuf {
+    // Not one that cannot be read (an old one in Shift_JIS): 321CUE would not start.
+    let reads = |p: &PathBuf| engine::read_script(p).is_ok();
+    let newest = || {
+        let mut all: Vec<PathBuf> = library::list(r).into_iter().map(|f| r.join(f)).collect();
+        all.sort_by_key(|p| std::cmp::Reverse(p.metadata().and_then(|m| m.modified()).ok()));
+        all.into_iter().find(reads)
+    };
     library::last(r)
-        .or_else(|| library::list(r).into_iter().map(|f| r.join(f)).max_by_key(|p| p.metadata().and_then(|m| m.modified()).ok()))
+        .filter(reads)
+        .or_else(newest)
         .unwrap_or_else(|| library::resolve(r, untitled).unwrap_or_else(|_| r.join(format!("{UNTITLED}.txt"))))
 }
 
@@ -2346,6 +2354,20 @@ mod tests {
     }
 
     /// A change to how acting is said to the voice moves the keys: the sample's takes are then made anew.
+    #[test]
+    fn a_script_that_cannot_be_read_is_not_the_one_opened() {
+        let dir = std::env::temp_dir().join(format!("321cue-sjis-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let old = dir.join("昔.txt");
+        std::fs::write(&old, [0x8d, 0x81, 0x93, 0xfa]).unwrap();
+        assert_eq!(script_in(&dir, UNTITLED), dir.join("無題.txt"));
+        std::fs::write(dir.join("新.txt"), "@ニナ 今日").unwrap();
+        std::fs::File::options().append(true).open(&old).unwrap().set_modified(std::time::SystemTime::now() + Duration::from_secs(60)).unwrap();
+        library::set_last(&dir, &old);
+        assert_eq!(script_in(&dir, UNTITLED), dir.join("新.txt"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     #[test]
     fn the_samples_takes_are_the_ones_its_lines_look_for() {
         for sample in SAMPLES {

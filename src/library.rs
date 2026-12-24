@@ -102,7 +102,7 @@ pub fn resolve_dir(root: &Path, rel: &str) -> Result<PathBuf> {
         return Ok(p);
     }
     for part in rel.split('/') {
-        if !valid_file_name(part) || skip_dir(part) || part.ends_with(".export") {
+        if !valid_file_name(part) || part.ends_with(".export") {
             bail!("この名前は使えません（/ や : などの記号は使えません）");
         }
         p.push(part);
@@ -167,8 +167,8 @@ pub fn valid_file_name(name: &str) -> bool {
         && name == name.trim_end_matches([' ', '.', '\u{3000}'])
         && name.chars().count() <= 80
         && !name.chars().any(|c| c.is_control() || matches!(c, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|'))
-        && name != "."
-        && name != ".."
+        // Nor one the sidebar passes over: it could not be opened, or named back.
+        && !skip_dir(name)
 }
 
 /// A script path from the page, relative to `root`. Refuses anything that would leave it.
@@ -181,7 +181,7 @@ pub fn resolve(root: &Path, rel: &str) -> Result<PathBuf> {
     let mut p = root.to_path_buf();
     for (i, part) in parts.iter().enumerate() {
         let name = if i + 1 == parts.len() { part.trim_end_matches(".txt") } else { part };
-        if !valid_file_name(name) || skip_dir(name) {
+        if !valid_file_name(name) {
             bail!("この名前は使えません（/ や : などの記号は使えません）");
         }
         p.push(part);
