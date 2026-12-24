@@ -28,11 +28,15 @@
   let captured = null;
   const holds = Element.prototype.setPointerCapture;
   Element.prototype.setPointerCapture = function (id) { if (on) captured = this; else holds.call(this, id); };
+  // The hand types into real fields: a phone would bring up its keyboard for each of them.
+  const hush = n => { n.inputMode = "none"; };
+  addEventListener("focusin", e => { if (on) hush(e.target); }, true);   // a selection put in a line gives it the caret too
   // The page around is not scrolled, and hears nothing of where the caret goes.
   const focus = HTMLElement.prototype.focus;
   HTMLElement.prototype.focus = function (o) {
     if (booting) return;   // opened in a page being read: the keyboard stays there
     if (!on) return focus.call(this, o);
+    hush(this);
     focus.call(this, { ...o, preventScroll: true });
     if (!document.hasFocus()) this.dispatchEvent(new FocusEvent("focus"));
   };
@@ -302,6 +306,7 @@
     sound(loud);
     if (document.activeElement) document.activeElement.blur();
     on = false;
+    document.querySelectorAll('[inputmode="none"]').forEach(n => n.removeAttribute("inputmode"));
     if (parent !== window) parent.focus();
   }
   // Keys pressed meanwhile were meant for the page around.
