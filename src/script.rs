@@ -100,13 +100,15 @@ fn unescape(cs: &[char]) -> String {
     out
 }
 
-/// Where the `]` closing the `[` at `open` is, minding escapes and nested brackets.
+/// Where the `]` closing the `[` at `open` is, minding escapes and nested brackets. None where they
+/// stand three deep: no mark is written so, and a line of nothing but `[` is read in no time.
 fn closing(cs: &[char], open: usize) -> Option<usize> {
     let mut depth = 0;
     let mut j = open + 1;
     while j < cs.len() {
         match cs[j] {
             '\\' if j + 1 < cs.len() && escapable(cs[j + 1]) => j += 1,
+            '[' if depth == 1 => return None,
             '[' => depth += 1,
             ']' if depth == 0 => return Some(j),
             ']' => depth -= 1,
@@ -536,6 +538,8 @@ mod tests {
         // A bracket not followed by a paren is text; a paren after a space stands alone.
         assert_eq!(segments("[字] (笑)"), vec![Text("[字] ".into()), Point("笑".into())]);
         assert_eq!(segments("[あくび]"), vec![Text("[あくび]".into())]);
+        assert_eq!(segments("[[[字]]](笑)"), vec![Text("[[[字]]]".into()), Point("笑".into())]);
+        assert_eq!(segments(&"[".repeat(400_000)).len(), 1, "read at once");
         // A range holds no point: the brackets are text and the paren is a point of its own.
         assert_eq!(segments("[a(b)c](d)"), vec![Text("[a".into()), Point("b".into()), Text("c]".into()), Point("d".into())]);
         assert_eq!(segments("閉じ]だけ)"), vec![Text("閉じ]だけ)".into())]);

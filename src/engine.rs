@@ -649,21 +649,21 @@ impl Engine {
     /// A file of a sound, by its path relative to the script's folder, if it is in a `<台本>.media/`
     /// there: this script's, or that of the name it had, or of the one it was copied from.
     pub fn media_path(&self, rel: &str) -> Option<PathBuf> {
-        if !is_media(rel) {
-            return None;
-        }
-        let p = self.dir().join(rel);
-        p.is_file().then_some(p)
+        media_in(&self.dir(), rel)
+    }
+
+    /// The `<台本>.media/` a sound or a video is put into, made if it is not there.
+    pub fn media_dir(&self) -> Result<PathBuf> {
+        let d = self.dir().join(format!("{}.media", self.stem()));
+        not_a_link(&d)?;
+        std::fs::create_dir_all(&d)?;
+        Ok(d)
     }
 
     /// The reference video's file, if one is set and it is there.
     pub fn video_path(&self) -> Option<PathBuf> {
         let v = self.inner.lock().unwrap().video.clone()?;
         self.media_path(&v)
-    }
-
-    pub fn script_dir(&self) -> PathBuf {
-        self.dir()
     }
 
     pub fn script_stem(&self) -> String {
@@ -1214,7 +1214,7 @@ impl Engine {
                     if name != "discarded" {
                         copy_dir(&f.path(), &to.join(&name))?;
                     }
-                } else if !name.to_string_lossy().ends_with(".tmp") {
+                } else if f.file_type()?.is_file() && !name.to_string_lossy().ends_with(".tmp") {
                     std::fs::copy(f.path(), to.join(&name))?;
                     // Takes stand in the order of their times, and the first is the one that sounds.
                     std::fs::File::options().write(true).open(to.join(&name))?.set_modified(f.metadata()?.modified()?)?;
@@ -1226,7 +1226,7 @@ impl Engine {
         let at = |stem: &str, ext: &str| script.with_file_name(format!("{stem}.{ext}"));
         let new = (2..).map(|k| format!("{stem}{k}")).find(|n| Self::SIDE.iter().all(|x| !at(n, x).exists())).expect("some name is free");
         let copy = || -> std::io::Result<()> {
-            if at(&stem, "takes").is_dir() {
+            if at(&stem, "takes").is_dir() && !at(&stem, "takes").is_symlink() {
                 copy_dir(&at(&stem, "takes"), &at(&new, "takes"))?;
             }
             if at(&stem, "json").is_file() {
@@ -1262,7 +1262,7 @@ impl Engine {
         }
         // Its sounds and video come along: put there first, and taken from here last, unless another
         // script here uses them too (a copy does).
-        let media: Vec<String> = media_of(&dir.join(format!("{stem}.json"))).into_iter().filter(|f| dir.join(f).is_file()).collect();
+        let media: Vec<String> = media_of(&dir.join(format!("{stem}.json"))).into_iter().filter(|f| media_in(&dir, f).is_some()).collect();
         let len = |p: &Path| std::fs::metadata(p).map(|m| m.len()).ok();
         for f in &media {
             let (from, to) = (dir.join(f), to_dir.join(f));
@@ -1271,6 +1271,7 @@ impl Engine {
                 anyhow::bail!("移動先に「{f}」という別のファイルがすでにあります");
             }
             if !to.exists() {
+                not_a_link(to.parent().unwrap())?;
                 std::fs::create_dir_all(to.parent().unwrap())
                     .and_then(|_| std::fs::hard_link(&from, &to).or_else(|_| std::fs::copy(&from, &to).map(drop)))
                     .with_context(|| format!("{} を移動できません", from.display()))?;
@@ -1855,6 +1856,18 @@ fn is_media(rel: &str) -> bool {
     rel.split_once('/').is_some_and(|(dir, file)| dir.strip_suffix(".media").is_some_and(plain) && plain(file))
 }
 
+/// That file in `dir`, if it is there. Neither it nor its folder may be a link: in a folder someone
+/// gave it can lead to a person's other files, which would be shown, written over or moved away.
+fn media_in(dir: &Path, rel: &str) -> Option<PathBuf> {
+    let p = dir.join(rel);
+    (is_media(rel) && p.is_file() && !p.is_symlink() && !p.parent()?.is_symlink()).then_some(p)
+}
+
+fn not_a_link(d: &Path) -> Result<()> {
+    anyhow::ensure!(!d.is_symlink(), "「{}」は、ほかの場所へのリンクなので使えません", d.display());
+    Ok(())
+}
+
 /// The sounds and the video a sidecar names, relative to its folder.
 fn media_of(side: &Path) -> Vec<String> {
     let sc: Sidecar = std::fs::read(side).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
@@ -2220,7 +2233,24 @@ mod model_tests {
             std::os::unix::fs::symlink(&away, e.takes_dir()).unwrap();
             e.cleanup(false).unwrap();
             assert!(away.join("写真/a.png").exists());
+            // Copied with the script, neither it nor a file that is a link brings anything along.
+            let copy = Engine::copy_files(e.script_path()).unwrap();
+            assert!(!copy.with_extension("takes").exists());
             std::fs::remove_file(e.takes_dir()).unwrap();
+            // A folder of sounds that is a link: nothing is shown from there, put there, or moved away.
+            let media = dir.join("話.media");
+            let _ = std::fs::remove_dir_all(&media);
+            std::os::unix::fs::symlink(&away, &media).unwrap();
+            assert!(e.media_path("話.media/1.wav").is_none() && e.media_dir().is_err());
+            e.set_video(Some("話.media/1.wav".into()), None).unwrap();
+            std::fs::create_dir_all(dir.join("章")).unwrap();
+            Engine::move_files(e.script_path(), &dir.join("章")).unwrap();
+            assert!(away.join("1.wav").exists() && !dir.join("章/話.media").exists());
+            Engine::move_files(&dir.join("章/話.txt"), &dir).unwrap();
+            std::fs::remove_file(&media).unwrap();
+            std::fs::create_dir(&media).unwrap();
+            std::os::unix::fs::symlink(away.join("1.wav"), media.join("1.wav")).unwrap();
+            assert!(e.media_path("話.media/1.wav").is_none() && e.media_dir().is_ok());
         }
         for r in [format!("{out}/1.wav"), "../外/1.wav".into(), r"\\server\share\1.wav".into()] {
             std::fs::write(dir.join("personas/A.json"), json!({ "ref_wav": r }).to_string()).unwrap();

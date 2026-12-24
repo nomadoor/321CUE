@@ -263,13 +263,14 @@ const CLOSE = c => c === ")" || c === "）";
 const isEsc = c => c === "[" || c === "]" || c === "\\" || OPEN(c) || CLOSE(c);
 const unesc = s => s.replace(/\\([\[\]\\()（）])/g, "$1");
 const escWords = w => w.replace(/[\[\]\\()（）]/g, "\\$&");
-// Where the ] closing the [ at i is, minding escapes and nested brackets; -1 if never.
-function closingAt(s, i, end = s.length) {
+// Where the ] closing the [ at i is, minding escapes and nested brackets; -1 if never, or where more
+// than `most` stand inside it (no mark is written so, and a line of nothing but [ is read in no time).
+function closingAt(s, i, end = s.length, most = Infinity) {
   let d = 0;
   for (let j = i + 1; j < end; j++) {
     const c = s[j];
     if (c === "\\" && j + 1 < end && isEsc(s[j + 1])) { j++; continue; }
-    if (c === "[") d++;
+    if (c === "[") { if (++d > most) return -1; }
     else if (c === "]") { if (!d) return j; d--; }
   }
   return -1;
@@ -312,7 +313,7 @@ function rangeWords(s, a, b) {
     const c = s[i];
     if (c === "\\" && i + 1 < b && isEsc(s[i + 1])) { i += 2; continue; }
     if (c === "[") {
-      const j = closingAt(s, i, b);
+      const j = closingAt(s, i, b, 1);
       const r = j >= 0 ? readingIn(s, i + 1, j) : null;
       if (!r) return null;
       flush(i);
@@ -342,7 +343,7 @@ function pieces(body) {
     const c = s[i];
     if (c === "\\" && i + 1 < s.length && isEsc(s[i + 1])) { i += 2; continue; }
     if (c === "[") {
-      const j = closingAt(s, i);
+      const j = closingAt(s, i, s.length, 1);
       if (j >= 0) {
         if (OPEN(s[j + 1])) {
           const k = closingParen(s, j + 1);
