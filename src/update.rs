@@ -39,6 +39,8 @@ fn beside(own: &Path) -> PathBuf {
 /// The same, made anew: empty, but for a program that is still running.
 fn room(own: &Path) -> std::io::Result<PathBuf> {
     let part = beside(own);
+    // Neither the new one nor the old one could be put back in its place: the old one is all there is.
+    own.metadata()?;
     let _ = std::fs::remove_dir_all(&part);
     std::fs::create_dir_all(&part)?;
     Ok(part)
