@@ -599,6 +599,7 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
 #tl-pin.on { color: var(--red); }
 #tl-pin.on .ic { transform: none; }
 .tl-vol { display: inline-flex; align-items: center; gap: 4px; height: 32px; padding-left: 7px; flex-shrink: 0; }
+.tl-vol + .tl-vol { margin-left: 8px; }
 .tl-vol .fld { height: 28px; }
 .tl-vol .fld-v { color: var(--fg); }
 .tl-vol.idle { color: var(--dim); pointer-events: none; }
@@ -608,7 +609,8 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
 .tl-note .k { color: var(--faint); margin-right: 8px; }
 .tl-note code { font-family: ui-monospace, "SFMono-Regular", Menlo, monospace; font-size: 11px; }
 .tl-zoom { display: flex; align-items: center; flex-shrink: 0; margin: 0 -8px 0 8px; }
-@media (max-width: 1100px) { .tl-zoom .slider { display: none; } .tl-time, .tl-group { margin-right: 8px; } }
+@media (max-width: 1200px) { .tl-zoom .slider { display: none; } .tl-time, .tl-group { margin-right: 8px; } }
+@media (max-width: 1040px) { .tl-vol .fld-u { display: none; } .tl-vol + .tl-vol, .tl-zoom { margin-left: 0; } #tl-total { min-width: 0; } }
 /* The timeline's scrollbar is also its zoom: the middle of the thumb moves the view, its ends stretch
    it (a shorter thumb is a closer look). */
 .tl-bar { position: relative; height: 10px; margin-bottom: 4px; flex-shrink: 0; cursor: pointer; }
@@ -927,6 +929,8 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
 #p-used .u b { font-weight: 500; }
 /* What the voice is spoken with: the name, the number, and where it stands. */
 .p-tune { grid-area: tune; margin-top: 40px; }
+/* The guide's box stands there while it leads to a first voice. */
+body:has(#guide:not([hidden])) .p-tune { display: none; }
 #p-params { display: grid; row-gap: 14px; }
 .param { display: grid; grid-template-columns: 1fr auto 24px; align-items: center; column-gap: 2px; }
 .param > span:first-child { color: var(--sub); }
