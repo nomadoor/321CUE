@@ -9,9 +9,9 @@
 	<key>CFBundlePackageType</key><string>APPL</string>
 	<key>CFBundleShortVersionString</key><string>VERSION</string>
 	<key>CFBundleVersion</key><string>VERSION</string>
-	<key>CFBundleDevelopmentRegion</key><string>ja</string>
-	<!-- The system's own panels in it speak Japanese too. -->
-	<key>CFBundleLocalizations</key><array><string>ja</string></array>
+	<!-- The page asks the system for its language (web/theme.js): Japanese, or else English. The system's own panels follow this. -->
+	<key>CFBundleDevelopmentRegion</key><string>en</string>
+	<key>CFBundleLocalizations</key><array><string>en</string><string>ja</string></array>
 	<key>LSMinimumSystemVersion</key><string>MINIMUM</string>
 	<key>NSHighResolutionCapable</key><true/>
 	<!-- The page is 321CUE's own, on http://127.0.0.1. -->

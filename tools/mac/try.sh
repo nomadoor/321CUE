@@ -52,15 +52,28 @@ script() { cat ~/321CUE/*.txt; }
 japanese=com.apple.inputmethod.Kotoeri.RomajiTyping
 "$hand" ime $japanese; "$hand" ime $japanese.Japanese; sleep 3; "$hand" ime com.apple.keylayout.ABC; "$hand" ime com.apple.keylayout.US
 
+menus() { osascript -e 'tell application "System Events" to tell process "321cue" to get name of menu bar items of menu bar 1' 2>&1; }
+# First in English, as GitHub's Mac is, then from nothing again on a Mac in Japanese.
+defaults read -g AppleLanguages | tr -d '\n '; echo
 open "$app"; until_is 60 answers yes; sleep 5
 ok "it opens" "$(answers)" yes
+ok "in English" "$(menus)" "Apple, 321CUE, Edit, Window"
+ok "the sample in English" "$(ls ~/321CUE)" "$(printf 'Welcome to 321CUE!.takes\nWelcome to 321CUE!.txt')"
+api POST /api/pick-folder "{\"start\":\"$HOME\",\"label\":\"Use this folder\"}" > /dev/null & sleep 4; shot 0-english; key 'key code 53' 1; wait $!
+quit; until_is 15 up gone; ok "it ends" "$(up)" gone
+rm -rf ~/321CUE ~/.local/share/321cue ~/Library/WebKit/com.nomadoor.321cue
+defaults write com.nomadoor.321cue AppleLanguages '(ja)'
+
+open "$app"; until_is 60 answers yes; sleep 5
+ok "in Japanese" "$(menus)" "Apple, 321CUE, 編集, ウインドウ"
+ok "the sample in Japanese" "$(ls ~/321CUE | grep -c '^321CUEへようこそ')" 2
 shot 1-opened
-osascript -e 'tell application "System Events" to tell process "321cue" to get {name, position, size} of windows' -e 'tell application "System Events" to tell process "321cue" to get name of menu bar items of menu bar 1' 2>&1
+osascript -e 'tell application "System Events" to tell process "321cue" to get {name, position, size} of windows' 2>&1
 ls -R ~/321CUE | head -20
 
 
 echo "== a folder is chosen"
-api POST /api/pick-folder "{\"start\":\"$HOME\"}" > "$shown/../picked" & sleep 4; shot 2-folder; key 'key code 36' 1; wait $!
+api POST /api/pick-folder "{\"start\":\"$HOME\",\"label\":\"このフォルダにする\"}" > "$shown/../picked" & sleep 4; shot 2-folder; key 'key code 36' 1; wait $!
 cat "$shown/../picked"; echo; ok "the folder" "$(cat "$shown/../picked")" "\"$HOME\""
 
 echo "== put away, and back from the Dock"

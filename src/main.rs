@@ -262,7 +262,7 @@ async fn run(args: Args, window: Option<window::Handle>) -> anyhow::Result<()> {
                     None => {}
                 }
             }
-            return Err(anyhow::Error::new(e).context(format!("ポート {} は、ほかのソフトが使用しています", args.port)));
+            return Err(anyhow::Error::new(e).context(format!("ポート {0} は、ほかのソフトが使用しています\nPort {0} is in use by another program", args.port)));
         }
     };
     let data = data_dir();

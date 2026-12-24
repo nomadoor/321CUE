@@ -357,7 +357,7 @@ function sideMenu(e, n) {
     opt(menu, T`新しいフォルダ`, () => { hidePop(); newFolder(dir); });
     if (n) {
       sep(menu);
-      opt(menu, sideSel.size > 1 ? T`${sideSel.size} 個を削除` : T`削除`, () => { hidePop(); trashSel(); }, { cls: "red", hint: MAC ? "Cmd+Delete" : "Delete" });
+      opt(menu, sideSel.size > 1 ? T`${sideSel.size} 個を削除` : T`削除`, () => { hidePop(); trashSel(); }, { cls: "red", hint: MAC ? "Cmd+Delete" : "Del" });
     }
   }, { gap: 0 });
 }
