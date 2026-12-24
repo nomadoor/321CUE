@@ -166,7 +166,7 @@ input, textarea { font: inherit; color: inherit; border: 0; outline: 0; backgrou
 @keyframes pulse { from { opacity: 1; } to { opacity: .4; } }
 
 /* ---------- sidebar ---------- */
-#side { width: var(--side-w, 200px); flex-shrink: 0; background: var(--side); padding: 20px 10px 14px; display: flex; flex-direction: column; gap: 2px; overflow-y: auto; overflow-x: hidden; scrollbar-gutter: stable; position: relative; }
+#side { width: var(--side-w, 200px); flex-shrink: 0; background: var(--side); padding: 20px 10px 14px; display: flex; flex-direction: column; gap: 2px; overflow-y: scroll; overflow-x: hidden; position: relative; }
 #side .top { display: flex; align-items: center; height: 32px; padding: 0 0 0 10px; margin-bottom: 12px; flex-shrink: 0; }
 .brand { padding: 7px 6px; margin-left: -6px; border-radius: 6px; }
 .brand svg { display: block; width: 57.3px; height: 12px; fill: currentColor; }
@@ -467,7 +467,7 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
 #selbar > button:is(:hover:not(:disabled), .on) { background: var(--seg); }
 #selbar > button:disabled { color: var(--faint); }
 #selbar.asking { flex-direction: column; width: 300px; }
-#selbar .cands { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; max-height: 232px; overflow-y: auto; scrollbar-gutter: stable; }
+#selbar .cands { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; max-height: 232px; overflow-y: scroll; }
 #selbar .cands button { height: 28px; padding: 0 9px; border-radius: 6px; background: var(--seg); }
 #selbar .cands button:is(:hover, .hot) { background: var(--fill); }
 #selbar .cands button i { font-style: normal; color: var(--sub); font-size: 11px; margin-left: 5px; }
@@ -819,7 +819,7 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
 .cand :is(.hear, .ask) { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: 16px; padding: 0 16px; border-radius: inherit; text-align: left; font-size: 12px; }
 .play { width: 32px; height: 32px; flex-shrink: 0; display: grid; place-items: center; border-radius: 50%; background: var(--pc); color: var(--pf); transition: background 120ms, color 120ms; }
 .hear.sounding > .play { background: var(--pf); color: var(--pc); }
-.ask:is(.mute, :disabled) > .play { background: var(--fill); color: var(--dim); }
+.ask:disabled > .play { background: var(--fill); color: var(--dim); }
 .play .ic { width: 16px; height: 16px; }
 .cand .busy > span:last-child { color: var(--sub); animation: pulse 900ms ease-in-out infinite alternate; }
 .cand .failed > span:last-child { color: var(--red); }
@@ -830,7 +830,6 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
 /* Words written to be heard, then the ready ones: what plays them, the words, their sound, each in one
    upright line. */
 .p-own { position: relative; display: grid; align-content: center; height: 104px; padding: 0 128px 0 64px; border-radius: 12px; background: var(--seg); transition: background 120ms; }
-.p-own.off { background: var(--side); }
 #p-own-say .cand { position: absolute; inset: 0; justify-content: space-between; }
 #p-own-say .cand :is(.wave, button > span:last-child:not(.play)) { margin-left: auto; }
 #p-own-dir { position: relative; justify-self: start; max-width: 100%; margin: 0 0 2px -6px; overflow: hidden; text-overflow: ellipsis; }
@@ -839,6 +838,7 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
 @supports (field-sizing: content) { #p-own-text { field-sizing: content; height: auto; max-height: 56px; } }
 .p-set { display: flex; align-items: center; gap: 12px; margin: 24px 0 12px; font-size: 12px; color: var(--sub); }
 #p-sets { font-size: 13px; }
+#p-lines { scroll-margin: 16px; }
 #p-lines .say { height: 56px; }
 #p-lines .say:hover { background: var(--side); }
 #p-lines .say.on { background: var(--seg); }
@@ -897,7 +897,11 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
 .cands .hold { width: 36px; height: 100%; flex-shrink: 0; display: grid; place-items: center; opacity: .4; }
 .cands .hold:is(:hover, .on) { opacity: 1; }
 .cands .hold.on .ic { fill: currentColor; }
-/* Told apart only when voices of more than one model stand side by side. */
+/* The name of a recording under its wave; the model under that, told only when voices of more than one stand side by side. */
+.cands .cand :has(> .say-file) .wave { margin-bottom: 14px; }
+.cands .cand .say-file { position: absolute; left: 50px; right: 12px; bottom: 7px; font-size: 11px; line-height: 14px; }
+.cands .cand[data-model] :has(> .say-file) .wave { margin-bottom: 28px; }
+.cands .cand[data-model] .say-file { bottom: 20px; }
 .cands .cand[data-model] .wave { margin-bottom: 14px; }
 .cands .cand[data-model]::after { content: attr(data-model); position: absolute; left: 50px; right: 36px; bottom: 7px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; opacity: .6; pointer-events: none; }
 .p-foot { display: flex; align-items: center; justify-content: flex-end; gap: 16px; margin-top: 16px; }

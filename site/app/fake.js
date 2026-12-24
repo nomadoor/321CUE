@@ -21,8 +21,8 @@ if (!location.hash) location.hash = "#/";
   const why = raw => /\(あくび\)/.test(raw) ? "あくびのあとに「ふわあ……」と文字でも書くと、声になります" : NONE;
   const voicesOf = raw => BY[bare(raw)] || null;
   const COLOR = { ニナ: 0, イチ: 1 };
-  const people = [["ニナ", "young-woman"], ["イチ", "young-man"]].map(([name, f]) =>
-    ({ name, has_voice: true, voice_url: "", image_url: `faces/${f}.svg`, color: COLOR[name], voice_caption: "", refused: null, changed: "" }));
+  const people = ["ニナ", "イチ"].map(name =>
+    ({ name, has_voice: true, voice_url: "", image_url: "", color: COLOR[name], voice_caption: "", refused: null, changed: "" }));
   let text, version = 0, auto = true, tl, made, chosen, told = false;
   const spokenRaws = () => text.split("\n").filter(l => /^[@＠]/.test(l));
   const events = new Set();

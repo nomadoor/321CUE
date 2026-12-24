@@ -553,7 +553,9 @@ document.addEventListener("pointerdown", e => {
 audio.addEventListener("pause", () => { refreshHoverSymbols(); paintSpeaking(); });
 audio.addEventListener("play", () => { refreshHoverSymbols(); startTicking(); });
 audio.addEventListener("ended", () => {
+  const { then, kept } = current || {};
   current = null; paintBars(); refreshHoverSymbols(); paintSpeaking();
+  if (then) then(kept);
 });
 // Only one bar is ever filled: the one under what sounds. The one filled before is emptied.
 let barShown = null;
@@ -952,7 +954,7 @@ function sideMenu(e, n) {
     opt(menu, "新しいフォルダ", () => { hidePop(); newFolder(dir); });
     if (n) {
       sep(menu);
-      opt(menu, sideSel.size > 1 ? `${sideSel.size} 個を削除` : "削除", () => { hidePop(); trashSel(); }, { cls: "red", hint: "Delete" });
+      opt(menu, sideSel.size > 1 ? `${sideSel.size} 個を削除` : "削除", () => { hidePop(); trashSel(); }, { cls: "red", hint: MAC ? "Cmd+Delete" : "Delete" });
     }
   }, { gap: 0 });
 }
@@ -973,9 +975,11 @@ document.addEventListener("pointerdown", e => {
 // has put its caret in its first line (the hand has not gone there).
 window.addEventListener("keydown", e => {
   // Written on: the hand is in the text now, and Delete is for its letters.
-  if (!["Delete", "F2", "Escape"].includes(e.key) && !e.target.closest("#side")) sideActive = false;
+  // A Mac's delete key is a Backspace, which is for letters; with Cmd it is the Finder's own way to the trash.
+  const del = e.key === "Delete" || (MAC && e.metaKey && e.key === "Backspace");
+  if (!del && !["F2", "Escape", "Meta"].includes(e.key) && !e.target.closest("#side")) sideActive = false;
   if (!sideActive || e.target.closest("input, textarea, .naming") || e.isComposing) return;
-  if (e.key === "Delete" && sideSel.size) { e.preventDefault(); e.stopImmediatePropagation(); trashSel(); }
+  if (del && sideSel.size) { e.preventDefault(); e.stopImmediatePropagation(); trashSel(); }
   else if (e.key === "F2" && sideSel.size === 1) {
     e.preventDefault(); e.stopImmediatePropagation();
     const k = [...sideSel][0];
@@ -1464,6 +1468,8 @@ function place(box, r, { side = "below", align = "left", gap = 4 } = {}) {
   const fit = (v, size, page) => Math.max(edge, Math.min(page - size - edge, v));
   let left, top;
   if (side === "right") { left = r.right + gap; top = r.top - 4; }
+  else if (side === "left") { left = r.left - w - gap; top = r.top - 4; }
+  else if (side === "over") { left = r.left; top = r.top; }
   else {
     left = align === "right" ? r.right - w : align === "center" ? (r.left + r.right - w) / 2 : r.left;
     const above = r.top - h - gap, below = r.bottom + gap;
@@ -1728,11 +1734,21 @@ function idleCommit(row) {
 // The character offset in the line's text at a point, or null when the point is not in it.
 function offsetAtPoint(text, x, y) {
   const c = document.caretRangeFromPoint ? document.caretRangeFromPoint(x, y) : null;
-  if (!c || !text.contains(c.startContainer)) return null;
+  return c ? offsetOf(text, c.startContainer, c.startOffset) : null;
+}
+function offsetOf(text, node, at) {
+  if (!node || !text.contains(node)) return null;
   const r = document.createRange();
   r.selectNodeContents(text);
-  r.setEnd(c.startContainer, c.startOffset);
+  r.setEnd(node, at);
   return r.toString().length;
+}
+// The letters of a line chosen from one place in it to the one the hand is at.
+function chooseTo(text, from, e) {
+  const b = text.getBoundingClientRect();
+  const f = offsetAtPoint(text, e.clientX, Math.max(b.top + 1, Math.min(b.bottom - 1, e.clientY)));
+  const s = f === null ? null : rangeAt(text, from, from), t = s && rangeAt(text, f, f);
+  if (t) getSelection().setBaseAndExtent(s.startContainer, s.startOffset, t.startContainer, t.startOffset);
 }
 // Every row starts as a copy of one made once.
 const rowTemplate = document.createElement("template");
@@ -1775,16 +1791,20 @@ function makeRow(raw) {
   // Like Cosense: the line being edited shows its source, the others show acting and readings.
   // The press and a drag happen on the line as it is shown; when the hand lets go, the line turns
   // to its source with the same characters chosen.
-  // Being typed in, the browser chooses letters, until the hand leaves for another line: that
-  // chooses lines, as from a line not being typed in.
+  // Being typed in, the browser chooses letters, until the hand leaves the line: that chooses
+  // lines, as from a line not being typed in.
   text.addEventListener("mousedown", e => {
-    if (text.dataset.rendered || e.button !== 0) return;
+    if (text.dataset.rendered || e.button !== 0 || (MAC && e.ctrlKey)) return;
+    // Pressed on letters already chosen, the browser would pick them up and drop them in another line.
+    const was = getSelection();
+    if (!e.shiftKey && !was.isCollapsed) was.collapseToEnd();
     const away = ev => {
       if (!ev.buttons) { stop(); return; }
       const j = rowAtY(ev.clientY), i = rows.indexOf(row);
       if (j === i || i < 0) return;
       stop();
-      pickRows(i, ev);
+      const s = getSelection();
+      pickRows(i, ev, offsetOf(text, s.anchorNode, s.anchorOffset) ?? typedLength(text));
     };
     const stop = () => { removeEventListener("mousemove", away, true); removeEventListener("mouseup", stop, true); };
     addEventListener("mousemove", away, true);
@@ -1809,9 +1829,8 @@ function makeRow(raw) {
     e.preventDefault();
     const a = hitAt(text, e.clientX, e.clientY, e.target);
     openText(row);
-    const n = typedLength(text);
-    placeCaret(text, Math.min(a, n));
-    const anchor = rangeAt(text, Math.min(a, n), Math.min(a, n));
+    const from = Math.min(a, typedLength(text));
+    placeCaret(text, from);
     // While the hand is down, the window for chosen letters waits (onSelection) until it lets go.
     text.pressing = true;
     const move = ev => {
@@ -1820,14 +1839,10 @@ function makeRow(raw) {
       if (j !== i && i >= 0) {
         removeEventListener("mousemove", move, true);
         removeEventListener("mouseup", up, true);
-        text.pressing = false;
-        pickRows(i, ev);
+        pickRows(i, ev, from);
         return;
       }
-      const f = offsetAtPoint(text, ev.clientX, ev.clientY);
-      if (f === null || !anchor) return;
-      const rf = rangeAt(text, f, f);
-      if (rf) getSelection().setBaseAndExtent(anchor.startContainer, anchor.startOffset, rf.startContainer, rf.startOffset);
+      chooseTo(text, from, ev);
     };
     const up = () => {
       removeEventListener("mousemove", move, true);
@@ -2276,17 +2291,17 @@ function showChanged(name) {
 let handOn = null, handWait = 0;
 document.addEventListener("mouseover", e => { if (!e.target.closest(".cell")) handOn = null; });
 // Resting on it plays it, leaving stops it; a pass over it on the way elsewhere is silent.
-function hearOnHover(c, url) {
+function hearOnHover(c, url, play = () => playUrl(url, c), mine = () => current && current.url === url) {
   c.addEventListener("mouseenter", () => {
     clearTimeout(handWait);
     if (scene || (handOn && handOn.url === url && handOn.begun)) return;
     const on = handOn = { url, begun: false };
-    handWait = setTimeout(() => { on.begun = true; if (!(current && current.url === url && !audio.paused)) playUrl(url, c); }, 160);
+    handWait = setTimeout(() => { on.begun = true; if (!(mine() && !audio.paused)) play(); }, 160);
   });
   c.addEventListener("mouseleave", () => {
     clearTimeout(handWait);
     handOn = null;
-    if (current && current.url === url && !current.kept && !audio.paused) audio.pause();
+    if (mine() && !current.kept && !audio.paused) audio.pause();
   });
 }
 function takeCell(label, url, cls) {
@@ -2502,22 +2517,52 @@ function rowAtY(y) {
   });
   return best;
 }
-// Lines chosen while the hand is down; the editor scrolls when the hand nears its top or bottom.
-function pickRows(a, e) {
-  if (document.activeElement && document.activeElement.closest && document.activeElement.closest("#editor")) document.activeElement.blur();
-  getSelection().removeAllRanges();
-  closeSelbar();
-  rowPick = { a, b: rowAtY(e.clientY) };
-  paintPicked();
-  let lastY = e.clientY;
+// The line a drag from line a has reached: another one counts once the hand is at its middle (half a
+// line into a tall one), so going just out of a line chooses that line alone.
+function rowReached(a, y) {
+  const j = rowAtY(y);
+  if (j === a) return a;
+  const b = rows[j].el.getBoundingClientRect(), into = j < a ? b.bottom - y : y - b.top;
+  return into < Math.min(b.height / 2, 23) ? j + Math.sign(a - j) : j;
+}
+// A drag that has left line a, begun at the letter `from` of it: lines are chosen while the hand is out
+// of that line, its letters again when it comes back, so what is chosen is always where the hand is.
+// The editor scrolls when the hand nears its top or bottom.
+function pickRows(a, e, from) {
+  const row = rows[a], text = row.el.querySelector(".text");
+  let at = e;
+  const follow = () => {
+    if (rowAtY(at.clientY) === a) {
+      if (rowPick) { editor.inert = false; dropPick(); text.pressing = true; placeCaret(openText(row), from); }
+      chooseTo(text, from, at);
+      return;
+    }
+    if (!rowPick) {
+      text.pressing = false;
+      if (document.activeElement && document.activeElement.closest && document.activeElement.closest("#editor")) document.activeElement.blur();
+      getSelection().removeAllRanges();
+      closeSelbar();
+      // WebKit goes on choosing letters, and would put the caret in the line the hand is over.
+      editor.inert = true;
+    }
+    rowPick = { a, b: rowReached(a, at.clientY) };
+    paintPicked();
+  };
+  follow();
   const timer = setInterval(() => {
-    const b = editor.getBoundingClientRect();
-    const v = lastY < b.top + 32 ? -12 : lastY > b.bottom - 32 ? 12 : 0;
-    if (v) { editor.scrollTop += v; rowPick.b = rowAtY(lastY); paintPicked(); }
+    const b = editor.getBoundingClientRect(), y = at.clientY;
+    const v = y < b.top + 32 ? -12 : y > b.bottom - 32 ? 12 : 0;
+    if (v && rowPick) { editor.scrollTop += v; follow(); }
   }, 30);
   hold(e, { still: true, slack: 0,
-    move: ev => { lastY = ev.clientY; rowPick.b = rowAtY(ev.clientY); paintPicked(); },
-    done: () => { clearInterval(timer); paintPicked(true); } });
+    move: ev => { at = ev; follow(); },
+    done: () => {
+      clearInterval(timer);
+      editor.inert = false;
+      if (rowPick) { paintPicked(true); return; }
+      text.pressing = false;
+      requestAnimationFrame(onSelection);
+    } });
 }
 // A chosen line's name or acting: what is picked there goes to all of the chosen lines.
 const isPickedHead = t => { const r = pickedRange(), h = t.closest && t.closest(".row > .who, .row > .lineact"); if (!r || !h) return false; const i = rows.findIndex(x => x.el.contains(h)); return i >= r[0] && i <= r[1]; };
@@ -5759,7 +5804,7 @@ function paintPeople() {
   $("pl-count").textContent = `${state.personas.length}人`;
   if (!selectedPerson || !persona(selectedPerson)) selectedPerson = state.personas[0] ? state.personas[0].name : null;
   const all = [...state.personas].sort(peopleLook.sort === "changed" ? (a, b) => (b.changed || 0) - (a.changed || 0) : (a, b) => byName(a.name, b.name));
-  redrawn(box, [all, isDark()], () => peopleTiles(box, all));
+  redrawn(box, [all, isDark(), peopleLook.look], () => peopleTiles(box, all));
 }
 function peopleTiles(box, all) {
   const keep = new Map([...box.querySelectorAll(".tile[data-name]")].map(c => [c.dataset.name, c])), out = [];
@@ -5773,7 +5818,8 @@ function peopleTiles(box, all) {
     t.className = p.refused ? "tile refused" : "tile";
     if (!t.firstChild) t.innerHTML = `<span class="pic"></span><span class="t-name"></span><span class="t-when"></span>`;
     t.querySelector(".t-when").textContent = dayOf(p.changed);
-    paintPortrait(t.querySelector(".pic"), p.name, p.image_url, p.voice_url, false);
+    // Too small for its letter in the list, where the name is beside it.
+    paintPortrait(t.querySelector(".pic"), p.name, p.image_url, p.voice_url, peopleLook.look !== "list");
     t.querySelector(".t-name").textContent = p.name;
     t.onclick = () => { location.hash = personPage(p.name); };
     // Heard without opening: the button on its picture, there while the hand is on it.
@@ -5804,9 +5850,8 @@ let makeError = "";
 // Whether the voices to choose from are out; null until pressed: then only while there is none yet.
 let changing = null;
 const casting = p => changing ?? !p.voice_url;
-// The candidate the persona has on, to be heard in it before it is made its voice; and which of its
-// lines the candidates speak.
-let worn = null, lineAt = 0;
+// The candidate the persona has on, to be heard in it before it is made its voice.
+let worn = null;
 // What is written on the page to be heard, its acting first: the line at -1. Kept with the persona.
 const own = { dir: "", text: "", own: true };
 let ownCell = null, ownWait = 0;
@@ -5820,7 +5865,6 @@ async function openPerson(name) {
   await Promise.all([savePersonFields(), saveOwn()]);
   if (personName !== name) return;
   changing = worn = null;
-  lineAt = 0;
   makeError = "";
   fromScript = asksFor === name;
   asksFor = null;
@@ -5951,9 +5995,9 @@ function paintPerson(fillInputs) {
     return b;
   }));
   const given = cur[1].map(([dir, text]) => ({ dir, text }));
-  if (lineAt >= given.length || (lineAt < 0 && !own.text.trim())) lineAt = 0;
   paintSays(p, given);
-  paintCandidates(p, lineAt < 0 ? { dir: own.dir, text: own.text } : given[lineAt], h);
+  // One line does not tell a voice: each candidate speaks all that stands there, one after another.
+  paintCandidates(p, own.text.trim() ? [{ dir: own.dir, text: own.text }, ...given] : given, h);
   // where the persona is used
   redrawn($("p-used"), p.used, () => p.used.length ? p.used.map(x => {
     const a = el("button", "u");
@@ -6024,8 +6068,10 @@ function paramRow(name, d) {
   };
   return r;
 }
-// A voice as the loudness of its words, drawn in what is heard of it so far.
-function paintWave(box, url, look = url) {
+// At its very end what sounds is paused for a moment, before the next line or nothing.
+const sounds = () => !audio.paused || audio.ended;
+// A voice as the loudness of its words, drawn in what is heard of it so far: of n lines, if it speaks more.
+function paintWave(box, url, look = url, n = 1) {
   const w = el("span", "wave");
   for (let i = 0; i < 16; i++) w.append(el("i"));
   box.append(w);
@@ -6033,8 +6079,8 @@ function paintWave(box, url, look = url) {
   let going = false;
   const step = () => { if (!going) walk(); };
   const walk = () => {
-    const on = current && current.url === url && !audio.paused;
-    const at = on && audio.duration ? audio.currentTime / audio.duration : 0;
+    const on = current && (n > 1 ? current.el === box : current.url === url) && sounds();
+    const at = on ? ((current.say || 0) + (audio.duration ? audio.currentTime / audio.duration : 0)) / n : 0;
     [...w.children].forEach((b, i) => b.classList.toggle("past", on && i / 16 <= at));
     going = box.isConnected && (on || box.matches(":hover"));
     if (going) requestAnimationFrame(walk);
@@ -6064,12 +6110,47 @@ function paintFace() {
 // not read yet is read when pressed. `words`: the line itself stands in it; without them, the look
 // of the voice (`url`), the same whatever it reads. The mark at its left has the persona's colour
 // once there is something to hear.
-function sayCell(p, v, ln, words, press) {
-  const c = el("div", "cand say");
+function sayCell(p, v, ln, words, press, after = []) {
+  const c = el("div", "cand say"), all = [ln, ...after];
   c.turn = 0;
+  const trial = l => request("POST", personApi(p.name, "try"), { seed: v.seed, direction: l.dir, text: l.text });
+  // The lines after the first go on by themselves, as far as they are made; one still being made is
+  // waited for, unless something else has sounded since.
+  let urls = [], waits = null, filling = false;
+  const go = (k, kept) => {
+    const b = c.firstChild;
+    b.dataset.url = urls[k];
+    if (!after.length) playToEnd(urls[k], b);
+    else {
+      if (scene) stopAll();
+      playUrl(urls[k], b);
+      Object.assign(current, { kept, say: k, then: kept => next(k + 1, kept, audio.src) });
+    }
+    b.step();
+  };
+  const next = (k, kept, heard) => {
+    waits = null;
+    if (k === all.length) return;
+    if (!urls[k]) waits = () => next(k, kept, heard);
+    else if (!current && !scene && audio.src === heard && c.offsetParent && (kept || c.matches(":hover"))) go(k, kept);
+  };
+  const fill = async () => {
+    if (filling) return;
+    filling = true;
+    const turn = c.turn;
+    for (let k = 1; k < all.length; k++) {
+      if (urls[k]) continue;
+      const r = await trial(all[k]);
+      if (!c.isConnected || turn !== c.turn) return;
+      if (!r.ok) break;
+      urls[k] = (await r.json()).url;
+      if (waits) waits();
+    }
+    filling = false;
+  };
   const button = (cls, does) => {
     const b = el("button", cls);
-    b.setAttribute("aria-label", `${v.label}、${ln.own ? "書いたセリフ" : ln.dir || ln.text}`);
+    b.setAttribute("aria-label", after.length ? v.label : `${v.label}、${ln.own ? "書いたセリフ" : ln.dir || ln.text}`);
     b.onclick = () => { press(); if (does) does(); };
     b.innerHTML = `<span class="play">${svg("play")}</span>`;
     if (words) {
@@ -6082,22 +6163,27 @@ function sayCell(p, v, ln, words, press) {
     return b;
   };
   const name = b => { if (!words && v.file) { b.title = v.file; b.append(el("span", "say-file", v.file)); } };
-  c.ready = url => {
+  c.ready = (url, have = []) => {
     c.done = true;
-    const b = button("hear", () => { playToEnd(url, b); b.step(); });
+    urls = [url, ...have.slice(1)];
+    const mine = () => current && current.el === b;
+    const b = button("hear", () => {
+      if (after.length && mine() && !audio.paused) current.kept = true; else go(0, true);
+      fill();
+    });
     b.dataset.url = url;
-    paintWave(b, url, words || ln.own ? url : v.url);
-    hearOnHover(b, url);
+    paintWave(b, url, words || ln.own ? url : v.url, all.length);
+    if (after.length) hearOnHover(b, url, () => go(0, false), mine); else hearOnHover(b, url);
     name(b);
     return b;
   };
   // Nothing read of it yet, or not in these words any more.
   c.ask = () => {
-    c.done = c.busy = false;
+    c.done = c.busy = filling = false;
+    waits = null;
     c.turn++;
     const b = button("ask", v.url ? () => c.make(true) : null);
-    b.classList.toggle("mute", !v.url);
-    b.disabled = !ln.text.trim();
+    b.disabled = !ln.text.trim() || !v.url;
     if (!words && v.url && !ln.own) paintWave(b, "", v.url);
     name(b);
   };
@@ -6108,7 +6194,7 @@ function sayCell(p, v, ln, words, press) {
     const turn = c.turn;
     button("ask busy", null).append(el("span", "", "生成中…"));
     // Not `send`: 321CUE does not wait to end for a voice to be made.
-    const r = await request("POST", personApi(p.name, "try"), { seed: v.seed, direction: ln.dir, text: ln.text });
+    const r = await trial(ln);
     if (!c.isConnected || turn !== c.turn) return false;
     c.busy = false;
     if (!r.ok) {
@@ -6119,9 +6205,10 @@ function sayCell(p, v, ln, words, press) {
     }
     const url = (await r.json()).url;
     if (turn !== c.turn) return false;
-    const b = c.ready(url);
+    c.ready(url);
     // Pressed to be heard, and the hand is still there.
-    if (hand && (c.matches(":hover") || ln.own)) { playToEnd(url, b); b.step(); }
+    if (hand && (c.matches(":hover") || ln.own)) go(0, true);
+    fill();
     return true;
   };
   c.ask();
@@ -6132,13 +6219,13 @@ function fillCells(p, v, says, cells, auto) {
   const turns = cells.map(c => c.turn);
   send("POST", personApi(p.name, "trials"), { seed: v.seed, lines: says.map(l => [l.dir, l.text]) }).then(async r => {
     const have = r.ok ? (await r.json()).have : [];
-    cells.forEach((c, i) => { if (!c.done && !c.busy && c.turn === turns[i] && have[i]) c.ready(have[i]); });
+    cells.forEach((c, i) => { if (!c.done && !c.busy && c.turn === turns[i] && have[i]) c.ready(have[i], have); });
     for (const c of cells.slice(0, auto)) if (!c.isConnected || !await c.make(false)) return;
   });
 }
 const saysKey = (p, says, v) => [p.name, v.model, p.params, says];
 // The lines the persona speaks, in the voice it has on, else its own: the one written here, then the
-// set's. The one pressed or written last is the one the candidates speak.
+// set's.
 function paintSays(p, given) {
   const box = $("p-lines"), c = casting(p) ? wornBy(p) : null;
   const key = JSON.stringify([c ? c.seed : p.voice_url, ...saysKey(p, given, c || p)]);
@@ -6149,20 +6236,24 @@ function paintSays(p, given) {
     box.dataset.who = p.name;
     if (!c) box.dataset.voice = p.voice_url;
     const v = { seed: c ? c.seed : null, url: c ? c.url : p.voice_url, label: p.name };
-    const pick = i => () => { lineAt = i; paintPerson(false); };
-    const cells = given.map((ln, i) => sayCell(p, v, ln, true, pick(i)));
+    const cells = given.map(ln => sayCell(p, v, ln, true, () => {}));
     box.replaceChildren(...cells);
-    ownCell = sayCell(p, v, own, false, () => { saveOwn(); pick(-1)(); });
+    ownCell = sayCell(p, v, own, false, saveOwn);
     $("p-own-say").replaceChildren(ownCell);
     if (v.url) {
       const all = own.text.trim() ? [own, ...given] : given;
       fillCells(p, v, all, all === given ? cells : [ownCell, ...cells], auto ? all.length : 0);
     }
   }
-  [ownCell, ...box.children].forEach((x, i) => x.classList.toggle("on", casting(p) && i - 1 === lineAt));
-  $("p-own").classList.toggle("off", casting(p) && lineAt >= 0);
+  paintSaid();
   $("p-own-text").placeholder = p.voice_url || c ? `セリフを書くと、${p.name}の声で聴けます` : "セリフを書くと、候補の声で聴けます";
 }
+// Which of the lines a candidate is speaking.
+function paintSaid() {
+  const k = current && sounds() && current.say !== undefined ? current.say - (own.text.trim() ? 1 : 0) : -1;
+  [...$("p-lines").children].forEach((x, i) => x.classList.toggle("on", i === k));
+}
+for (const e of ["play", "pause", "ended"]) audio.addEventListener(e, paintSaid);
 function saveOwn() {
   clearTimeout(ownWait);
   const p = person, free = own.text || own.dir ? [own.dir, own.text] : [];
@@ -6207,16 +6298,15 @@ $("p-own-dir").onclick = e => {
 function settleOwn() {
   if (!person) return;
   saveOwn();
-  lineAt = own.text ? -1 : 0;
   const c = casting(person) ? wornBy(person) : null;
   if (own.text && (c || person.voice_url)) fillCells(person, { seed: c ? c.seed : null }, [own], [ownCell], 0);
   paintPerson(false);
 }
-// Four voices to choose from, each in its place, speaking the line chosen. Pressed, one is put on the
+// Four voices to choose from, each in its place, speaking the lines below. Pressed, one is put on the
 // persona; the pin keeps one when the others are shuffled. The one made the persona's goes up to it,
 // and its voice so far comes down where that was.
-function paintCandidates(p, say, h) {
-  const box = $("p-cands"), ln = [say];
+function paintCandidates(p, ln, h) {
+  const box = $("p-cands");
   const wait = h && h.preparing ? "準備中" : "生成中…";
   while (box.children.length < 4) box.append(el("div", "slot"));
   const none = !p.making.length && !p.candidates.some(c => c.seed !== p.chosen);
@@ -6231,7 +6321,7 @@ function paintCandidates(p, say, h) {
     const slot = box.children[k];
     const key = JSON.stringify(c ? [c.seed, ...saysKey(p, ln, c)] : making && wait);
     if (slot.dataset.key !== key) {
-      // Just made from words: it speaks the line to be heard by.
+      // Just made from words: it speaks the lines to be heard by.
       const fresh = c && !c.file && slot.dataset.who === p.name && slot.dataset.key === JSON.stringify(wait) ? 1 : 0;
       slot.dataset.who = p.name;
       slot.dataset.key = key;
@@ -6239,7 +6329,7 @@ function paintCandidates(p, say, h) {
       if (making) slot.append(Object.assign(el("div", "cand wait"), { innerHTML: `<span>${wait}</span>` }));
       if (c) {
         const v = { ...c, label: `候補${k + 1}` };
-        const cell = sayCell(p, v, ln[0], false, () => { worn = c.seed; paintPerson(false); }), hold = el("button", "hold");
+        const cell = sayCell(p, v, ln[0], false, () => { worn = c.seed; paintPerson(false); }, ln.slice(1)), hold = el("button", "hold");
         cell.dataset.seed = c.seed;
         cell.onmouseenter = cell.onmouseleave = paintFace;
         hold.innerHTML = svg("pin");
@@ -6299,7 +6389,7 @@ $("p-model").onclick = () => {
     }
   });
 };
-// The picture and colour: the shipped pictures, then the ones added and +, then colours.
+// The picture and colour: the pictures added and +, then colours.
 // The one worn, pressed again, is taken off.
 $("p-avatar").onclick = () => {
   if (!$("pop").hidden && $("pop").classList.contains("faces")) { hidePop(); return; }
@@ -6323,19 +6413,17 @@ async function paintFaces() {
     b.onclick = onclick;
     return b;
   };
-  const shipped = el("div", "faces-grid"), mine = el("div", "faces-grid");
+  const mine = el("div", "faces-grid");
   for (const im of images) {
     const b = cell(cur === im.id, b => { const i = el("img"); i.src = im.url; i.alt = ""; b.appendChild(i); }, () => set({ image: cur === im.id ? "" : im.id }));
-    if (!im.builtin) {
-      const x = el("span", "x", "✕");
-      x.setAttribute("aria-label", "この画像を削除");
-      x.onclick = async ev => {
-        ev.stopPropagation();
-        if (await api("DELETE", `/api/images/${encodeURIComponent(im.id.slice("images/".length))}`)) { await refresh(false); await reloadPerson(); paintFaces(); }
-      };
-      b.appendChild(x);
-    }
-    (im.builtin ? shipped : mine).appendChild(b);
+    const x = el("span", "x", "✕");
+    x.setAttribute("aria-label", "この画像を削除");
+    x.onclick = async ev => {
+      ev.stopPropagation();
+      if (await api("DELETE", `/api/images/${encodeURIComponent(im.id.slice("images/".length))}`)) { await refresh(false); await reloadPerson(); paintFaces(); }
+    };
+    b.appendChild(x);
+    mine.appendChild(b);
   }
   const add = el("button", "face add");
   add.innerHTML = svg("plus");
@@ -6353,7 +6441,7 @@ async function paintFaces() {
     colors.appendChild(b);
   });
   pop.textContent = "";
-  pop.append(shipped, mine, colors);
+  pop.append(mine, colors);
   // Clear of the round portrait, not touching it.
   const r = $("p-avatar").getBoundingClientRect();
   place(pop, { left: r.left, top: r.top, bottom: r.bottom + 10 });
@@ -6423,7 +6511,7 @@ async function renamePerson() {
   if (!res.ok) { flash(await res.text()); $("p-name").textContent = old; return; }
   const r = await res.json();
   const left = r.left.length ? `。${r.left.map(f => `「${stemOf(f)}」`).join("")}は読み込めず、変更していません` : "";
-  flash(`「${old}」を「${name}」に変更しました（台本${r.scripts}本の${r.lines}行も変更）${left}`, left ? 8000 : undefined);
+  flash(`「${old}」を「${name}」に変更しました${r.lines ? `（台本${r.scripts}本の${r.lines}行も変更）` : ""}${left}`, left ? 8000 : undefined);
   location.hash = personPage(name);
 }
 $("p-name").addEventListener("keydown", e => { if (!e.isComposing && e.key === "Enter") { e.preventDefault(); $("p-name").blur(); } if (e.key === "Escape") { $("p-name").textContent = person.name; $("p-name").blur(); } });
@@ -7539,7 +7627,8 @@ document.addEventListener("mouseover", e => {
 for (const ev of ["mousedown", "keydown", "wheel", "blur"]) addEventListener(ev, hideTip, true);
 document.addEventListener("mouseleave", hideTip);
 
-// ---------- the guide: shown at the very first start over the sample script, and again from 設定 ----------
+// ---------- the guides, shown again from 設定 ----------
+// One over the sample script at the very first start, one on the persona pages when they are first come to.
 // Each step asks for one thing, done on the page itself, and goes on when it is done. One that cannot
 // be done now is passed over.
 let guideAt = -1, guideFrom = null, guideRow = null, guideHeard = false, guideChose = false;
@@ -7580,37 +7669,71 @@ const GUIDE = [
   { typed: true, at: () => (rows[focusedIndex()] || guideRow).el.querySelector(".text"),
     say: () => spoken().length > guideFrom.count ? "続きのセリフを書いてください。" : "行を足しましょう。セリフの終わりで Enter を押してください。",
     done: () => spoken().filter(wordsOf).length > guideFrom.written },
-  { at: () => guideRow.el.querySelector(".side"), align: "right", prep: true, pass: () => !state.auto && !guideTakes(),
+  { at: () => guideRow.el.querySelector(".side"), align: "right", prep: true, press: ".cell.ready", pass: () => !state.auto && !guideTakes(),
     say: () => guideTakes() ? "声ができました。聴きくらべて、気に入った数字を押してください。"
       : (lineState(rows.indexOf(guideRow)) || {}).error ? "声を作れませんでした。" : "声を作っています。",
     done: () => guideChose },
-  { at: () => $("export"), align: "right", say: () => "これで、ひととおりです。音声にするときは、ここから書き出します。新しい声は、左の「ペルソナ」で作れます。" },
+  { at: () => $("export"), align: "right", say: () => "これで、ひととおりです。音声にするときは、ここから書き出します。新しい声は、左の「ペルソナ」で作れます。録音した声をまねることもできます。" },
 ];
-document.addEventListener("click", e => { if (GUIDE[guideAt] && GUIDE[guideAt].prep && e.target.closest(".cell.ready")) guideChose = true; }, true);
+const onPersonas = () => /^#\/(people|person\/)/.test(location.hash);
+const hasVoices = () => person && (person.generating > 0 || person.candidates.some(c => c.seed !== person.chosen));
+// As it is seen: while others are made in its place, the one put on is not there.
+const chosenVoice = () => person && wornBy(person) && $("p-cands").querySelector(".say.on");
+const firstLoad = () => (state.health.loaded ? "" : "最初の1回だけ、約2GBをダウンロードします。");
+// A new persona is made, given a voice, and told where that is changed. What only the reader can
+// decide (hand) has no 次へ.
+const makes = { at: () => $("p-how").parentElement, till: () => ($("p-error").textContent ? $("p-error") : $("p-how")).parentElement };
+// The voices and the lines they speak are seen together: the box stands in the empty column beside
+// them, or, where there is none, over the reader's own line, which is not needed yet.
+const besideLines = () => $("p-hear").getBoundingClientRect().left - $("view-person").getBoundingClientRect().left > 330;
+const picks = { hand: true, till: () => $("p-lines"), near: () => $(besideLines() ? "p-hear" : "p-own"), side: () => (besideLines() ? "left" : "over") };
+const VOICE_GUIDE = [
+  { at: () => $("tiles").querySelector(".add"), pass: () => location.hash.startsWith("#/person/"),
+    say: () => "ペルソナは、セリフを話す人です。1人作ってみましょう。「新しいペルソナ」を押してください。",
+    go: () => newPerson(), done: () => !$("view-person").hidden },
+  { at: () => person && casting(person) && $("p-name"), pass: () => document.activeElement !== $("p-name"),
+    say: () => "名前を付けて、Enter を押してください。",
+    go: () => $("p-name").blur(), done: () => document.activeElement !== $("p-name") },
+  { ...makes, press: "#p-how [data-how]", pass: () => hasVoices() || makeError || person && person.error,
+    say: () => "声の作り方は2つあります。どんな声かを文章で書く方法と、録音した声をまねる方法（ボイスクローン）です。どちらかを選んでください。",
+    done: () => guideChose || hasVoices() || $("p-caption").value !== guideFrom.caption },
+  { ...makes, hand: true, pass: hasVoices,
+    say: () => ($("p-by-audio").inert ? "性別や年齢、声の高さや響きを書いて、「声を作る」を押してください。たとえば「二十代の女性の声。やや高めで、明るく澄んだ声質。」のように書きます。" : "録音を入れてください。その人の声で、どんなセリフも話せるようになります。自分の声か、使う許可のある声を使ってください。") + firstLoad(),
+    done: hasVoices },
+  { ...picks, at: () => hasVoices() && $("p-cands"), prep: true,
+    say: () => { const n = $("p-cands").querySelectorAll(".say").length, told = "「候補が話すセリフ」を上から順に話します。"; return !n ? `声を作っています。できた声は、${told}` : n > 1 || person.generating ? `声ができました。どの声も、${told}聴きくらべて、気に入った声を押してください。` : `声ができました。押すと、${told}`; },
+    done: chosenVoice },
+  { ...picks, at: () => chosenVoice() && $("p-cands"),
+    say: () => `この声でよければ、「${person.name}の声にする」を押してください。`,
+    done: () => !casting(person) && person.voice_url !== guideFrom.voice },
+  { at: () => $("p-change"), say: () => `${person.name}の声が決まりました。あとで変えたくなったら、ここから変えられます。` },
+];
+let steps = GUIDE;
+document.addEventListener("click", e => { const s = steps[guideAt]; if (s && s.press && e.target.closest(s.press)) guideChose = true; }, true);
 function paintGuide() {
-  const s = GUIDE[guideAt], box = $("guide"), say = s.say(), act = s.act && s.act();
+  const s = steps[guideAt], box = $("guide"), say = s.say(), act = s.act && s.act();
   const now = `${guideAt} ${say}`;
   if (box.dataset.now === now) return;
   box.dataset.now = now;
   box.textContent = "";
   box.append(el("div", "g-say", say));
   if (s.prep) { const p = el("div", "prep"); p.id = "g-prep"; box.appendChild(p); }
-  const foot = el("div", "g-foot"), last = guideAt === GUIDE.length - 1;
+  const foot = el("div", "g-foot"), last = guideAt === steps.length - 1;
   const button = (cls, label, fn) => { const b = el("button", cls, label); b.onclick = fn; foot.appendChild(b); };
-  foot.append(el("span", "g-n", last ? "" : `${guideAt + 1} / ${GUIDE.length - 1}`));
+  foot.append(el("span", "g-n", last ? "" : `${guideAt + 1} / ${steps.length - 1}`));
   if (last) button("btn small main", "閉じる", endGuide);
   else {
     button("g-skip", "ガイドを終える", endGuide);
-    button("btn small", "次へ", () => stepGuide(guideAt + 1));
+    if (!s.hand) button("btn small", "次へ", s.go || (() => stepGuide(guideAt + 1)));
     if (act) button("btn small main", act[0], act[1]);
   }
   box.appendChild(foot);
 }
 const guideFirst = () => (spoken().find(x => !x.p.acting && wordsOf(x)) || spoken()[0] || { r: rows[0] }).r;
 function stepGuide(n) {
-  while (GUIDE[n].pass && GUIDE[n].pass()) n++;
+  while (steps[n].pass && steps[n].pass()) n++;
   guideAt = n;
-  guideFrom = guideNow(spoken());
+  guideFrom = steps === GUIDE ? guideNow(spoken()) : { caption: $("p-caption").value, voice: person && person.voice_url };
   guideHeard = guideChose = false;
 }
 // How letters are chosen, shown on the line itself: a hand goes over a few of them, again and again,
@@ -7626,7 +7749,7 @@ function showDrag(t) {
 }
 function dragAt(t) {
   const N = 5;
-  const text = guideAt >= 0 && GUIDE[guideAt].drag && selbar.hidden && !guideDid("part") ? guideRow.el.querySelector(".text") : null;
+  const text = guideAt >= 0 && steps[guideAt].drag && selbar.hidden && !guideDid("part") ? guideRow.el.querySelector(".text") : null;
   if (!text || !text.offsetParent || text.matches(":active")) return null;
   const src = srcBody(guideRow);
   let a = headLen(src);
@@ -7642,23 +7765,39 @@ function dragAt(t) {
 }
 // Rows are drawn again as takes come in, so the thing told of is found anew at each frame.
 let guideText = "", guideStill = 0;
+let guideFrame = 0;
 function followGuide(t) {
   if (guideAt < 0) return;
-  requestAnimationFrame(followGuide);
-  if (!rows.length) return;
-  if (!rows.includes(guideRow)) guideRow = guideFirst();
+  if (steps === GUIDE) {
+    guideFrame = requestAnimationFrame(followGuide);
+    if (!rows.length) return;
+    if (!rows.includes(guideRow)) guideRow = guideFirst();
+  } else {
+    const box = $("guide"), done = steps[guideAt].done, seen = () => { const e = steps[guideAt].at(); return e && e.offsetParent; };
+    if (!box.hidden && done && done()) stepGuide(guideAt + 1);
+    // Left for another page: it is told from the start the next time, unless all was done.
+    if (guideAt === steps.length - 1 && !seen()) { endGuide(); return; }
+    if (!onPersonas()) { if (fromScript && changing === false) endGuide(); else hideGuide(); return; }
+    guideFrame = requestAnimationFrame(followGuide);
+    // Gone back a page, or the page is not in yet: it goes on from what is there.
+    if (box.hidden || !seen()) stepGuide(0);
+    box.hidden = $("guide-spot").hidden = !seen();
+    if (box.hidden) return;
+  }
   // Not in the middle of a word: a step of writing is done once the hand has stopped.
   const text = currentText();
   if (text !== guideText) { guideText = text; guideStill = t; }
-  const s = GUIDE[guideAt];
-  if (s.done && s.done() && (!s.typed || t - guideStill > 1500)) stepGuide(guideAt + 1);
+  const s = steps[guideAt];
+  if (steps === GUIDE && s.done && s.done() && (!s.typed || t - guideStill > 1500)) stepGuide(guideAt + 1);
   paintGuide();
   showDrag(t);
   // Its name and its place for acting are there to be pressed, though the hand is not on the line.
-  document.querySelectorAll(".row.guided").forEach(e => { if (e !== guideRow.el) e.classList.remove("guided"); });
-  guideRow.el.classList.add("guided");
-  const { at, side, align } = GUIDE[guideAt], box = $("guide"), spot = $("guide-spot"), on = at();
-  const r = on && on.offsetParent ? on.getBoundingClientRect() : null;
+  const row = steps === GUIDE ? guideRow.el : null;
+  document.querySelectorAll(".row.guided").forEach(e => { if (e !== row) e.classList.remove("guided"); });
+  if (row) row.classList.add("guided");
+  const { at, till, near, side, align } = steps[guideAt], box = $("guide"), spot = $("guide-spot"), on = at();
+  let r = on && on.offsetParent ? on.getBoundingClientRect() : null;
+  if (r && till) { const q = till().getBoundingClientRect(); r = { left: r.left, top: r.top, right: Math.max(r.right, q.right), bottom: q.bottom }; }
   // While the script is read aloud, all of it is there to be followed.
   spot.classList.toggle("none", !r || !!scene);
   // Another page is open: the words stand in the middle.
@@ -7667,24 +7806,46 @@ function followGuide(t) {
   Object.assign(spot.style, { left: `${c.left - pad}px`, top: `${c.top - pad}px`, width: `${c.right - c.left + pad * 2}px`, height: `${c.bottom - c.top + pad * 2}px` });
   if ($("g-prep")) paintPrep($("g-prep"), state.health);
   const to = typeof side === "function" ? side() : side, stand = `${guideAt} ${to}`;
-  place(box, c, { side: to, align, gap: 14 });
-  if (box.dataset.stand !== stand) { box.dataset.stand = stand; box.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: "ease-out" }); }
+  place(box, near ? near().getBoundingClientRect() : c, { side: to, align, gap: near ? 20 : 14 });
+  if (box.dataset.stand !== stand) { if (r) for (const e of [till && till(), on]) if (e) e.scrollIntoView({ block: "nearest" }); box.dataset.stand = stand; box.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: "ease-out" }); }
 }
-function endGuide() {
+function hideGuide() {
   guideAt = -1;
   $("guide").hidden = $("guide-spot").hidden = $("guide-hand").hidden = $("guide-mark").hidden = true;
   document.querySelectorAll(".row.guided").forEach(e => e.classList.remove("guided"));
-  send("PATCH", "/api/settings", { guide: false });
+}
+function endGuide() {
+  hideGuide();
+  if (steps === VOICE_GUIDE) voiceGuideDue = false;
+  send("PATCH", "/api/settings", { [steps === GUIDE ? "guide" : "guide_voice"]: false });
 }
 async function startGuide() {
   if (!$("view-settings").hidden) closeSettings();
   await openScript("321CUEへようこそ！", true);
   if (view !== "rich") await setView("rich");
   guideRow = guideFirst();
-  $("guide").hidden = $("guide-spot").hidden = false;
-  const going = guideAt >= 0;
-  stepGuide(0);
-  if (!going) requestAnimationFrame(followGuide);
+  runGuide(GUIDE);
 }
+function runGuide(which) {
+  steps = which;
+  $("guide").hidden = $("guide-spot").hidden = false;
+  stepGuide(0);
+  cancelAnimationFrame(guideFrame);
+  guideFrame = requestAnimationFrame(followGuide);
+}
+// The first time on the persona pages. Not over the other guide, unless that has said all it has.
+let voiceGuideDue = false;
+function offerVoiceGuide() {
+  if (!voiceGuideDue || !onPersonas()) return;
+  if (guideAt >= 0) { if (steps !== GUIDE || guideAt < GUIDE.length - 1) return; endGuide(); }
+  runGuide(VOICE_GUIDE);
+}
+addEventListener("hashchange", offerVoiceGuide);
 $("set-guide").onclick = startGuide;
-scriptsFirst.then(async () => { const c = await loadSettings(); if (c && c.guide) startGuide(); });
+$("set-guide-voice").onclick = () => { closeSettings(); location.hash = "#/people"; runGuide(VOICE_GUIDE); };
+scriptsFirst.then(async () => {
+  const c = await loadSettings();
+  if (!c) return;
+  voiceGuideDue = c.guide_voice;
+  if (c.guide) startGuide(); else offerVoiceGuide();
+});

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Puts 321CUE's own page into the site: site/app/{index.html,app.js,style.css,data.js,faces/},
+"""Puts 321CUE's own page into the site: site/app/{index.html,app.js,style.css,data.js},
 and the version of the latest release under the download buttons of site/index.html.
 
 Run again after web/ changes:  python3 site/build.py
@@ -14,9 +14,6 @@ parts = re.findall(r'include_str!\("\.\./(web/js/[^"]+)"\)', main)
 assert parts and set(parts) == {f"web/js/{p.name}" for p in (root / "web/js").glob("*.js")}, "app.js is put together from other files now"
 (app / "app.js").write_text("".join((root / p).read_text() for p in parts))
 shutil.copy(root / "web/style.css", app / "style.css")
-(app / "faces").mkdir(exist_ok=True)
-for f in ("young-woman.svg", "young-man.svg"):
-    shutil.copy(root / "web/faces" / f, app / "faces" / f)
 
 html = (root / "web/index.html").read_text()
 def put(old, new):
