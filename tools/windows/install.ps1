@@ -13,9 +13,9 @@ catch {
     exit 1
 }
 # Windows はアイコンをファイルの名前で覚えていて、中身だけ替えても古い絵を出し続ける。絵を替えたら、この名前も替える。
+# 321cue.ico は、0.1.0 をタスクバーにピン留めした人のショートカットが使う。
 $Icon = "$To\321cue-2.ico"
-Copy-Item -LiteralPath "$PSScriptRoot\321cue.ico" $Icon
-Remove-Item -LiteralPath "$To\321cue.ico" -ErrorAction SilentlyContinue
+foreach ($f in "$To\321cue.ico", $Icon) { Copy-Item -LiteralPath "$PSScriptRoot\321cue.ico" $f }
 try {
     $s = (New-Object -ComObject WScript.Shell).CreateShortcut("$Menu\321CUE.lnk")
     $s.TargetPath = "$To\321cue.exe"
