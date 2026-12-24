@@ -138,8 +138,11 @@ function pickKind(i, from) {
     const make = async q => {
       if (!await api("POST", "/api/personas", { name: q })) return;
       hidePop();
+      // The line may stand elsewhere by then.
+      const { id } = rows[i];
       await refresh(false);
-      setKind(i, "dialogue", q, from, all && linesOf(p.speaker));
+      const at = rows.findIndex(r => r.id === id);
+      if (at >= 0) setKind(at, "dialogue", q, from, all && linesOf(p.speaker));
     };
     const paintHot = () => {
       items.forEach(b => b.classList.toggle("hot", b === items[hot]));

@@ -601,25 +601,34 @@ function currentText() {
 // While a row is being typed in, the browser's own undo handles that row.
 const undoStack = [];
 const redoStack = [];
+// The script as it is now, kept as a step to go back to; not twice, when a change is sent again.
+function keepStep(step = snapshot()) {
+  const top = undoStack[undoStack.length - 1];
+  redoStack.length = 0;
+  if (top && JSON.stringify(top) === JSON.stringify(step)) return;
+  undoStack.push(step);
+  if (undoStack.length > 200) undoStack.shift();
+}
+// Changed so much elsewhere that the two cannot be put together. What was written here is a step to
+// go back to; not when another script is about to stand here.
+async function overtaken(text) {
+  await refresh(true);
+  if (entering) { flash(`「${$("title").textContent}」がほかで書き換えられたため、直前の編集を保存できませんでした`, 8000); return; }
+  undoStack.push({ text, tl: snapshot().tl });
+  flash("台本がほかで大きく書き換えられたため、読み込み直しました。「元に戻す」で、あなたの編集に戻せます。", 8000);
+}
 function save(fromHistory) {
   return inTurn(async () => {
-    const text = rows.map(r => r.raw).join("\n") + (trailingNewline ? "\n" : "");
+    const path = state && state.path, text = rows.map(r => r.raw).join("\n") + (trailingNewline ? "\n" : "");
     if (state && text === state.text) { version = state.version; baseText = text; return; }
     sentText = text;
-    if (state && !fromHistory) {
-      undoStack.push(snapshot());
-      if (undoStack.length > 200) undoStack.shift();
-      redoStack.length = 0;
-    }
-    const res = await send("PUT", "/api/script", { text, base: version });
-    if (res.status === 409) {
-      await refresh(true);
-      undoStack.push({ text, tl: snapshot().tl });
-      flash("台本がほかで大きく書き換えられたため、読み込み直しました。「元に戻す」で、あなたの編集に戻せます。", 8000);
-      return;
-    }
-    if (!res.ok) { flash(await res.text()); return; }
-    version = await saved(res);
+    if (state && !fromHistory) keepStep();
+    const res = await send("PUT", "/api/script", { path, text, base: version });
+    if (res.status === 409) return overtaken(text);
+    if (!res.ok) throw await refusal(res);
+    const v = await saved(res);
+    if (path !== state.path) return;
+    version = v;
     baseText = text;
     await refresh(false).catch(console.error);   // it is saved all the same
   });
@@ -632,7 +641,8 @@ const snapshot = () => ({ text: state.text, tl: JSON.parse(JSON.stringify(TL()))
 let tlQueue = Promise.resolve(), settling = 0;
 async function numbering() {
   await saving;
-  const { lines } = await getJson("/api/state");
+  const { lines, path } = await getJson("/api/state");
+  if (path !== state.path) throw new Error("another script is open");
   return row => {
     const i = rows.indexOf(row);
     let at = null;
@@ -648,9 +658,7 @@ function tlEdit(send, now) {
   const done = tlQueue.then(async () => {
     try {
       await saving;
-      undoStack.push(tl ? { text: state.text, tl } : snapshot());
-      if (undoStack.length > 200) undoStack.shift();
-      redoStack.length = 0;
+      keepStep(tl ? { text: state.text, tl } : snapshot());
       await send(await numbering());
     } finally { if (now) settling--; }
     await refresh(false);
@@ -659,6 +667,8 @@ function tlEdit(send, now) {
   return done;
 }
 async function stepHistory(from, to, label) {
+  // A line being typed is a step of its own.
+  for (const r of rows) commitRow(r);
   await tlQueue;
   await saving;
   if (!from.length) { flash(label === "undo" ? "これ以上は戻せません" : "やり直せる操作がありません", 1500); return; }
@@ -666,7 +676,7 @@ async function stepHistory(from, to, label) {
   const snap = from.pop();
   to.push(snapshot());
   timelineKey = "";
-  if (snap.text === state.text) { await api("PUT", "/api/timeline", snap.tl); return; }
+  if (snap.text === state.text) { await api("PUT", "/api/timeline", snap.tl); await refresh(false); return; }
   const text = snap.text;
   const was = state.text;
   makeRows(text);
@@ -674,6 +684,7 @@ async function stepHistory(from, to, label) {
   version = state.version;   // from the script as it is now to the one before
   await save(true);
   await api("PUT", "/api/timeline", snap.tl);
+  await refresh(false);
   // The caret where the script changed: the first line that differs, at its first different letter.
   const a = was.split("\n"), b = text.split("\n");
   let i = 0;
@@ -688,8 +699,11 @@ async function stepHistory(from, to, label) {
     placeCaret(openText(row), k);
   }
 }
-const undo = () => stepHistory(undoStack, redoStack, "undo");
-const redo = () => stepHistory(redoStack, undoStack, "redo");
+// One after another, however fast they are asked for.
+let stepping = Promise.resolve();
+const inSteps = (...a) => (stepping = stepping.then(() => stepHistory(...a)).catch(console.error));
+const undo = () => inSteps(undoStack, redoStack, "undo");
+const redo = () => inSteps(redoStack, undoStack, "redo");
 $("undo").onmousedown = e => e.preventDefault();
 $("redo").onmousedown = e => e.preventDefault();
 // In the text the buttons do what the text's own Ctrl+Z / Ctrl+Y do, so they are always there and always mean the same.

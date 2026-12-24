@@ -94,22 +94,20 @@ function followPlain() {
 function savePlain() {
   clearTimeout(plainTimer);
   return inTurn(async () => {
-    const text = plain.value;
+    const path = state && state.path, text = plain.value;
     if (!state || text === state.text || text === plainAt.text) return;
     sentText = text;
-    undoStack.push(snapshot());
-    if (undoStack.length > 200) undoStack.shift();
-    redoStack.length = 0;
-    const res = await send("PUT", "/api/script", { text, base: plainAt.version });
+    keepStep();
+    const res = await send("PUT", "/api/script", { path, text, base: plainAt.version });
     if (res.status === 409) {
-      await refresh(true);
-      setPlain(); paintPlain();
-      undoStack.push({ text, tl: snapshot().tl });
-      flash("台本がほかで大きく書き換えられたため、読み込み直しました。「元に戻す」で、あなたの編集に戻せます。", 8000);
+      await overtaken(text);
+      if (!entering) { setPlain(); paintPlain(); }
       return;
     }
-    if (!res.ok) { flash(await res.text()); return; }
-    plainAt = { text, version: await saved(res) };
+    if (!res.ok) throw await refusal(res);
+    const v = await saved(res);
+    if (path !== state.path) return;
+    plainAt = { text, version: v };
     await refresh(false).catch(console.error);   // it is saved all the same
   });
 }
@@ -128,10 +126,14 @@ function paintPlainSideSoon() {
   plainSideFrame = requestAnimationFrame(() => { plainSideFrame = 0; paintPlainSide(); });
 }
 function paintPlainSide() {
-  plainSide.textContent = "";
-  if (view !== "text" || !state) return;
+  if (view !== "text" || !state) { plainSide.textContent = ""; plainSide.madeFrom = null; return; }
   const lines = plain.value.split("\n");
   const top0 = plainBack.offsetTop;
+  // Drawn again only for what changed: a press on a take is not lost to a drawing in between.
+  const from = JSON.stringify([top0, plainBack.offsetWidth, isDark(), plain.value, state.path, rows.map((r, i) => rowKey(i))]);
+  if (plainSide.madeFrom === from) return;
+  plainSide.madeFrom = from;
+  plainSide.textContent = "";
   plainBack.querySelectorAll(":scope > .ln").forEach((ln, i) => {
     const row = rows[i];
     if (!row || row.raw !== lines[i] || !lineState(i)) return;
@@ -223,7 +225,8 @@ async function acCandidates(ctx) {
   }
   return out;
 }
-function acHide() { acEl.hidden = true; acCtx = null; acList = []; acHot = -1; }
+// An answer still on its way does not open it again.
+function acHide() { acSeq++; acEl.hidden = true; acCtx = null; acList = []; acHot = -1; }
 // Where the caret is drawn: the same letter in the layer under the text.
 function plainCaretRect(at, root = plainBack) {
   const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);

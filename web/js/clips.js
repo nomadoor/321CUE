@@ -15,7 +15,8 @@ const dbf = x => Math.pow(10, (x || 0) / 20);
 const laneOf = key => TL().lanes[key] || { gain: 0, mute: false, solo: false };
 // A lane's level as a factor: silent when muted, or when another lane is soloed and it is not.
 function laneLevel(key) {
-  const solo = Object.values(TL().lanes).some(l => l.solo);
+  // One left soloed on a lane no longer there does not count.
+  const solo = tlLanes.some(l => laneOf(l.key).solo);
   const l = laneOf(key);
   return l.mute || (solo && !l.solo) ? 0 : dbf(l.gain);
 }
@@ -108,7 +109,9 @@ function redrawn(box, from, make) {
   const key = JSON.stringify(from);
   if (box.madeFrom === key) return;
   box.madeFrom = key;
-  box.replaceChildren(...make());
+  const now = make();
+  // Those kept in their places are not taken out and put back: the hand may be pressing one.
+  if (now.length !== box.children.length || now.some((n, i) => n !== box.children[i])) box.replaceChildren(...now);
 }
 function paintClips(scenes) {
   const box = $("tl-clips"), sounds = TL().sounds;
@@ -492,7 +495,12 @@ function setLine(it, { gap, at }) {
   return asks;
 }
 async function sendAll(asks, number) {
-  for (const [how, url, { row, ...body }] of asks) await api(how, url, row ? { dialogue: number(row), ...body } : body);
+  for (const [how, url, { row, ...body }] of asks) {
+    const dialogue = row && number(row);
+    // The line is gone meanwhile.
+    if (dialogue === null) continue;
+    await api(how, url, row ? { dialogue, ...body } : body);
+  }
 }
 // Lines (a Map, line's key → {gap} or {at}) and sounds ([sound, what changes]) put where the hand left them.
 function moveLines(over, sounds = []) {

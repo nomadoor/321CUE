@@ -20,6 +20,9 @@ function icon(name, cls = "ic") {
 function esc(s) {
   return String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 }
+// What stands in a button, written again only when it changes: made anew between a press and its end,
+// it would swallow the press.
+function inside(b, html) { if (b.madeFrom !== html) { b.madeFrom = html; b.innerHTML = html; } }
 function el(tag, cls, text) {
   const e = document.createElement(tag);
   if (cls) e.className = cls;
@@ -31,8 +34,14 @@ function el(tag, cls, text) {
 // Those not answered yet are kept, and whether one was refused, for 321CUE not to end over them (`leave`).
 const sending = new Set();
 let refused = false;
+// `ending`: the page is being left. What is sent then still arrives, if it is short enough.
+let ending = false;
+const request = (method, url, body) => {
+  const text = body === undefined ? undefined : JSON.stringify(body);
+  return fetch(url, { method, headers: { "Content-Type": "application/json" }, body: text, keepalive: ending && (text || "").length < 20000 });
+};
 function send(method, url, body) {
-  const p = fetch(url, { method, headers: { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
+  const p = request(method, url, body);
   sending.add(p);
   p.then(r => { if (!r.ok) refused = true; }, () => { refused = true; }).finally(() => sending.delete(p));
   return p;
@@ -54,9 +63,9 @@ function paintPrep(box, h) {
 }
 // The same, its refusal told in the notice. True when it was done.
 async function api(method, url, body) {
-  const res = await send(method, url, body);
-  if (!res.ok) flash(await res.text());
-  return res.ok;
+  const res = await send(method, url, body).catch(() => null);
+  if (!res || !res.ok) flash(res ? await res.text() : "321CUE から返事がありません");
+  return !!res && res.ok;
 }
 async function getJson(url) { return (await fetch(url)).json(); }
 const personApi = (name, what) => `/api/personas/${encodeURIComponent(name)}${what ? `/${what}` : ""}`;
@@ -109,22 +118,36 @@ let version = "";        // version of the text the rows were built from, or las
 let baseText = null;     // that text: the rows are untouched since while they say the same
 let rows = [];           // [{raw, el, dirty}]
 let trailingNewline = true;
-// The script is saved one change after another. A save that gets no answer does not stop those after
-// it: it is said, and what is on the screen is sent again until it is in.
+// The script is saved one change after another. A save that gets no answer, or is refused, does not
+// stop those after it: it is said, and what is on the screen is sent again until it is in.
 let saving = Promise.resolve();
-let unsent = false;
+let unsent = false, inHand = 0;
 function inTurn(f) {
-  saving = saving.then(f).then(() => {
+  inHand++;
+  saving = saving.then(f).finally(() => { inHand--; }).then(() => {
     if (unsent) $("notice").hidden = true;
     unsent = false;
   }, err => {
     console.error(err);
-    if (!unsent) flash("台本を保存できませんでした。つながり次第、もう一度保存します。", 0);
+    if (!unsent) flash(`台本を保存できませんでした。自動でもう一度保存します。${err.refusal ? `（${err.refusal}）` : ""}`, 0);
     unsent = true;
     setTimeout(() => { if (unsent) (view === "text" ? savePlain : save)(); }, 3000);
   });
   return saving;
 }
+
+const refusal = async res => Object.assign(new Error("not saved"), { refusal: await res.text() });
+// The page closed or loaded again: what is being typed is sent first. Asked about only when that
+// cannot be done.
+addEventListener("beforeunload", e => {
+  if (!state || !$("ended").hidden) return;
+  ending = true;
+  setTimeout(() => { ending = false; });
+  if (document.activeElement) document.activeElement.blur();
+  for (const r of rows) commitRow(r);
+  if (view === "text") savePlain();
+  if (unsent || (inHand && state.text.length > 18000)) e.preventDefault();
+});
 
 // ---------- dragging ----------
 // One drag, from its press to its end; every drag of the page goes through this. What it does is

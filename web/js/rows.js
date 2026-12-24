@@ -400,7 +400,7 @@ function paintRow(i, fits) {
   const r = row.el;
   // The classes a paint does not decide are kept, and whether the line goes on the one above is
   // decided now, not a frame later: a name drawn for one frame and then hidden is a flicker.
-  r.className = `row ${p.kind}` + ["focus", "playing", "picking", "to-change", "run", "aim", "changed"].filter(c => r.classList.contains(c)).map(c => " " + c).join("");
+  r.className = `row ${p.kind}` + ["focus", "playing", "picking", "to-change", "run", "aim", "changed", "picked", "dragging", "shifting", "settling"].filter(c => r.classList.contains(c)).map(c => " " + c).join("");
   const up = i > 0 && rows[i - 1] ? parseRaw(rows[i - 1].dirty ? readRow(rows[i - 1]) : rows[i - 1].raw) : null;
   r.classList.toggle("cont", p.kind === "dialogue" && !!up && up.kind === "dialogue" && up.speaker === p.speaker);
   const who = r.querySelector(".who");

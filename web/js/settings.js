@@ -1,26 +1,6 @@
 // ---------- home ----------
 function paintHome() {
-  const box = $("home-recent");
-  box.textContent = "";
-  for (const r of recentScripts) {
-    const c = el("button", "card");
-    c.appendChild(el("div", "c-title", stemOf(r.path)));
-    for (const [who, text] of r.lines) {
-      const l = el("div", "c-line");
-      l.appendChild(el("span", "", who));
-      l.appendChild(document.createTextNode(text));
-      c.appendChild(l);
-    }
-    const foot = el("div", "c-foot");
-    foot.appendChild(el("span", "", dirOf(r.path) || "　"));
-    if (r.pending === null || r.pending === undefined) foot.appendChild(el("span", "done", ""));
-    else if (r.pending > 0) foot.appendChild(el("span", "pend", `未生成 ${r.pending}行`));
-    else foot.appendChild(el("span", "done", "生成済み"));
-    c.appendChild(foot);
-    c.onclick = () => (r.path === currentRel ? (location.hash = "#/") : openScript(r.path));
-    box.appendChild(c);
-  }
-  if (!recentScripts.length) box.appendChild(el("div", "h-empty", "台本はまだありません"));
+  redrawn($("home-recent"), recentScripts, () => recentScripts.length ? recentScripts.map(homeCard) : [el("div", "h-empty", "台本はまだありません")]);
   // Said only when it cannot speak or is being made ready; its place is kept, so the page does not move.
   const h = state && state.health;
   const b = $("home-backend");
@@ -28,6 +8,27 @@ function paintHome() {
   b.classList.toggle("bad", !!bad);
   b.style.visibility = bad || (h && h.preparing) ? "" : "hidden";
   b.innerHTML = h ? `<b>${esc(h.software)}</b>${esc(h.detail)}` : "…";
+}
+function homeCard(r) {
+  // The same card while it is of the same script: its lines and its count change in it.
+  const c = [...$("home-recent").children].find(x => x.dataset.path === r.path) || el("button", "card");
+  c.dataset.path = r.path;
+  c.textContent = "";
+  c.appendChild(el("div", "c-title", stemOf(r.path)));
+  for (const [who, text] of r.lines) {
+    const l = el("div", "c-line");
+    l.appendChild(el("span", "", who));
+    l.appendChild(document.createTextNode(text));
+    c.appendChild(l);
+  }
+  const foot = el("div", "c-foot");
+  foot.appendChild(el("span", "", dirOf(r.path) || "　"));
+  if (r.pending === null || r.pending === undefined) foot.appendChild(el("span", "done", ""));
+  else if (r.pending > 0) foot.appendChild(el("span", "pend", `未生成 ${r.pending}行`));
+  else foot.appendChild(el("span", "done", "生成済み"));
+  c.appendChild(foot);
+  c.onclick = () => (r.path === currentRel ? (location.hash = "#/") : openScript(r.path));
+  return c;
 }
 // In the folder open now (the open script's), at its top.
 $("home-new-script").onclick = () => newScript(scriptDirs.includes(dirOf(currentRel)) ? dirOf(currentRel) : "");
@@ -277,7 +278,8 @@ $("ex-go").onclick = async () => {
     }
     if (!res.ok) { msg.textContent = await res.text(); return; }
     const x = await res.json();
-    const miss = x.missing.length ? `（音声のない${x.missing.length}行を除く）` : "";
+    const left = [x.missing.length && `音声のない${x.missing.length}行`, x.missing_sounds.length && `ファイルが見つからない音${x.missing_sounds.length}個`].filter(Boolean);
+    const miss = left.length ? `（${left.join("と、")}を除く）` : "";
     closeModal($("view-export"));
     flashAct(`${x.lines - x.missing.length}行を書き出しました${miss}：${exportWin.split ? x.dir : x.path}`, "フォルダを開く", () => api("POST", "/api/reveal"));
   } finally {

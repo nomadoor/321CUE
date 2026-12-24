@@ -1,13 +1,26 @@
 // ---------- server ----------
 // Answers can come back out of order: only the newest asked is painted.
-let refreshSeq = 0;
-async function refresh(forceRebuild, given) {
+let refreshSeq = 0, newest = null;
+let rebuildDue = false;   // the rows are to be made again by whichever answer is painted
+function refresh(forceRebuild, given) {
+  if (forceRebuild) rebuildDue = true;
+  return (newest = refreshNow(given));
+}
+async function refreshNow(given) {
   const my = ++refreshSeq;
-  const s = given || await getJson("/api/state");
+  const s = given || await getJson("/api/state").catch(err => { if (my === refreshSeq) rebuildDue = false; throw err; });
+  // Overtaken: who waits for it waits for the one after it.
+  if (my !== refreshSeq) return newest;
   // Nor one from before a move on the timeline that is still being told: another comes after it.
-  if (my !== refreshSeq || (settling && !forceRebuild && !given)) return;
-  // Another tab opened a different script: follow it, in place.
-  if (state && s.path !== state.path && !given) { await enterScript(null, !$("view-script").hidden); return; }
+  if (settling && !rebuildDue && !given) return;
+  // An agent or another tab opened a different script: follow it, in place. Not waited for: it waits
+  // for the saves, and one of those may be waiting for this.
+  if (state && s.path !== state.path && !given) {
+    if (!entering) enterScript(null, !$("view-script").hidden).catch(console.error);
+    return;
+  }
+  const forceRebuild = rebuildDue;
+  rebuildDue = false;
   // Changed by someone else (an agent, an editor): a step of its own to undo, as one's own changes are.
   const before = undoStack[undoStack.length - 1];
   if (state && s.path === state.path && s.text !== state.text && s.text !== sentText && !(before && before.text === state.text)) {

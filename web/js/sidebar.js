@@ -377,6 +377,8 @@ document.addEventListener("pointerdown", e => {
 // The hand last in the sidebar: Delete and F2 are for its choice, even when the script just opened
 // has put its caret in its first line (the hand has not gone there).
 window.addEventListener("keydown", e => {
+  // Written on: the hand is in the text now, and Delete is for its letters.
+  if (!["Delete", "F2", "Escape"].includes(e.key) && !e.target.closest("#side")) sideActive = false;
   if (!sideActive || e.target.closest("input, textarea, .naming") || e.isComposing) return;
   if (e.key === "Delete" && sideSel.size) { e.preventDefault(); e.stopImmediatePropagation(); trashSel(); }
   else if (e.key === "F2" && sideSel.size === 1) {
@@ -386,6 +388,9 @@ window.addEventListener("keydown", e => {
     if (n) nameItem(n);
   } else if (e.key === "Escape" && sideSel.size) { sideSel = new Set(); paintScripts(); }
 }, true);
+
+// The first key of a conversion is not told above.
+document.addEventListener("beforeinput", e => { if (!e.target.closest("#side")) sideActive = false; }, true);
 
 // ---------- the sidebar's items, by hand ----------
 // Pressed and dragged, the chosen items (or the one pressed) are lifted out, and the others make
@@ -471,7 +476,8 @@ async function sideDrop(moving, t) {
   if (folderPage !== null) paintFolder();
 }
 $("side").addEventListener("pointerdown", e => {
-  if (e.button !== 0 || document.body.classList.contains("narrow") || document.body.classList.contains("searching")) return;
+  // On a Mac, Ctrl with a press is the right button: the menu comes.
+  if (e.button !== 0 || (MAC && e.ctrlKey) || document.body.classList.contains("narrow") || document.body.classList.contains("searching")) return;
   if (e.target.closest(".naming")) return;
   const it = e.target.closest("#scripts .item");
   const sx = e.clientX, sy = e.clientY;
@@ -571,19 +577,24 @@ function paintFolder() {
   $("fp-name").textContent = dir ? baseOf(dir) : "台本";
   $("fp-path").textContent = dir && dir.includes("/") ? dirOf(dir).replace(/\//g, " / ") : "";
   const g = $("fp-grid");
-  g.textContent = "";
   const subs = dirsIn(dir), files = filesIn(dir);
   if (folderLook.sort === "name") files.sort(byName);
   if (folderLook.sort === "changed") files.sort((a, b) => (scriptTimes[b] || 0) - (scriptTimes[a] || 0));
   $("fp-count").textContent = [subs.length ? `フォルダ ${subs.length}` : "", files.length ? `台本 ${files.length}` : ""].filter(Boolean).join(" ・ ");
+  const within = d => scriptList.filter(f => f.startsWith(`${d}/`)).length;
+  // Not under the hand: a tile made again between a press and its end swallows the press.
+  redrawn(g, [dir, subs.map(d => [d, within(d)]), files.map(f => [f, dayOf(scriptTimes[f])])], () => folderTiles(dir, subs, files, within));
+}
+function folderTiles(dir, subs, files, within) {
+  const g = [];
   for (const d of subs) {
     const t = el("button", "tile ftile");
     t.innerHTML = `<span class="pic">${svg("folder", "ic fbig dir")}</span><span class="t-name"></span>`;
     t.querySelector(".t-name").textContent = baseOf(d);
-    const n = scriptList.filter(f => f.startsWith(`${d}/`)).length;
+    const n = within(d);
     t.appendChild(el("span", "t-sub", n ? `台本 ${n}` : "空"));
     t.onclick = () => { location.hash = `#/folder/${encodeURIComponent(d)}`; };
-    g.appendChild(t);
+    g.push(t);
   }
   for (const f of files) {
     const t = el("button", "tile ftile file");
@@ -591,7 +602,7 @@ function paintFolder() {
     t.querySelector(".t-name").textContent = stemOf(f);
     t.appendChild(el("span", "t-when", dayOf(scriptTimes[f])));
     t.onclick = () => { if (f !== currentRel) openScript(f); else location.hash = "#/"; };
-    g.appendChild(t);
+    g.push(t);
   }
   const ns = el("button", "tile ftile add");
   ns.innerHTML = `<span class="pic">${svg("file-add", "ic")}</span><span class="t-name">新しい台本</span>`;
@@ -599,13 +610,16 @@ function paintFolder() {
   const nf = el("button", "tile ftile add");
   nf.innerHTML = `<span class="pic">${svg("folder-add", "ic")}</span><span class="t-name">新しいフォルダ</span>`;
   nf.onclick = () => newFolder(dir);
-  g.append(ns, nf);
+  return [...g, ns, nf];
 }
 // Another script opened in place: what is being written is saved first, the old script stays on
 // the screen until the new one is in, and then everything that belonged to the old one (its
 // history, its choices, its playing) is let go. The page is not loaded again, so nothing blinks.
+let entering = 0;
 async function openScript(name, sample = false, line = null) {
   const was = currentRel;
+  // The sidebar's choice is the script opened, or nothing: Delete is never for one out of sight.
+  if ([...sideSel].some(k => k !== `f:${name}` && k !== `f:${name}.txt`)) sideSel = new Set();
   if (!sample) { currentRel = name; openDirsOf(name); paintScripts(); }
   for (const r of rows) commitRow(r);
   if (view === "text") await savePlain();
@@ -613,9 +627,12 @@ async function openScript(name, sample = false, line = null) {
   await saving;
   // What is on the screen is not in the file yet: the script stays, and the notice says why.
   if (unsent) { currentRel = was; paintScripts(); return; }
-  const r = await send("POST", "/api/scripts", { name, sample });
-  if (!r.ok) { currentRel = was; paintScripts(); flash(await r.text()); return; }
-  await enterScript(line);
+  entering++;
+  try {
+    const r = await send("POST", "/api/scripts", { name, sample });
+    if (!r.ok) { currentRel = was; paintScripts(); flash(await r.text()); return; }
+    await enterScript(line);
+  } finally { entering--; }
 }
 function resetScriptScope() {
   stopAll();
@@ -627,7 +644,17 @@ function resetScriptScope() {
   rows = [];
 }
 async function enterScript(line = null, go = true) {
+  entering++;
+  try { await enterNow(line, go); } finally { entering--; }
+}
+async function enterNow(line, go) {
   if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  // Opened by someone else while a line was being written here: it goes into its own script first.
+  for (const r of rows) commitRow(r);
+  if (view === "text") savePlain();
+  await tlQueue;
+  await saving;
+  if (unsent) return;
   const s = await getJson("/api/state");
   // From here to the end nothing is waited for, so the old script and the new one never share a frame.
   resetScriptScope();
@@ -787,12 +814,15 @@ function withOk(inp, fn, title = "決定") {
     const back = () => { t.textContent = was; shown(was); };
     if (!keep || !name || name === was) { back(); return; }
     await saving;
-    const r = await send("POST", "/api/scripts/rename", { name });
-    if (!r.ok) { flash(await r.text()); back(); return; }
-    // It keeps its place in the sidebar under the new name.
-    const dir = dirOf(currentRel), o = scriptOrder[dir];
-    if (o && o.includes(`${was}.txt`)) await api("PUT", "/api/order", { dir, names: o.map(n => n === `${was}.txt` ? `${name}.txt` : n) });
-    await enterScript();
+    entering++;
+    try {
+      const r = await send("POST", "/api/scripts/rename", { name });
+      if (!r.ok) { flash(await r.text()); back(); return; }
+      // It keeps its place in the sidebar under the new name.
+      const dir = dirOf(currentRel), o = scriptOrder[dir];
+      if (o && o.includes(`${was}.txt`)) await api("PUT", "/api/order", { dir, names: o.map(n => n === `${was}.txt` ? `${name}.txt` : n) });
+      await enterScript();
+    } finally { entering--; }
   };
   t.addEventListener("keydown", e => {
     if (e.isComposing) return;
