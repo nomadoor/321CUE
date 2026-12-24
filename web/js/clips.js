@@ -345,7 +345,7 @@ function levelSeat(lines, sounds, gains) {
   $("tl-vol").classList.toggle("idle", none);
   const live = v => [...lines.map(x => x.key), ...sounds.map(s => `s${s.id}`)].forEach((k, n) => { const c = clipEls.get(k); if (c) c.firstChild.style.transform = `scaleY(${Math.min(4, dbf(v) / dbf(gains[n]))})`; });
   const commit = v => tlEdit(async number => {
-    for (const row of of) await api("POST", "/api/linegain", { dialogue: number(row), gain: v || null });
+    await sendAll(of.map(row => ["POST", "/api/linegain", { row, gain: v || null }]), number);
     for (const s of sounds) await api("PATCH", `/api/sounds/${s.id}`, { gain: v });
   });
   const f = numField({ k: "vol", value: g0, min: LV_MIN, max: LV_MAX, step: 0.1, dec: 1, unit: "dB", off: none }, live, commit);

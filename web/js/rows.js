@@ -517,9 +517,10 @@ function speedOf(row, i = rows.indexOf(row)) {
 function speedRow(row) {
   const h = state && state.health, d = h && [h, ...Object.values(h.by_model || {})].flatMap(m => m.params || []).find(d => d.key === "speed");
   if (!d) return null;   // no model at hand takes one
-  const p = persona(parseRaw(readRow(row)).speaker), usual = (p && p.speed) || 1;
+  const p = persona(parseRaw(readRow(row)).speaker), usual = Math.min(d.max, Math.max(d.min, (p && p.speed) || 1));   // 0.1.0 let it go further
   // As far as the persona's own speed leaves room for, on the same steps.
-  const min = Math.ceil(d.min / usual / d.step - 1e-6) * d.step, max = Math.floor(d.max / usual / d.step + 1e-6) * d.step;
+  // Rounded: a hair past a step (0.6000000000000001) and the last step, 1, would be out of reach.
+  const at = n => Math.round(n * d.step * 100) / 100, min = at(Math.ceil(d.min / usual / d.step - 1e-6)), max = at(Math.floor(d.max / usual / d.step + 1e-6));
   const r = el("div", "pk-set"), s = el("input", "range"), v = el("span");
   Object.assign(s, { type: "range", min, max, step: d.step, value: speedOf(row) });
   s.setAttribute("aria-label", told(d.label));
@@ -534,7 +535,7 @@ function speedRow(row) {
     if (x === sent) return;
     sent = x;
     show();
-    tlEdit(number => api("POST", "/api/linespeed", { dialogues: of.map(number), speed: x }));
+    tlEdit(number => api("POST", "/api/linespeed", { dialogues: of.map(number).filter(n => n !== null), speed: x }));
   };
   s.oninput = show;
   // A press where it stands is no change to the browser, but makes lines of several speeds one.

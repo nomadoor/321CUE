@@ -646,7 +646,7 @@ impl Engine {
                 if g.sidecar[d].take.is_none() && g.sidecar[d].old.is_none() {
                     g.sidecar[d].take = self.key_at(&mut g, d).and_then(|key| Some(format!("{key}/{}", self.take_slots(&key).into_iter().flatten().next()?)));
                 }
-                let usual = speakers.get(d).cloned().flatten().and_then(|n| self.personas.view(&n).params["speed"].as_f64()).filter(|x| *x > 0.0).unwrap_or(1.0);
+                let usual = speakers.get(d).cloned().flatten().and_then(|n| self.personas.view(&n).params["speed"].as_f64()).unwrap_or(1.0).clamp(min, max);
                 g.sidecar[d].speed =
                     speed.filter(|x| *x != 1.0).map(|x| (x.clamp(min / usual, max / usual) * 100.0).round() / 100.0).filter(|x| *x != 1.0);
                 if let Some(key) = self.key_at(&mut g, d) {
@@ -952,6 +952,8 @@ impl Engine {
         let (mut req, why) = self.request_in(g, line, None)?;
         if let (Some(x), Some(p)) = (speed, req.params.as_object_mut()) {
             let (min, max) = backend::SPEED;
+            // 0.1.0 let a persona's go further.
+            let usual = p.get("speed").and_then(Value::as_f64).unwrap_or(1.0).clamp(min, max);
             p.insert("speed".into(), json!(((usual * x).clamp(min, max) * 100.0).round() / 100.0));
         }
         Ok((req, why))
