@@ -166,7 +166,7 @@ input, textarea { font: inherit; color: inherit; border: 0; outline: 0; backgrou
 @keyframes pulse { from { opacity: 1; } to { opacity: .4; } }
 
 /* ---------- sidebar ---------- */
-#side { width: var(--side-w, 200px); flex-shrink: 0; background: var(--side); padding: 20px 10px 14px; display: flex; flex-direction: column; gap: 2px; overflow-y: auto; overflow-x: hidden; scrollbar-gutter: stable; position: relative; }
+#side { width: var(--side-w, 200px); flex-shrink: 0; background: var(--side); padding: 20px 10px 14px; display: flex; flex-direction: column; gap: 2px; overflow-y: scroll; overflow-x: hidden; position: relative; }
 #side .top { display: flex; align-items: center; height: 32px; padding: 0 0 0 10px; margin-bottom: 12px; flex-shrink: 0; }
 .brand { font-size: 15px; font-weight: 700; padding: 2px 6px; margin-left: -6px; border-radius: 6px; letter-spacing: .02em; }
 .brand:hover { background: var(--fill); }
@@ -466,7 +466,7 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
 #selbar > button:is(:hover:not(:disabled), .on) { background: var(--seg); }
 #selbar > button:disabled { color: var(--faint); }
 #selbar.asking { flex-direction: column; width: 300px; }
-#selbar .cands { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; max-height: 232px; overflow-y: auto; scrollbar-gutter: stable; }
+#selbar .cands { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; max-height: 232px; overflow-y: scroll; }
 #selbar .cands button { height: 28px; padding: 0 9px; border-radius: 6px; background: var(--seg); }
 #selbar .cands button:is(:hover, .hot) { background: var(--fill); }
 #selbar .cands button i { font-style: normal; color: var(--sub); font-size: 11px; margin-left: 5px; }

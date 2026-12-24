@@ -357,7 +357,7 @@ function sideMenu(e, n) {
     opt(menu, "新しいフォルダ", () => { hidePop(); newFolder(dir); });
     if (n) {
       sep(menu);
-      opt(menu, sideSel.size > 1 ? `${sideSel.size} 個を削除` : "削除", () => { hidePop(); trashSel(); }, { cls: "red", hint: "Delete" });
+      opt(menu, sideSel.size > 1 ? `${sideSel.size} 個を削除` : "削除", () => { hidePop(); trashSel(); }, { cls: "red", hint: MAC ? "Cmd+Delete" : "Delete" });
     }
   }, { gap: 0 });
 }
@@ -378,9 +378,11 @@ document.addEventListener("pointerdown", e => {
 // has put its caret in its first line (the hand has not gone there).
 window.addEventListener("keydown", e => {
   // Written on: the hand is in the text now, and Delete is for its letters.
-  if (!["Delete", "F2", "Escape"].includes(e.key) && !e.target.closest("#side")) sideActive = false;
+  // A Mac's delete key is a Backspace, which is for letters; with Cmd it is the Finder's own way to the trash.
+  const del = e.key === "Delete" || (MAC && e.metaKey && e.key === "Backspace");
+  if (!del && !["F2", "Escape", "Meta"].includes(e.key) && !e.target.closest("#side")) sideActive = false;
   if (!sideActive || e.target.closest("input, textarea, .naming") || e.isComposing) return;
-  if (e.key === "Delete" && sideSel.size) { e.preventDefault(); e.stopImmediatePropagation(); trashSel(); }
+  if (del && sideSel.size) { e.preventDefault(); e.stopImmediatePropagation(); trashSel(); }
   else if (e.key === "F2" && sideSel.size === 1) {
     e.preventDefault(); e.stopImmediatePropagation();
     const k = [...sideSel][0];
