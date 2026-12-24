@@ -45,7 +45,8 @@
   --who: 116px;
   --act: 124px;
   --words: calc(var(--who) + var(--act) + 12px);
-  --side-col: max(160px, calc(var(--takes, 4) * 30px + 40px));
+  /* The takes, the one from before a change, and the button. */
+  --side-col: max(160px, calc(var(--takes, 4) * 30px + 70px));
   --tl-lead: 14px;
 }
 /* dark: the same greys turned over. The page's data-theme is always light or dark: 自動 is turned
@@ -426,7 +427,7 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
 /* The bar under what sounds grows by a transform on a layer of its own (will-change, set only on the
    one that sounds): moved every frame, it is neither laid out nor painted again. */
 .cell .prog { position: absolute; left: 0; bottom: 0; height: 2px; width: 0; background: var(--fg); transform-origin: left; display: none; }
-.redo { width: 28px; height: 28px; display: grid; place-items: center; margin-right: -6px; border-radius: 6px; color: var(--faint); }
+.redo { width: 28px; height: 28px; flex-shrink: 0; display: grid; place-items: center; margin-right: -6px; border-radius: 6px; color: var(--faint); }
 .redo .ic { width: 14px; height: 14px; }
 .redo:disabled { color: var(--dim); }
 .redo:hover:not(:disabled) { color: var(--fg); background: var(--seg); }
