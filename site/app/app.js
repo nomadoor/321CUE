@@ -5613,7 +5613,7 @@ function focusedIndex() {
   return i < 0 ? null : i;
 }
 
-// ---------- portraits: an image if one was put, else a pattern made from the voice ----------
+// ---------- portraits: an image if one was put, else dots its voice spreads over ----------
 const patternCache = new Map();
 // Loudness over time. Decoding only reads the file; nothing plays.
 async function voiceShape(url) {
@@ -5638,72 +5638,76 @@ async function voiceShape(url) {
   patternCache.set(url, job);
   return job;
 }
-// A ring of bars from the voice's loudness, in the persona's colour. No voice: a quiet grey ring.
-function paintPortrait(box, name, image, voice, initial) {
-  const key = `${name}|${image}|${voice}|${initial}|${isDark()}|${colorIndex(name)}`;
+// The loudness of a voice as waves: smoothed over what is beside it, its quietest 0 and its loudest 1.
+function wavesOf(rms) {
+  const v = rms.map((_, k) => {
+    let sum = 0, all = 0;
+    for (let d = -9; d <= 9; d++) if (rms[k + d] !== undefined) { const w = Math.exp(-d * d / 18); sum += rms[k + d] * w; all += w; }
+    return sum / all;
+  });
+  const low = Math.min(...v), span = Math.max(...v) - low || 1;
+  return v.map(x => (x - low) / span);
+}
+// The first letter of the name speaks from its corner, and its voice goes out over a field of dots, the
+// louder the larger: at rest the whole of the voice, from its start by the letter to its end far off.
+// No voice: quiet grey dots. In the small list there is room for the letter alone.
+function paintPortrait(box, name, image, voice, small) {
+  const key = `${name}|${image}|${voice}|${small}|${isDark()}|${colorIndex(name)}`;
   if (box.dataset.key === key) return;
   box.dataset.key = key;
   box.textContent = "";
-  box.style.background = "";
+  const [bg, fg] = colorOf(name), letter = [...name][0] || "?";
+  box.style.background = image || small ? bg : "";
+  box.style.color = small ? fg : "";
+  box.voice = { name, draw: null, shape: null };
   if (image) {
     // The picture stands on the persona's colour.
-    box.style.background = colorOf(name)[0];
     const img = el("img");
     img.src = image;
     img.alt = name;
     box.appendChild(img);
-    box.voice = { name, draw: null, shape: null };
     return;
   }
-  const cv = el("canvas");
-  cv.width = cv.height = 360;
+  if (small) { box.textContent = letter; return; }
+  const cv = el("canvas"), N = 24, SIZE = 528, X = 13.5, Y = 86.5, step = 86 / (N - 1);
+  cv.width = cv.height = SIZE;
   box.appendChild(cv);
-  const g = cv.getContext("2d");
-  const [bg, fg] = colorOf(name);
-  let h = 7;
-  for (const c of name) h = (h * 31 + c.codePointAt(0)) >>> 0;
-  const draw = rms => {
-    g.clearRect(0, 0, 360, 360);
+  const g = cv.getContext("2d"), ink = voice ? fg : isDark() ? "#888" : "#999";
+  g.scale(SIZE / 100, SIZE / 100);
+  // `heard` is the loudness now, by how far it has come; `mix` how much of it is shown over the voice at rest.
+  const draw = (shape, heard, mix = 0) => {
+    g.globalAlpha = 1;
     g.fillStyle = isDark() ? "#202020" : "#f4f4f4";
-    g.fillRect(0, 0, 360, 360);
-    const n = 72;
-    g.save();
-    g.translate(180, 180);
-    g.lineCap = "round";
-    for (let k = 0; k < n; k++) {
-      const v = rms ? rms[Math.floor((k / n) * rms.length)] : 0.25 + 0.15 * Math.sin(k * 0.9 + (h % 7));
-      const jitter = ((h >> (k % 24)) & 7) / 40;
-      const len = 30 + (v + jitter) * 70;
-      const ang = (k / n) * Math.PI * 2;
-      g.strokeStyle = rms ? (k % 2 ? fg : bg) : (isDark() ? "#3a3a3a" : "#cfcfcf");
-      g.globalAlpha = rms ? 0.85 : 0.7;
-      g.lineWidth = 4;
+    g.fillRect(0, 0, 100, 100);
+    g.fillStyle = ink;
+    for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+      const x = 7 + i * step, y = 7 + j * step, far = Math.hypot(Math.max(0, x - X), Math.max(0, Y - y)) / 100;
+      if (far < .16) continue;
+      let v = 0;
+      if (shape) {
+        const at = Math.min(1, (far - .12) / 1.1) * (shape.length - 1), k = Math.floor(at);
+        v = (shape[k] + ((shape[k + 1] ?? shape[k]) - shape[k]) * (at - k)) ** 1.25;
+      }
+      if (mix) v += (heard(far) - v) * mix;
+      v = Math.min(1, v * (1.05 - far * .45));
+      g.globalAlpha = voice ? .13 + .87 * v : .6;
       g.beginPath();
-      g.moveTo(Math.cos(ang) * 46, Math.sin(ang) * 46);
-      g.lineTo(Math.cos(ang) * (46 + len), Math.sin(ang) * (46 + len));
-      g.stroke();
+      g.arc(x, y, step * ((voice ? .08 : .13) + .36 * v), 0, Math.PI * 2);
+      g.fill();
     }
     g.globalAlpha = 1;
-    g.fillStyle = isDark() ? "#181818" : "#fff";
-    g.beginPath();
-    g.arc(0, 0, initial ? 42 : 30, 0, Math.PI * 2);
-    g.fill();
-    if (initial) {
-      g.fillStyle = rms ? fg : "#999";
-      g.font = "500 34px " + getComputedStyle(document.body).fontFamily;
-      g.textAlign = "center";
-      g.textBaseline = "middle";
-      g.fillText([...name][0] || "?", 0, 2);
-    }
-    g.restore();
+    g.font = "600 15px " + getComputedStyle(document.body).fontFamily;
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.fillText(letter, X, Y);
   };
   draw(null);
-  box.voice = { name, draw, shape: null };
-  if (voice) voiceShape(voice).then(sh => { if (sh && box.dataset.key === key) { box.voice.shape = sh; draw(sh); } });
+  box.voice.draw = draw;
+  if (voice) voiceShape(voice).then(sh => { if (sh && box.dataset.key === key) draw(box.voice.shape = wavesOf(sh)); });
 }
 
-// While a persona's voice sounds (its trial lines, candidates, its voice), its ring of bars moves
-// with the loudness of what is heard; a picture grows a little instead.
+// While a persona's voice sounds (its trial lines, candidates, its voice), what is heard goes out over
+// its dots; a picture grows a little instead.
 const envelopes = new Map();   // url -> Promise<Float32Array | null>: loudness every 20 ms, 0..1
 function envelopeOf(url) {
   if (envelopes.has(url)) return envelopes.get(url);
@@ -5728,32 +5732,46 @@ function personaOfUrl(url) {
   const m = decodeURIComponent(url || "").match(/^\/personas\/(.+?)(?:\.trial\/|\.candidates\/|\.wav)/);
   return m ? m[1] : null;
 }
-let speaking = null;   // {name, env}
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+let speaking = null;   // { name, url, env, t: the moment heard, mix, last, stopped: when, or 0 }
 function paintSpeaking() {
   const now = current && !audio.paused ? personaOfUrl(current.url) : null;
   if (!now) {
-    if (speaking) {
-      for (const b of document.querySelectorAll(".pic")) if (b.voice && b.voice.draw && b.voice.name === speaking.name) b.voice.draw(b.voice.shape);
-      document.querySelectorAll(".pic.speaking").forEach(b => b.classList.remove("speaking"));
-      speaking = null;
-    }
+    if (speaking && !speaking.stopped) { speaking.stopped = performance.now(); showSpeaking(); ebb(speaking.stopped); }
     return;
   }
   if (!speaking || speaking.name !== now || speaking.url !== current.url) {
-    speaking = { name: now, url: current.url, env: null };
-    const me = speaking;
-    envelopeOf(current.url).then(e => { me.env = e; });
+    const same = speaking && speaking.name === now;
+    if (speaking && !same) { speaking.mix = 0; showSpeaking(0); }
+    const me = speaking = { name: now, url: current.url, env: null, mix: same ? speaking.mix : 0, last: performance.now() };
+    envelopeOf(me.url).then(e => { me.env = e; });
   }
-  const e = speaking.env;
-  const level = e ? e[Math.min(e.length - 1, Math.floor(audio.currentTime / 0.02))] || 0 : 0;
+  speaking.stopped = 0;
+  speaking.t = audio.currentTime;
+  showSpeaking(1);
+}
+// Stopped: what was heard last goes on outward while the whole of the voice comes back.
+function ebb(since) {
+  if (!speaking || speaking.stopped !== since) return;
+  if (!speaking.mix) { speaking = null; return; }
+  requestAnimationFrame(() => { if (speaking && speaking.stopped === since) { showSpeaking(-.6); ebb(since); } });
+}
+// `way`: whether what is heard comes in (above 0), goes out (below), or stays as it is.
+function showSpeaking(way = 0) {
+  const s = speaking, now = performance.now(), t = s.t + (s.stopped ? (now - s.stopped) / 1000 : 0);
+  s.mix = calm.matches ? 0 : Math.max(0, Math.min(1, s.mix + way * (now - s.last) / 300));
+  s.last = now;
+  // It takes 0.8 s across. Five moments together, or the dots flicker.
+  const heard = far => {
+    const k = Math.floor((t - far * .8) / .02);
+    let v = 0;
+    if (s.env) for (let d = -2; d <= 2; d++) if (k + d >= 0 && (k + d) * .02 <= s.t) v += s.env[k + d] || 0;
+    return Math.min(1, v / 5 * 1.3);
+  };
   for (const b of document.querySelectorAll(".pic")) {
-    if (!b.voice || b.voice.name !== now) continue;
-    if (!b.voice.draw) { b.classList.add("speaking"); continue; }
-    const sh = b.voice.shape;
-    if (!sh) continue;
-    // Each bar breathes with the loudness, the louder parts of the voice more.
-    const t = audio.currentTime * 6;
-    b.voice.draw(sh.map((v, k) => v * (0.55 + level * (0.7 + 0.3 * Math.sin(t + k * 0.7)))));
+    if (!b.voice || b.voice.name !== s.name) continue;
+    if (!b.voice.draw) b.classList.toggle("speaking", !s.stopped && way > 0);
+    else if (b.voice.shape) b.voice.draw(b.voice.shape, heard, s.mix);
   }
 }
 
@@ -5818,8 +5836,7 @@ function peopleTiles(box, all) {
     t.className = p.refused ? "tile refused" : "tile";
     if (!t.firstChild) t.innerHTML = `<span class="pic"></span><span class="t-name"></span><span class="t-when"></span>`;
     t.querySelector(".t-when").textContent = dayOf(p.changed);
-    // Too small for its letter in the list, where the name is beside it.
-    paintPortrait(t.querySelector(".pic"), p.name, p.image_url, p.voice_url, peopleLook.look !== "list");
+    paintPortrait(t.querySelector(".pic"), p.name, p.image_url, p.voice_url, peopleLook.look === "list");
     t.querySelector(".t-name").textContent = p.name;
     t.onclick = () => { location.hash = personPage(p.name); };
     // Heard without opening: the button on its picture, there while the hand is on it.
@@ -6104,7 +6121,7 @@ function paintMake() {
 function paintFace() {
   const p = person, hot = $("p-cands").querySelector(".cand:hover");
   const c = hot ? p.candidates.find(x => x.seed === +hot.dataset.seed) : casting(p) && wornBy(p);
-  paintPortrait($("p-avatar").querySelector(".pic"), p.name, p.image_url, c ? c.url : p.voice_url, true);
+  paintPortrait($("p-avatar").querySelector(".pic"), p.name, p.image_url, c ? c.url : p.voice_url);
 }
 // A line in a voice: the persona's own (`seed` null) or a candidate's. Resting on it plays it; one
 // not read yet is read when pressed. `words`: the line itself stands in it; without them, the look

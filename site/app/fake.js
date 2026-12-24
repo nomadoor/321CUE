@@ -119,7 +119,7 @@ if (!location.hash) location.hash = "#/";
   window.CUE = { reset, voicesOf, showing: () => false };
   // Only the script's own screen is here: the ways out of it say so instead.
   addEventListener("click", e => {
-    if (!e.target.closest("a, #to-settings, #export, #new-script, #new-folder, #scripts, #title-edit, #search-ico, #tv-empty, .redo")) return;
+    if (!e.target.closest("a, #to-settings, #export, #new-script, #new-folder, #scripts, #title-edit, #search-ico, #tv-empty, .redo") && !/(のページを開く|のペルソナを作る)$/.test((e.target.closest(".pk-free") || {}).textContent)) return;
     e.preventDefault(); e.stopImmediatePropagation();
     flash(NOT_HERE);
   }, true);

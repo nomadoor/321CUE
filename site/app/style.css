@@ -787,7 +787,7 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
 .t-when { display: none; }
 .tiles.list { grid-template-columns: 1fr; gap: 0; }
 .tiles.list .tile { flex-direction: row; gap: 12px; padding: 5px 12px 5px 8px; border-radius: 8px; }
-.tiles.list .pic { width: 32px; flex-shrink: 0; border-radius: 8px; }
+.tiles.list .pic { width: 32px; flex-shrink: 0; border-radius: 8px; font-size: 14px; font-weight: 500; }
 .tiles.list .tile .pic .ic { width: 18px; height: 18px; }
 .tiles.list .ftile .pic { background: none; }
 .tiles.list .t-name { -webkit-line-clamp: 1; text-align: left; }
