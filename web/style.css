@@ -10,6 +10,9 @@
    - No borders, rings, rule lines or shadows on the page: space and grounds separate things. Only what
      floats over the page has a faint shadow, because it covers what is under it.
    - Nothing that arrives late or changes may move what is already on the screen: its place is kept. */
+
+/* The icons, drawn elsewhere by their names. */
+#icons { position: absolute; }
 :root {
   --fg: #1a1a1a;
   --read: #3a3a3a;

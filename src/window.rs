@@ -94,8 +94,15 @@ mod view {
         let view = WebViewBuilder::new_with_web_context(web)
             .with_background_color(PAPER[dark as usize])
             .with_ipc_handler(move |r| i.ask(if r.body() == "stay" { Ask::Stay } else { Ask::Dark(r.body() == "dark") }))
-            // Only the app itself is shown here; any other address opens in the browser.
-            .with_navigation_handler(move |to| to.starts_with(&here) || { let _ = crate::desktop::browse(&to); false })
+            // Only the app itself is shown here; any other address opens in the browser. Not a file
+            // dropped on the window, nor another program's kind of address: those would be run.
+            .with_navigation_handler(move |to| {
+                let own = to.starts_with(&here);
+                if !own && ["http://", "https://"].iter().any(|s| to.starts_with(s)) {
+                    let _ = crate::desktop::browse(&to);
+                }
+                own
+            })
             .with_url(page)
             .build(&frame)?;
         #[cfg(target_os = "macos")]

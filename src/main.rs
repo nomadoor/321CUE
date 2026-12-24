@@ -276,6 +276,7 @@ async fn run(args: Args, window: Option<window::Handle>) -> anyhow::Result<()> {
     let app = Router::new()
         .route("/", get(index))
         .route("/app.js", get(app_js))
+        .route("/theme.js", get(theme_js))
         .route("/style.css", get(style_css))
         .route("/api/state", get(state))
         .route("/api/script", get(read_script).put(save_script))
@@ -400,6 +401,10 @@ const APP_JS: &str = concat!(
 
 async fn app_js() -> impl IntoResponse {
     ([(header::CONTENT_TYPE, "text/javascript; charset=utf-8"), (header::CACHE_CONTROL, "no-cache")], APP_JS)
+}
+/// Read before the page is drawn, so apart from the rest.
+async fn theme_js() -> impl IntoResponse {
+    ([(header::CONTENT_TYPE, "text/javascript; charset=utf-8"), (header::CACHE_CONTROL, "no-cache")], include_str!("../web/theme.js"))
 }
 async fn face(Path(file): Path<String>) -> Response {
     match persona::FACES.iter().find(|(n, _)| *n == file) {
@@ -1262,8 +1267,21 @@ fn from_here(headers: &axum::http::HeaderMap) -> bool {
 }
 
 async fn local_only(req: axum::extract::Request, next: axum::middleware::Next) -> Response {
-    if from_here(req.headers()) { next.run(req).await } else { fail(StatusCode::FORBIDDEN, "origin") }
+    let page = req.uri().path() == "/";
+    let mut r = if from_here(req.headers()) { next.run(req).await } else { fail(StatusCode::FORBIDDEN, "origin") };
+    let h = r.headers_mut();
+    for (k, v) in [("x-content-type-options", "nosniff"), ("cross-origin-resource-policy", "same-origin"), ("referrer-policy", "no-referrer")] {
+        h.insert(k, axum::http::HeaderValue::from_static(v));
+    }
+    // A picture or another file of a persona given by someone, opened by itself, runs nothing.
+    let policy = if page { PAGE_POLICY } else { "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; sandbox" };
+    h.insert(header::CONTENT_SECURITY_POLICY, axum::http::HeaderValue::from_static(policy));
+    r
 }
+
+/// What the page may run and load: its own files, and what it made itself. A script that got in by a
+/// name or a line of someone's file is not run.
+const PAGE_POLICY: &str = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
 /// MCP over Streamable HTTP: one JSON-RPC message (or a batch) in, the answer as JSON.
 async fn mcp_post(State(h): State<App>, Json(msg): Json<serde_json::Value>) -> Response {
