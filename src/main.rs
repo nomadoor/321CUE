@@ -216,7 +216,8 @@ fn main() -> std::process::ExitCode {
     };
     // Ends the child processes with it, and does not wait for a model still loading.
     rt.shutdown_timeout(Duration::from_secs(2));
-    let _still = update::no_more_moves();
+    // Never let go of: the thread above, if its time comes now, waits there instead of opening it twice.
+    std::mem::forget(update::no_more_moves());
     match r {
         Ok(again) => {
             if again { update::open_again() }
