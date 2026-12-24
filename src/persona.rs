@@ -18,9 +18,8 @@ pub const CANDIDATES: u64 = 4;
 pub fn valid_name(name: &str) -> bool {
     !name.trim().is_empty()
         && name.chars().count() <= 40
-        && !name.chars().any(|c| matches!(c, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|' | ' ' | '\u{3000}' | '\t'))
-        && name != "."
-        && name != ".."
+        && !name.ends_with('.')
+        && !name.chars().any(|c| c.is_control() || matches!(c, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|' | ' ' | '\u{3000}'))
 }
 
 #[derive(Serialize, Clone)]
@@ -99,8 +98,10 @@ pub struct ImageItem {
     pub builtin: bool,
 }
 
-fn plain_file(f: &str) -> bool {
-    !f.is_empty() && f != "." && f != ".." && !f.contains(['/', '\\'])
+/// The name of one file, and no way to another folder, drive or computer: what a file or a request
+/// names is opened only by this. On Windows merely looking for `\\server\x` tells that server who asks.
+pub fn plain_file(f: &str) -> bool {
+    !f.is_empty() && f != "." && f != ".." && !f.contains(['/', '\\', ':'])
 }
 
 pub struct Personas {
@@ -293,22 +294,22 @@ impl Personas {
         serde_json::from_slice::<Value>(&b).ok().filter(Value::is_object).with_context(|| format!("「{name}.json」の内容を読み取れません"))
     }
 
+    /// The file of the voice a persona names: one in this folder.
+    pub fn voice_of(&self, v: &Value) -> Option<PathBuf> {
+        v["ref_wav"].as_str().filter(|r| plain_file(r)).map(|r| self.dir.join(r))
+    }
+
     pub fn view(&self, name: &str) -> PersonaView {
         let v = read_json(&self.file(name));
-        let voice_url = v["ref_wav"].as_str().and_then(|r| {
-            let p = Path::new(r);
-            // Only files inside the persona folder can be served.
-            if p.is_absolute() {
-                None
-            } else {
-                let t = std::fs::metadata(self.dir.join(p))
-                    .and_then(|m| m.modified())
-                    .ok()
-                    .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
-                    .map(|d| d.as_millis())
-                    .unwrap_or(0);
-                Some(format!("/personas/{}?v={t}", in_url(r)))
-            }
+        let voice = self.voice_of(&v);
+        let voice_url = voice.as_ref().map(|p| {
+            let t = std::fs::metadata(p)
+                .and_then(|m| m.modified())
+                .ok()
+                .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                .map(|d| d.as_millis())
+                .unwrap_or(0);
+            format!("/personas/{}?v={t}", in_url(v["ref_wav"].as_str().unwrap_or_default()))
         });
         let candidates = self.candidates(name, &v);
         let making = self.busy.lock().unwrap().get(name).cloned().unwrap_or_default();
@@ -319,7 +320,7 @@ impl Personas {
             sample: v["sample"].as_str().unwrap_or(DEFAULT_SAMPLE).to_string(),
             chosen: if voice_url.is_some() { v["ref_from_candidate"].as_u64() } else { None },
             voice_file: if voice_url.is_some() { v["ref_file"].as_str().map(String::from) } else { None },
-            voice_seconds: v["ref_wav"].as_str().filter(|r| !Path::new(r).is_absolute()).and_then(|r| crate::backend::wav_file_seconds(&self.dir.join(r))),
+            voice_seconds: voice.and_then(|p| crate::backend::wav_file_seconds(&p)),
             voice_url,
             candidates,
             drawn_from: v["drawn_from"].as_str().map(String::from),
@@ -481,7 +482,7 @@ impl Personas {
         let mut v = self.own(name)?;
         let mut held: Vec<u64> = self.candidates(name, &v).iter().filter(|c| c.held && c.seed != seed).map(|c| c.seed).collect();
         self.note_models(name, &mut v);
-        let old = v["ref_wav"].as_str().and_then(|r| std::fs::read(self.dir.join(r)).ok()).filter(|old| *old != new);
+        let old = self.voice_of(&v).and_then(|p| std::fs::read(p).ok()).filter(|old| *old != new);
         if let Some(old) = old {
             let back = self.new_seed(name, seed % 10);
             std::fs::write(self.cand_dir(name).join(format!("{back}.wav")), &old)?;
@@ -703,12 +704,9 @@ impl Personas {
             bail!("名前が長すぎるため複製できません");
         }
         let mut v = self.own(name)?;
-        if let Some(r) = v["ref_wav"].as_str().map(String::from)
-            && !Path::new(&r).is_absolute()
-            && self.dir.join(&r).is_file()
-        {
+        if let Some(voice) = self.voice_of(&v).filter(|p| p.is_file()) {
             let to = format!("{new}.wav");
-            std::fs::copy(self.dir.join(&r), self.dir.join(&to))?;
+            std::fs::copy(voice, self.dir.join(&to))?;
             v["ref_wav"] = json!(to);
         }
         write_json(&self.file(&new), &v)?;
