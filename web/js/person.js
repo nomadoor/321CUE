@@ -919,6 +919,8 @@ async function renamePerson() {
   const left = r.left.length ? T`。${r.left.map(f => T`「${stemOf(f)}」`).join(LANG === "ja" ? "" : ", ")}は読み込めず、変更していません` : "";
   flash(T`「${old}」を「${name}」に変更しました${r.lines ? T`（台本${r.scripts}本の${r.lines}行も変更）` : ""}${left}`, left ? 8000 : undefined);
   location.hash = personPage(name);
+  // The steps of the open script have the old name, which is nobody's now.
+  if (r.lines) { await refresh(false).catch(console.error); undoStack.length = redoStack.length = 0; }
 }
 $("p-name").addEventListener("keydown", e => { if (!e.isComposing && e.key === "Enter") { e.preventDefault(); $("p-name").blur(); } if (e.key === "Escape") { $("p-name").textContent = person.name; $("p-name").blur(); } });
 $("p-name").addEventListener("blur", renamePerson);
