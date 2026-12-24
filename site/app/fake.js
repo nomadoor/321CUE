@@ -27,7 +27,7 @@ else if (!location.hash) location.hash = "#/";
     ({ name, has_voice: true, voice_url: "", image_url: "", color: COLOR[name], voice_caption: "", refused: null, changed: "" }));
   // The one a voice is made for: only the voices made beforehand are here, whatever else is written.
   let cast, tried;
-  const own = `/api/personas/${encodeURIComponent(CASTING.name)}`, clip = (seed, k) => `voices/7${seed % 10}${k}.mp3`;
+  const own = `/api/personas/${encodeURIComponent(CASTING.name)}`, clip = (seed, k) => `voices/8${seed % 10}${k}.mp3`;
   const casting = () => ({ name: CASTING.name, voice_caption: "", sample: CASTING.sample, voice_url: null, chosen: null, voice_file: null, voice_seconds: null, candidates: [], drawn_from: null, drawn_model: null,
     generating: 0, making: [], error: null, model: CASTING.model, cast_model: CASTING.model, image: null, image_url: null, color: 6, params: {}, free: [], changed: null, used: [] });
   const persons = () => FIG === "voice" ? [{ ...people[0], name: cast.name, has_voice: !!cast.voice_url, voice_url: cast.voice_url, color: cast.color }] : people;

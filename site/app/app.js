@@ -7674,27 +7674,29 @@ document.addEventListener("mouseleave", hideTip);
 // One over the sample script at the very first start, one on the persona pages when they are first come to.
 // Each step asks for one thing, done on the page itself, and goes on when it is done. One that cannot
 // be done now is passed over.
-let guideAt = -1, guideFrom = null, guideRow = null, guideHeard = false, guideChose = false;
+// guideHalf: the first of a step's two parts is done.
+let guideAt = -1, guideFrom = null, guideRow = null, guideHalf = false, guideChose = false;
 const spoken = () => rows.map(r => ({ r, p: parseRaw(readRow(r)) })).filter(x => x.p.kind === "dialogue");
 const wordsOf = x => plainWords(x.p.body).trim();
 const guideNow = xs => ({
   words: new Set(xs.map(wordsOf)), count: xs.length, written: xs.filter(wordsOf).length,
   who: xs.map(x => x.p.speaker).join("|"), line: xs.map(x => x.p.acting || "").join("|"),
   part: xs.map(x => pieces(x.p.body).filter(q => q.t === "range").map(q => q.acting).join()).join("|"),
+  fillers: xs.flatMap(x => pieces(x.p.body)).filter(q => q.t === "point").length,
+  gaps: layoutTimeline().map(x => [x.gap, x.at]).join(),
 });
 const guideDid = what => guideNow(spoken())[what] !== guideFrom[what];
 const rewritten = () => spoken().find(x => wordsOf(x) && !guideFrom.words.has(wordsOf(x)));
-const guideTakes = () => { const l = guideRow && lineState(rows.indexOf(guideRow)); return l && l.takes.some(Boolean); };
+const guideTakes = (row = guideRow) => { const l = row && lineState(rows.indexOf(row)); return l && l.takes.some(Boolean); };
+// The hand has stopped writing.
+const rested = () => performance.now() - guideStill > 1500;
 const asking = () => selbar.classList.contains("asking") || !$("pop").hidden;
 // Clear of the window that opens under what is pressed.
 const besideWindow = () => (asking() ? "above" : "below");
 const GUIDE = [
   { at: () => $("tl-play"), side: "above", pass: () => !layoutTimeline().some(x => x.url),
-    say: () => scene ? "読みあげています。" : "まず、全部を聴いてみましょう。ここを押してください。",
-    done: () => { if (scene) guideHeard = true; return guideHeard && !scene; } },
-  { at: () => guideRow.el.querySelector(".side"), align: "right", pass: () => !guideTakes(),
-    say: () => "1行だけ聴くこともできます。太い数字に、カーソルをのせてください。",
-    done: () => { const on = !scene && current && !audio.paused; if (on) guideHeard = true; return guideHeard && !on; } },
+    say: () => scene ? "再生しています。下のタイムラインには、声が話す順に並んでいます。" : "まず、全部を聴いてみましょう。ここを押してください。",
+    done: () => { if (scene) guideHalf = true; return guideHalf && !scene; } },
   { typed: true, at: () => guideRow.el.querySelector(".text"),
     say: () => rewritten() && !state.auto ? `声を作りましょう。${state.health.loaded ? "" : "最初の1回だけ、約2GBをダウンロードします。"}` : "このセリフを押して、好きな言葉に書きかえてください。",
     act: () => (rewritten() && !state.auto ? ["声を作る", async () => { for (const r of rows) commitRow(r); await saving; await api("POST", "/api/auto", { on: true }); }] : null),
@@ -7709,14 +7711,20 @@ const GUIDE = [
     say: () => guideDid("part") ? "付きました。ほかの場所を押すと、一覧が閉じます。" : asking() ? "言い方を選んでください。"
       : selbar.hidden ? "一部だけ変えることもできます。お手本のように、押したまま文字をなぞってください。" : "上に出た「演技」を押してください。",
     done: () => selbar.hidden && guideDid("part") },
-  { typed: true, at: () => (rows[focusedIndex()] || guideRow).el.querySelector(".text"),
-    say: () => spoken().length > guideFrom.count ? "続きのセリフを書いてください。" : "行を足しましょう。セリフの終わりで Enter を押してください。",
-    done: () => spoken().filter(wordsOf).length > guideFrom.written },
-  { at: () => guideRow.el.querySelector(".side"), align: "right", prep: true, press: ".cell.ready", pass: () => !state.auto && !guideTakes(),
-    say: () => guideTakes() ? "声ができました。聴きくらべて、気に入った数字を押してください。"
+  { typed: true, at: () => (rows[focusedIndex()] || (asking() && selTarget ? selTarget.row : guideRow)).el.querySelector(".text"), side: besideWindow,
+    say: () => asking() ? "入れたいものを選んでください。" : guideHalf ? "セリフの終わりに出る「＋」を押すと、ため息や笑いなどのフィラーを入れられます。"
+      : spoken().length > guideFrom.count ? "続きのセリフを書いてください。" : "行を足しましょう。セリフの終わりで Enter を押してください。",
+    done: () => { if (rested() && spoken().filter(wordsOf).length > guideFrom.written) guideHalf = true; return !asking() && guideDid("fillers"); } },
+  // With no voice asked for, a line that came with one is there to be heard.
+  { at: () => guideRow.el.querySelector(".side"), align: "right", prep: true, press: ".cell.ready",
+    pass: () => { if (!state.auto && !guideTakes()) guideRow = rows.find(guideTakes) || guideRow; return !state.auto && !guideTakes(); },
+    say: () => guideTakes() ? `${state.auto ? "声ができました。" : ""}数字にカーソルをのせると、その声を聴けます。気に入った数字を押してください。`
       : (lineState(rows.indexOf(guideRow)) || {}).error ? "声を作れませんでした。" : "声を作っています。",
     done: () => guideChose },
-  { at: () => $("export"), align: "right", say: () => "これで、ひととおりです。音声にするときは、ここから書き出します。新しい声は、左の「ペルソナ」で作れます。録音した声をまねることもできます。" },
+  { at: () => clipEls.get(`l${guideRow.id}`), side: "above",
+    say: () => "この行の声は、タイムラインではここにあります。左右にドラッグすると、前のセリフとの間を変えられます。",
+    done: () => guideDid("gaps") },
+  { at: () => $("export"), align: "right", say: () => "ガイドはここまでです。できあがった音声は、「書き出し」からファイルに保存できます。新しい声を作るときは、左の「ペルソナ」を開いてください。" },
 ];
 const onPersonas = () => /^#\/(people|person\/)/.test(location.hash);
 const hasVoices = () => person && (person.generating > 0 || person.candidates.some(c => c.seed !== person.chosen));
@@ -7777,7 +7785,7 @@ function stepGuide(n) {
   while (steps[n].pass && steps[n].pass()) n++;
   guideAt = n;
   guideFrom = steps === GUIDE ? guideNow(spoken()) : { caption: $("p-caption").value, voice: person && person.voice_url };
-  guideHeard = guideChose = false;
+  guideHalf = guideChose = false;
 }
 // How letters are chosen, shown on the line itself: a hand goes over a few of them, again and again,
 // until the reader's own does.
@@ -7831,7 +7839,7 @@ function followGuide(t) {
   const text = currentText();
   if (text !== guideText) { guideText = text; guideStill = t; }
   const s = steps[guideAt];
-  if (steps === GUIDE && s.done && s.done() && (!s.typed || t - guideStill > 1500)) stepGuide(guideAt + 1);
+  if (steps === GUIDE && s.done && s.done() && (!s.typed || rested())) stepGuide(guideAt + 1);
   paintGuide();
   showDrag(t);
   // Its name and its place for acting are there to be pressed, though the hand is not on the line.

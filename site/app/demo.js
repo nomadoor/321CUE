@@ -2,7 +2,7 @@
 "use strict";
 {
   // The voices here are files of the site's own: whose they are is told by their names.
-  personaOfUrl = url => /^voices\/7/.test(url || "") ? CASTING.name : null;
+  personaOfUrl = url => /^voices\/8/.test(url || "") ? CASTING.name : null;
   // The persona's face follows the voice under the hand: the drawn one too.
   $("p-cands").querySelector = function (s) { return Element.prototype.querySelector.call(this, on ? s.replace(":hover", ".demo-over") : s); };
   const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -217,7 +217,7 @@
       await press($("p-caption"), .3, .4);
       $("p-caption").focus();
       await rest(300);
-      await type(CASTING.caption, 55);
+      await type(CASTING.caption, 70);
       await rest(500);
       say("声の候補が4つできる");
       await press($("p-make"));
@@ -235,10 +235,10 @@
       await until(() => current && current.say === 2, 12000);
       await until(() => !heard(), 6000);
       await rest(400);
-      say("この人の声に決める");
-      await press($("p-take"));
-      await until(() => $("p-cast").hidden);
-      await rest(900);
+      // Not pressed: the page would change to the persona's own, away from what was just shown.
+      say("決めるときは「店長の声にする」を押す");
+      await glide(spot($("p-take"), .5, .6));
+      await rest(1500);
     },
   };
 
