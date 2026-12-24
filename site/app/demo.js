@@ -2,7 +2,7 @@
 "use strict";
 {
   // The voices here are files of the site's own: whose they are is told by their names.
-  personaOfUrl = url => /^voices\/5/.test(url || "") ? CASTING.name : null;
+  personaOfUrl = url => /^voices\/6/.test(url || "") ? CASTING.name : null;
   // The persona's face follows the voice under the hand: the drawn one too.
   $("p-cands").querySelector = function (s) { return Element.prototype.querySelector.call(this, on ? s.replace(":hover", ".demo-over") : s); };
   const wait = ms => new Promise(r => setTimeout(r, ms));
