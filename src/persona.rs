@@ -118,10 +118,7 @@ fn read_json(p: &Path) -> Value {
 }
 
 fn write_json(p: &Path, v: &Value) -> Result<()> {
-    let tmp = p.with_extension("json.tmp");
-    std::fs::write(&tmp, serde_json::to_string_pretty(v)? + "\n")?;
-    std::fs::rename(tmp, p)?;
-    Ok(())
+    crate::engine::write_atomic(p, (serde_json::to_string_pretty(v)? + "\n").as_bytes())
 }
 
 /// A name as a part of an address: what would end it or be read as something else is escaped.
@@ -499,9 +496,7 @@ impl Personas {
             }
         }
         let dst = format!("{name}.wav");
-        let tmp = self.dir.join(format!("{dst}.tmp"));
-        std::fs::write(&tmp, &new)?;
-        std::fs::rename(tmp, self.dir.join(&dst))?;
+        crate::engine::write_atomic(&self.dir.join(&dst), &new)?;
         v["ref_wav"] = json!(dst);
         v["ref_from_candidate"] = json!(seed);
         v["ref_file"] = v["voices"][seed.to_string()].clone();

@@ -69,6 +69,12 @@ foldVideo(localStorage.getItem("cue.vidFolded") === "1");
     dropOnTimeline(e);
   });
 }
+// A file let go anywhere else is not opened in the page's place.
+for (const t of ["dragover", "drop"]) addEventListener(t, e => {
+  if (e.defaultPrevented || !e.dataTransfer.types.includes("Files")) return;
+  e.preventDefault();
+  e.dataTransfer.dropEffect = "none";
+});
 $("tv-swap").onclick = pickVideo;
 $("tv-drop").onclick = () => { $("tl-video").classList.remove("big"); api("DELETE", "/api/video"); };
 $("tv-big").onclick = () => $("tl-video").classList.add("big");
