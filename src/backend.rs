@@ -72,8 +72,9 @@ pub struct Param {
     pub default: f64,
 }
 
-/// How slow and how fast a line can be spoken, times the usual.
-pub const SPEED: (f64, f64) = (0.5, 2.0);
+/// How slow and how fast a line can be spoken, times the usual. Irodori leaves the end of a line
+/// out when it is faster (5 lines of 24 at 1.3, most at 1.6), and adds sounds of its own when slower.
+pub const SPEED: (f64, f64) = (0.7, 1.2);
 
 /// What Irodori-TTS-Server takes per request (its README, "Common irodori options", and `speed`).
 /// The MeanFlow release and DeNA's distilled ones (`…-PDD-4step`, run by tools/irodori_server.py)

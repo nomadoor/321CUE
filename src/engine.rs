@@ -2310,7 +2310,7 @@ mod model_tests {
     #[tokio::test]
     async fn a_line_spoken_faster_is_made_again_alone_and_finds_its_take_again() {
         let (dir, e) = setup("speed", 1);
-        std::fs::write(dir.join("personas/A.json"), r#"{"params":{"speed":1.2}}"#).unwrap();
+        std::fs::write(dir.join("personas/A.json"), r#"{"params":{"speed":0.9}}"#).unwrap();
         e.refresh_health().await;
         let keys = || e.state().lines.iter().map(|l| l.key.clone().unwrap()).collect::<Vec<_>>();
         let sent = || { let mut g = e.inner.lock().unwrap(); e.request_for(&mut g, &script::parse("@A こんにちは")[0], 0).unwrap().0.params };
@@ -2318,16 +2318,16 @@ mod model_tests {
         let take = Some(format!("{}/1", was[0]));
         e.adopt(0, take.clone()).unwrap();
         let undo = e.state().timeline;
-        e.set_line_speed(0, Some(1.05)).unwrap();
+        e.set_line_speed(0, Some(1.1)).unwrap();
         let now = keys();
         assert!(now[0] != was[0] && now[1..] == was[1..], "that line alone");
-        assert_eq!(sent(), json!({ "speed": 1.26 }), "times the persona's own");
+        assert_eq!(sent(), json!({ "speed": 0.99 }), "times the persona's own");
         let line = || e.state().timeline.lines[0].clone();
         assert_eq!((line().take, line().old), (None, take.clone()));
         e.set_line_speed(0, Some(1.0)).unwrap();
         assert_eq!((keys(), line().take, line().speed), (was.clone(), take.clone(), None));
         e.set_line_speed(0, Some(9.0)).unwrap();
-        assert_eq!(line().speed, Some((backend::SPEED.1 / 1.2 * 100.0).round() / 100.0), "no faster than a model goes");
+        assert_eq!(line().speed, Some((backend::SPEED.1 / 0.9 * 100.0).round() / 100.0), "no faster than a model goes");
         assert!(sent()["speed"].as_f64().unwrap() <= backend::SPEED.1);
         e.set_timeline(undo).unwrap();
         assert_eq!((keys(), line().take), (was, take));
