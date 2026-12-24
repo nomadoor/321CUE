@@ -466,7 +466,7 @@ async function candidatePicker(box, want, cap, onPick, onRemove, current, extra 
   const ask = async () => {
     const q = typed().q;
     const my = ++seq;
-    asked = q;
+    if (!q || (extra.onFree && /^[=＝]/.test(q))) asked = q;
     if (!q) { found = []; hot = -1; showFound(); paintHot(); return; }
     // =よみ: the words' reading, not an acting.
     if (extra.onFree && /^[=＝]/.test(q)) {
@@ -479,6 +479,8 @@ async function candidatePicker(box, want, cap, onPick, onRemove, current, extra 
     const x = await r.json();
     soon = !!x.status && x.status.state === "loading";
     found = x.items.map(c => [c, item(c)]);
+    // What is shown is now of these words, not before.
+    asked = q;
     hot = 0;
     showFound();
     paintHot();
@@ -499,7 +501,8 @@ async function candidatePicker(box, want, cap, onPick, onRemove, current, extra 
     if (!full) return;
     if (extra.onFree && /^[=＝]/.test(full)) { extra.onFree(full); return; }
     if (q !== asked) await ask();
-    const x = choices()[Math.max(0, hot)];
+    if (inp.value.trim() !== full || !inp.isConnected) return;
+    const x = q === asked && choices()[Math.max(0, hot)];
     if (x) pick(x[0]); else if (extra.onFree) freeIn(full);
   };
   const closers = /[ 　\]」］]/g;
@@ -519,7 +522,7 @@ async function candidatePicker(box, want, cap, onPick, onRemove, current, extra 
     if (e.key === "Escape") { e.preventDefault(); if (extra.onCancel) extra.onCancel(); else backToLine(); return; }
     // Backspace with nothing typed: going back past where the window was asked for.
     if (e.key === "Backspace" && !inp.value && extra.onBack) { e.preventDefault(); extra.onBack(); return; }
-    if (e.key === "Enter" && extra.onFree && inp.value.trim() && !arrowed) { e.preventDefault(); take(); return; }
+    if (e.key === "Enter" && inp.value.trim() && !arrowed) { e.preventDefault(); take(); return; }
     if (!n) return;
     // Two columns: up and down go a row, left and right one entry.
     const step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 2, ArrowUp: -2 }[e.key];

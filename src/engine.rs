@@ -1693,16 +1693,17 @@ impl Engine {
         let mut lines = 0;
         let mut end: Option<f64> = None;
         let tl = st.timeline.clone();
+        // A line with nothing to say makes no voice, so it is not missing either.
+        let spoken = |l: &&LineView| l.line.kind == Kind::Dialogue && !script::plain_words(&l.line.body).is_empty();
         // A lane's level as a factor; a muted lane, or one not soloed while another is, is silent.
-        // One left soloed on a lane that is gone does not count.
-        let here: HashSet<String> = st.lines.iter().filter(|l| l.line.kind == Kind::Dialogue).filter_map(|l| l.line.speaker.as_ref().map(|s| format!("@{s}"))).chain(tl.sounds.iter().map(|s| format!("s{}", s.lane))).collect();
+        // One left soloed on a lane no longer on the timeline does not count.
+        let mut here: HashSet<String> = (0..tl.sounds.iter().map(|s| s.lane + 1).max().unwrap_or(0)).map(|k| format!("s{k}")).collect();
+        here.extend(st.lines.iter().filter(spoken).filter_map(|l| l.line.speaker.as_ref().map(|s| format!("@{s}"))));
         let solo = tl.lanes.iter().any(|(k, l)| l.solo && here.contains(k));
         let level = |key: &str| {
             let l = tl.lanes.get(key).cloned().unwrap_or_default();
             if l.mute || (solo && !l.solo) { 0.0 } else { db(l.gain) }
         };
-        // A line with nothing to say makes no voice, so it is not missing either.
-        let spoken = |l: &&LineView| l.line.kind == Kind::Dialogue && !script::plain_words(&l.line.body).is_empty();
         for l in st.lines.iter().filter(spoken) {
             lines += 1;
             let start = match l.at {

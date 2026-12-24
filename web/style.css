@@ -727,6 +727,8 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
 .card { background: var(--side); border-radius: 12px; padding: 18px 20px 14px; display: flex; flex-direction: column; min-height: 160px; text-align: left; }
 :is(.h-actions .big, .card) { transition: background 120ms; }
 :is(.h-actions .big, .card):hover { background: var(--seg); }
+/* Pressed as one thing, whatever in it is written anew meanwhile. */
+.card > * { pointer-events: none; }
 .card .c-title { font-size: 15px; font-weight: 700; margin-bottom: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .card .c-line { font-size: 12px; line-height: 22px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .card .c-line span { color: var(--sub); margin-right: 6px; }

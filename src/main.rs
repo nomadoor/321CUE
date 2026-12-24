@@ -440,8 +440,9 @@ async fn save_script(State(h): State<App>, Json(b): Json<SaveBody>) -> Response 
     let e2 = e.clone();
     // Another script was opened (by an agent, in another tab) while a line was being written in the
     // one before: the line goes into its own file, never into the script open now.
-    if let Some(p) = b.path.filter(|p| p != e.script_path()) {
-        let known = p.starts_with(h.set.root()) && p.extension().is_some_and(|x| x == "txt") && engine::read_script(&p).is_ok_and(|t| engine::version_of(&t) == b.base);
+    // (No file there any more: the open script had that name, and was renamed.)
+    if let Some(p) = b.path.filter(|p| p != e.script_path() && p.exists()) {
+        let known = p.starts_with(h.set.root()) && !p.components().any(|c| c == std::path::Component::ParentDir) && p.extension().is_some_and(|x| x == "txt") && engine::read_script(&p).is_ok_and(|t| engine::version_of(&t) == b.base);
         if !known {
             return fail(StatusCode::CONFLICT, "台本がほかで書き換えられました");
         }
