@@ -4,7 +4,8 @@ import assert from "node:assert";
 import { readFileSync } from "node:fs";
 const page = readFileSync(new URL("../web/js/person.js", import.meta.url), "utf8");
 const part = page.slice(page.indexOf("const VOICE_WORDS"), page.indexOf("// ^ tools/voice_words_check.mjs"));
-const [press, within] = new Function(part + "; return [pressVoiceWord, voiceWordsIn];")();
+const read = lang => new Function("LANG", part + "; return [pressVoiceWord, voiceWordsIn];")(lang);
+const [press, within] = read("ja"), [pressEn, withinEn] = read("en");
 const all = (text, ...presses) => presses.reduce((t, p) => press(t, ...p.split(" ")), text);
 // In any order pressed, written in the order of their weight.
 assert.equal(all("", "質感 澄んだ", "高さ 高い", "性別 女性", "響き 明るい", "年齢 若い"), "若い女性、高い声、明るい響き、澄んだ声");
@@ -28,3 +29,13 @@ assert.deepEqual([...within("若い女性、高い声、澄んだ声")].filter(x
 assert.deepEqual([...within("二十代前半の女性の声。")], ["性別 女性"]);
 assert.equal(all("元気な少年の声。", "性別 女性"), "元気な少女の声。");
 assert.deepEqual([...within("元気な少年の声。")], ["性別 男性"]);
+// The same in English.
+const allEn = (text, ...presses) => presses.reduce((t, p) => pressEn(t, ...p.split(/ (.*)/)), text);
+assert.equal(allEn("", "Texture Slightly strained", "Pitch Low-to-mid", "Gender Woman", "Resonance Bright", "Age Young"), "young woman, low-to-mid pitch, bright resonance, slightly strained texture");
+assert.equal(allEn("young woman, high pitch", "Gender Man", "Pitch Low", "Age Child"), "boy, low pitch");
+assert.equal(allEn("young woman, high pitch, clear texture", "Gender Woman", "Age Young", "Texture Clear", "Pitch High"), "");
+assert.equal(allEn("", "Gender Androgynous", "Age Adult"), "androgynous adult voice");
+assert.equal(allEn("A bright, lively voice.", "Pitch High"), "A bright, lively voice. high pitch");
+assert.equal(allEn("A bright, lively voice.", "Pitch High", "Pitch High"), "A bright, lively voice.");
+assert.equal(allEn("A woman in her twenties.", "Gender Man"), "A man in her twenties.");
+assert.deepEqual([...withinEn("young woman, high pitch, clear texture")], ["Gender Woman", "Age Young", "Pitch High", "Texture Clear"]);

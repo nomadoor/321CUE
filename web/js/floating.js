@@ -86,7 +86,7 @@ function pickKind(i, from) {
     const search = el("label", "pk-search");
     search.innerHTML = svg("search");
     const inp = el("input");
-    inp.placeholder = "名前";
+    inp.placeholder = T`名前`;
     search.appendChild(inp);
     const top = el("div", "pk-top");
     top.appendChild(search);
@@ -98,8 +98,8 @@ function pickKind(i, from) {
     if (same.length > 1) {
       const scope = el("div", "pk-scope");
       scope.setAttribute("role", "group");
-      scope.setAttribute("aria-label", "変更する範囲");
-      const bs = ["この行だけ", `${p.speaker}の${same.length}行すべて`].map((t, k) => {
+      scope.setAttribute("aria-label", T`変更する範囲`);
+      const bs = [T`この行だけ`, T`${p.speaker}の${same.length}行すべて`].map((t, k) => {
         const b = el("button", "", t);
         b.onmousedown = e => e.preventDefault();
         b.onclick = () => { all = !!k; paint(); fill(); };
@@ -155,7 +155,7 @@ function pickKind(i, from) {
       bodyEl.textContent = "";
       items = [];
       const shown = names.filter(n => !q || n.includes(q));
-      const g = shown.length ? section("話す人") : null;
+      const g = shown.length ? section(T`話す人`) : null;
       let cur = -1;
       for (const n of shown) {
         const per = persona(n);
@@ -164,16 +164,16 @@ function pickKind(i, from) {
         item(g, n, () => { hidePop(); setKind(i, "dialogue", n, from, all && linesOf(p.speaker)); }, { avatar: n, cur: isCur, play: per ? per.voice_url || null : null });
       }
       if (q && !names.includes(q)) {
-        const f = item(bodyEl, `「${q}」を新規作成`, () => make(q));
+        const f = item(bodyEl, T`「${q}」を新規作成`, () => make(q));
         f.classList.add("pk-free");
       }
       if (!q && !all) {
-        const k = section("その他");
-        item(k, "場面", () => { hidePop(); setKind(i, "heading", undefined, from); }, { mark: "#", cur: p.kind === "heading" });
-        item(k, "メモ", () => { hidePop(); setKind(i, "memo", undefined, from); }, { mark: "//", cur: p.kind === "memo" });
+        const k = section(T`その他`);
+        item(k, T`場面`, () => { hidePop(); setKind(i, "heading", undefined, from); }, { mark: "#", cur: p.kind === "heading" });
+        item(k, T`メモ`, () => { hidePop(); setKind(i, "memo", undefined, from); }, { mark: "//", cur: p.kind === "memo" });
         if (p.kind === "dialogue" && p.speaker) {
           const has = !!persona(p.speaker);
-          const f = item(bodyEl, has ? `${p.speaker}のページを開く` : `「${p.speaker}」のペルソナを作る`, async () => {
+          const f = item(bodyEl, has ? T`${p.speaker}のページを開く` : T`「${p.speaker}」のペルソナを作る`, async () => {
             if (!has) { await make(p.speaker); }
             hidePop();
             location.hash = personPage(p.speaker);

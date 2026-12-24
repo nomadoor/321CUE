@@ -67,7 +67,7 @@ const unsaved = () => rows.some((r, i) => r.raw.trim() && !sameLine(i));
 function paintTimeline() {
   // Nothing is drawn over what is in the hand; it is all drawn when the hand lets go.
   if (!state || $("view-script").hidden || holding || (timelineKey && unsaved())) return;
-  const items = layoutTimeline(), T = TL(), sc = $("tl-scroll");
+  const items = layoutTimeline(), tl = TL(), sc = $("tl-scroll");
   const scenes = [];
   let heading = null;
   rows.forEach((row, i) => {
@@ -76,21 +76,21 @@ function paintTimeline() {
     const it = heading !== null && items.find(x => x.i === i);
     if (it) { scenes.push([it.key, heading]); heading = null; }
   });
-  const key = JSON.stringify([items, scenes, state.personas, T.sounds, T.lanes, T.lines.map(l => l.gain || 0), [...tlSel], sc.clientWidth, PPS, isDark()]);
+  const key = JSON.stringify([items, scenes, state.personas, tl.sounds, tl.lanes, tl.lines.map(l => l.gain || 0), [...tlSel], sc.clientWidth, PPS, isDark()]);
   if (key === timelineKey) { paintPlayhead(); paintZoomBar(); return; }
   timelineKey = key;
   tlItems = items;
-  const total = Math.max(0, ...items.map(x => x.end), ...T.sounds.map(s => s.start + s.len));
+  const total = Math.max(0, ...items.map(x => x.end), ...tl.sounds.map(s => s.start + s.len));
   $("tl-total").textContent = `/ ${fmt(total)}`;
   // The speakers' lanes, then the sounds' lanes, as many as are used. A sound dropped under them
   // makes the next one.
-  const nSound = Math.max(0, ...T.sounds.map(s => s.lane + 1));
+  const nSound = Math.max(0, ...tl.sounds.map(s => s.lane + 1));
   tlLanes = [
     ...[...new Set(items.map(x => x.speaker))].map(s => ({ key: `@${s}`, name: s, speaker: s })),
-    ...Array.from({ length: nSound }, (_, k) => ({ key: `s${k}`, name: `音${k + 1}`, sound: k })),
+    ...Array.from({ length: nSound }, (_, k) => ({ key: `s${k}`, name: T`音${k + 1}`, sound: k })),
   ];
   // Only when they change: a level may be being typed in one.
-  redrawn($("tl-names"), [tlLanes, T.lanes, state.personas, isDark()], () => tlLanes.map(laneName));
+  redrawn($("tl-names"), [tlLanes, tl.lanes, state.personas, isDark()], () => tlLanes.map(laneName));
   const cv = $("tl-canvas");
   cv.style.width = `${Math.max(sc.clientWidth - parseFloat(getComputedStyle(cv).marginLeft), (total + 4) * PPS)}px`;
   cv.style.height = `${LANE_TOP + (tlLanes.length + 1) * LANE_H}px`;
@@ -135,7 +135,7 @@ function paintClips(scenes) {
     c.style.color = fg;
     c.lastChild.textContent = it.body;
     // Said only when something is off.
-    c.title = it.overlap ? "前のセリフと重なっています" : it.url ? "" : "音声がまだないため、長さは目安です";
+    c.title = it.overlap ? T`前のセリフと重なっています` : it.url ? "" : T`音声がまだないため、長さは目安です`;
     c.wave = it.url && { url: it.url, from: 0, len: it.dur, gain: lineGainOf(it), ink: it.overlap ? ink("--orange") : fg };
     putClip(c, it.start * PPS, Math.max(14, it.dur * PPS - 2), laneY(`@${it.speaker}`));
   }
@@ -287,9 +287,9 @@ function laneName(ln) {
   else { const av = el("span", "av"); av.appendChild(icon("vol")); d.appendChild(av); }
   d.appendChild(el("span", "lane-n", ln.name));
   d.appendChild(laneLevelField(ln.key));
-  for (const [k, label, title] of [["mute", "M", "消音"], ["solo", "S", "このトラックだけ再生"]]) {
+  for (const [k, label, title] of [["mute", "M", T`消音`], ["solo", "S", T`このトラックだけ再生`]]) {
     const b = el("button", "lane-b" + (l[k] ? " on" : ""), label);
-    b.dataset.tip = `${title}：${l[k] ? "オン" : "オフ"}`;
+    b.dataset.tip = T`${title}：${l[k] ? T`オン` : T`オフ`}`;
     b.setAttribute("role", "switch");
     b.setAttribute("aria-checked", l[k] ? "true" : "false");
     b.onclick = e => { e.stopPropagation(); setLane(ln.key, { [k]: !l[k] }); };
@@ -307,7 +307,7 @@ function laneLevelField(key) {
   const f = numField({ k: key, value: g, min: LV_MIN, max: LV_MAX, step: 0.1, dec: 1, unit: "" }, v => f.classList.toggle("set", Math.abs(v) > 1e-6), v => setLane(key, { gain: v }));
   f.classList.add("lane-v");
   f.classList.toggle("set", Math.abs(g) > 1e-6);
-  f.dataset.tip = "このトラックの音量 dB";
+  f.dataset.tip = T`このトラックの音量 dB`;
   f.addEventListener("dblclick", e => { e.stopPropagation(); if (g) setLane(key, { gain: 0 }); });
   return f;
 }
@@ -317,9 +317,9 @@ function laneLevelField(key) {
 // sideways, Shift finer, pressed to type, double-clicked back to 0dB). Greyed while nothing is chosen.
 // Several chosen take the same level.
 function chosenClips() {
-  const T = TL();
+  const tl = TL();
   const lines = tlItems.filter(x => tlSel.has(x.key) && x.dialogue !== null);
-  const sounds = T.sounds.filter(s => tlSel.has(`s${s.id}`));
+  const sounds = tl.sounds.filter(s => tlSel.has(`s${s.id}`));
   return { lines, sounds };
 }
 function paintSelTools() {
@@ -329,10 +329,10 @@ function paintSelTools() {
   pin.toggleAttribute("aria-disabled", !lines.length);
   pin.classList.toggle("on", fixed);
   pin.setAttribute("aria-pressed", fixed ? "true" : "false");
-  pin.dataset.tip = !lines.length ? "位置を固定 · セリフを選ぶと使えます" : fixed ? "固定を解除 (P)" : "位置を固定 (P)";
+  pin.dataset.tip = !lines.length ? T`位置を固定 · セリフを選ぶと使えます` : fixed ? T`固定を解除 (P)` : T`位置を固定 (P)`;
   const b = $("tl-trash");
   b.toggleAttribute("aria-disabled", !lines.length && !sounds.length);
-  b.dataset.tip = lines.length || sounds.length ? "選択中のクリップを削除 (Del)" : "削除 · クリップを選ぶと使えます";
+  b.dataset.tip = lines.length || sounds.length ? T`選択中のクリップを削除 (Del)` : T`削除 · クリップを選ぶと使えます`;
   const gains = [...lines.map(lineGainOf), ...sounds.map(s => s.gain || 0)];
   // Only when it changes: a level may be being typed in it.
   redrawn($("tl-vol"), [lines.map(x => [x.key, x.dialogue]), sounds.map(s => s.id), gains], () => levelSeat(lines, sounds, gains));
@@ -350,7 +350,7 @@ function levelSeat(lines, sounds, gains) {
   });
   const f = numField({ k: "vol", value: g0, min: LV_MIN, max: LV_MAX, step: 0.1, dec: 1, unit: "dB", off: none }, live, commit);
   if (!none && !same) f.querySelector(".fld-v").textContent = "—";
-  f.dataset.tip = none ? "音量 · クリップを選ぶと使えます" : "選択中のクリップの音量 · 左右にドラッグで変更（Shift で微調整）、クリックで入力、ダブルクリックで 0dB";
+  f.dataset.tip = none ? T`音量 · クリップを選ぶと使えます` : T`選択中のクリップの音量 · 左右にドラッグで変更（Shift で微調整）、クリックで入力、ダブルクリックで 0dB`;
   // Back to 0dB as a lane's level is: a double-click on the figure, not a button of its own.
   f.addEventListener("dblclick", e => { e.stopPropagation(); if (!none && gains.some(g => Math.abs(g) > 1e-6)) commit(0); });
   return [icon("vol"), f];
@@ -443,7 +443,7 @@ function dragClip(e, it, c) {
       start = Math.max(0, Math.round(s * 100) / 100);
       placeClips(layoutTimeline(swap ? null : over()), swap ? { key: it.key, start } : null);
       showGap(!swap && !held);
-      badge(swap || held ? ev : null, swap ? "前と入れ替える" : `${fmt(start)} に固定`);
+      badge(swap || held ? ev : null, swap ? T`前と入れ替える` : T`${fmt(start)} に固定`);
     },
     done: () => { c.classList.remove("drag"); badge(null); showGap(false); },
     press: () => { if (alone) jumpTo(rows.indexOf(rowOf(it))); },
@@ -577,7 +577,7 @@ function dragSound(e, s0, c) {
         n.fade_out = Math.min(Math.max(0, s.fade_out - d), s.len - s.fade_in);
       }
       placeSound(c, n);
-      badge(ev, mode === "fi" ? `フェードイン ${n.fade_in.toFixed(2)}s` : mode === "fo" ? `フェードアウト ${n.fade_out.toFixed(2)}s` : mode === "m" ? fmt(n.start) : `長さ ${n.len.toFixed(2)}s`);
+      badge(ev, mode === "fi" ? T`フェードイン ${n.fade_in.toFixed(2)}s` : mode === "fo" ? T`フェードアウト ${n.fade_out.toFixed(2)}s` : mode === "m" ? fmt(n.start) : T`長さ ${n.len.toFixed(2)}s`);
     },
     done: () => { c.classList.remove("drag"); badge(null); },
     drop: () => {

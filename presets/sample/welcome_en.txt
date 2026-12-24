@@ -1,0 +1,14 @@
+# Nice to meet you
+// A sample script: rewrite it as you like. The voices speak Japanese.
+// "Hi, I'm Nina!"
+@ニナ(cheerful, animated) はじめまして、ニナです！
+// "I'm Ichi. Nice to meet you!"
+@イチ(cheerful, animated) イチです。よろしく！
+// "Write a line here, and we read it out loud."
+@ニナ ここにセリフを書くと、わたしたちが声に出して読みます。
+// "What, really? See, I can be surprised, too."
+@イチ(surprised) えっ、本当に？って、驚くこともできます。
+// "We can even tell a secret!"
+@ニナ [ないしょ話も](whisper)[、できますよ！](cheerful, animated)
+// "Now try rewriting the lines in your own words."
+@イチ(cheerful, animated) それじゃあ、好きなセリフに書きかえてみてください。

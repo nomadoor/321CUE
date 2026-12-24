@@ -78,6 +78,8 @@
 /* On what floats, itself lighter than the page, the grounds go a step up. */
 :root[data-theme="dark"] :is(#pop, #selbar, #rowbar, .menu, .submenu, #ac, #guide) { --seg: #333333; --fill: #404040; --mark: #555555; }
 @media (max-width: 1100px) { :root { --pad: 24px; --who: 100px; --act: 104px; } }
+/* The acting's English names are longer. */
+@media (min-width: 1101px) { :root:lang(en) { --act: 140px; } }
 
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
@@ -239,6 +241,8 @@ body.side-dragging, body.side-dragging * { cursor: grabbing !important; user-sel
 #view-script { display: flex; flex-direction: column; overflow: hidden !important; padding-top: 20px; }
 body.loading * { transition: none !important; }
 body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .plain-wrap { visibility: hidden; }
+/* Written in Japanese until lang.js has been over it. */
+:not(:lang(ja)) > body.loading #side { visibility: hidden; }
 .bar { height: 32px; margin: 0 var(--pad) 12px; display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
 .bar .title { padding: 2px 6px; margin-left: -6px; border-radius: 6px; min-width: 0; max-width: 40ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; outline: 0; cursor: default; }
 .bar .title[contenteditable] { background: var(--seg); text-overflow: clip; cursor: text; }
@@ -482,6 +486,9 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
 
 /* The picker: actings, sounds, who speaks, the words for a voice. A field, a tab for each kind, the names. */
 #selbar.picker, #pop.pk { width: 300px; max-width: none; padding: 8px 0 6px; gap: 0; }
+:lang(en) > body :is(#selbar.picker, #pop.pk) { width: 400px; }
+:lang(en) > body .pk-item { height: auto; min-height: 28px; }
+:lang(en) > body .pk-label { white-space: normal; line-height: 18px; padding: 5px 0; }
 :is(#selbar.picker, #pop.pk) { font-feature-settings: "palt"; letter-spacing: .02em; }
 .pk-top { display: flex; align-items: center; gap: 4px; margin: 0 8px 6px; }
 .pk-search { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; padding: 0 8px; height: 32px; border-radius: 8px; background: var(--seg); }
@@ -532,6 +539,7 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
 #ac .ac-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
 #ac .ac-label { overflow: hidden; text-overflow: ellipsis; }
 #ac.wide { display: grid; grid-template-columns: repeat(3, 128px); grid-auto-rows: 28px; column-gap: 2px; max-width: none; max-height: 96px; overflow-x: hidden; scrollbar-width: auto; }
+:lang(en) #ac.wide { grid-template-columns: repeat(3, 196px); }
 #ac.wide::-webkit-scrollbar { width: 12px; }
 #ac.wide::-webkit-scrollbar-track { margin: 8px 0; }
 #ac.wide::-webkit-scrollbar-thumb { background: var(--mark); border: 3px solid transparent; background-clip: padding-box; border-radius: 6px; }
@@ -982,8 +990,8 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
 #guide .g-say { line-height: 1.7; word-break: auto-phrase; }
 #guide .prep { margin-top: 10px; }
 #guide .g-foot { display: flex; align-items: center; gap: 8px; margin-top: 14px; }
-#guide .g-n { margin-right: auto; font-size: 11px; color: var(--sub); font-variant-numeric: tabular-nums; }
-#guide .g-skip { font-size: 12px; color: var(--sub); padding: 0 8px; height: 28px; }
+#guide .g-n { margin-right: auto; white-space: nowrap; font-size: 11px; color: var(--sub); font-variant-numeric: tabular-nums; }
+#guide .g-skip { white-space: nowrap; font-size: 12px; color: var(--sub); padding: 0 8px; height: 28px; }
 #guide .g-skip:hover { color: var(--fg); }
 
 /* ---------- motion ---------- */

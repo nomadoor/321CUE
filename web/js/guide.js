@@ -24,42 +24,42 @@ const asking = () => selbar.classList.contains("asking") || !$("pop").hidden;
 const besideWindow = () => (asking() ? "above" : "below");
 const GUIDE = [
   { at: () => $("tl-play"), side: "above", pass: () => !layoutTimeline().some(x => x.url),
-    say: () => scene ? "再生しています。下のタイムラインには、声が話す順に並んでいます。" : "まず、全部を聴いてみましょう。ここを押してください。",
+    say: () => scene ? T`再生しています。下のタイムラインには、声が話す順に並んでいます。` : T`まず、全部を聴いてみましょう。ここを押してください。`,
     done: () => { if (scene) guideHalf = true; return guideHalf && !scene; } },
   { typed: true, at: () => guideRow.el.querySelector(".text"),
-    say: () => rewritten() && !state.auto ? `声を作りましょう。${state.health.loaded ? "" : "最初の1回だけ、約2GBをダウンロードします。"}` : "このセリフを押して、好きな言葉に書きかえてください。",
-    act: () => (rewritten() && !state.auto ? ["声を作る", async () => { for (const r of rows) commitRow(r); await saving; await api("POST", "/api/auto", { on: true }); }] : null),
+    say: () => rewritten() && !state.auto ? T`声を作りましょう。${state.health.loaded ? "" : T`最初の1回だけ、約2GBをダウンロードします。`}` : T`このセリフを押して、好きな言葉に書きかえてください。`,
+    act: () => (rewritten() && !state.auto ? [T`声を作る`, async () => { for (const r of rows) commitRow(r); await saving; await api("POST", "/api/auto", { on: true }); }] : null),
     done: () => { const x = rewritten(); if (x) guideRow = x.r; return x && state.auto; } },
   { at: () => guideRow.el.querySelector(".who"), side: besideWindow,
-    say: () => asking() ? "話す人を選んでください。" : "話す人を変えてみましょう。名前を押してください。",
+    say: () => asking() ? T`話す人を選んでください。` : T`話す人を変えてみましょう。名前を押してください。`,
     done: () => !asking() && guideDid("who") },
   { at: () => guideRow.el.querySelector(".lineact"), side: besideWindow,
-    say: () => asking() ? "言い方を選んでください。" : "セリフ全体の言い方を変えてみましょう。ここを押してください。",
+    say: () => asking() ? T`言い方を選んでください。` : T`セリフ全体の言い方を変えてみましょう。ここを押してください。`,
     done: () => !asking() && guideDid("line") },
   { drag: true, at: () => guideRow.el.querySelector(".text"), side: besideWindow,
-    say: () => guideDid("part") ? "付きました。ほかの場所を押すと、一覧が閉じます。" : asking() ? "言い方を選んでください。"
-      : selbar.hidden ? "一部だけ変えることもできます。お手本のように、押したまま文字をなぞってください。" : "上に出た「演技」を押してください。",
+    say: () => guideDid("part") ? T`付きました。ほかの場所を押すと、一覧が閉じます。` : asking() ? T`言い方を選んでください。`
+      : selbar.hidden ? T`一部だけ変えることもできます。お手本のように、押したまま文字をなぞってください。` : T`上に出た「演技」を押してください。`,
     done: () => selbar.hidden && guideDid("part") },
   { typed: true, at: () => (rows[focusedIndex()] || (asking() && selTarget ? selTarget.row : guideRow)).el.querySelector(".text"), side: besideWindow,
-    say: () => asking() ? "入れたいものを選んでください。" : guideHalf ? "セリフの終わりに出る「＋」を押すと、ため息や笑いなどのフィラーを入れられます。"
-      : spoken().length > guideFrom.count ? "続きのセリフを書いてください。" : "行を足しましょう。セリフの終わりで Enter を押してください。",
+    say: () => asking() ? T`入れたいものを選んでください。` : guideHalf ? T`セリフの終わりに出る「＋」を押すと、ため息や笑いなどのフィラーを入れられます。`
+      : spoken().length > guideFrom.count ? T`続きのセリフを書いてください。` : T`行を足しましょう。セリフの終わりで Enter を押してください。`,
     done: () => { if (rested() && spoken().filter(wordsOf).length > guideFrom.written) guideHalf = true; return !asking() && guideDid("fillers"); } },
   // With no voice asked for, a line that came with one is there to be heard.
   { at: () => guideRow.el.querySelector(".side"), align: "right", prep: true, press: ".cell.ready",
     pass: () => { if (!state.auto && !guideTakes()) guideRow = rows.find(guideTakes) || guideRow; return !state.auto && !guideTakes(); },
-    say: () => guideTakes() ? `${state.auto ? "声ができました。" : ""}数字にカーソルをのせると、その声を聴けます。気に入った数字を押してください。`
-      : (lineState(rows.indexOf(guideRow)) || {}).error ? "声を作れませんでした。" : "声を作っています。",
+    say: () => guideTakes() ? T`${state.auto ? T`声ができました。` : ""}数字にカーソルをのせると、その声を聴けます。気に入った数字を押してください。`
+      : (lineState(rows.indexOf(guideRow)) || {}).error ? T`声を作れませんでした。` : T`声を作っています。`,
     done: () => guideChose },
   { at: () => clipEls.get(`l${guideRow.id}`), side: "above",
-    say: () => "この行の声は、タイムラインではここにあります。左右にドラッグすると、前のセリフとの間を変えられます。",
+    say: () => T`この行の声は、タイムラインではここにあります。左右にドラッグすると、前のセリフとの間を変えられます。`,
     done: () => guideDid("gaps") },
-  { at: () => $("export"), align: "right", say: () => "ガイドはここまでです。できあがった音声は、「書き出し」からファイルに保存できます。新しい声を作るときは、左の「ペルソナ」を開いてください。" },
+  { at: () => $("export"), align: "right", say: () => T`ガイドはここまでです。できあがった音声は、「書き出し」からファイルに保存できます。新しい声を作るときは、左の「ペルソナ」を開いてください。` },
 ];
 const onPersonas = () => /^#\/(people|person\/)/.test(location.hash);
 const hasVoices = () => person && (person.generating > 0 || person.candidates.some(c => c.seed !== person.chosen));
 // As it is seen: while others are made in its place, the one put on is not there.
 const chosenVoice = () => person && wornBy(person) && $("p-cands").querySelector(".say.on");
-const firstLoad = () => (state.health.loaded ? "" : "最初の1回だけ、約2GBをダウンロードします。");
+const firstLoad = () => (state.health.loaded ? "" : T`最初の1回だけ、約2GBをダウンロードします。`);
 // A new persona is made, given a voice, and told where that is changed. What only the reader can
 // decide (hand) has no 次へ.
 const makes = { at: () => $("p-how").parentElement, till: () => ($("p-error").textContent ? $("p-error") : $("p-how")).parentElement };
@@ -69,24 +69,24 @@ const besideLines = () => $("p-hear").getBoundingClientRect().left - $("view-per
 const picks = { hand: true, till: () => $("p-lines"), near: () => $(besideLines() ? "p-hear" : "p-own"), side: () => (besideLines() ? "left" : "over") };
 const VOICE_GUIDE = [
   { at: () => $("tiles").querySelector(".add"), pass: () => location.hash.startsWith("#/person/"),
-    say: () => "ペルソナは、セリフを話す人です。1人作ってみましょう。「新しいペルソナ」を押してください。",
+    say: () => T`ペルソナは、セリフを話す人です。1人作ってみましょう。「新しいペルソナ」を押してください。`,
     go: () => newPerson(), done: () => !$("view-person").hidden },
   { at: () => person && casting(person) && $("p-name"), pass: () => document.activeElement !== $("p-name"),
-    say: () => "名前を付けて、Enter を押してください。",
+    say: () => T`名前を付けて、Enter を押してください。`,
     go: () => $("p-name").blur(), done: () => document.activeElement !== $("p-name") },
   { ...makes, press: "#p-how [data-how]", pass: () => hasVoices() || makeError || person && person.error,
-    say: () => "声の作り方は2つあります。どんな声かを文章で書く方法と、録音した声をまねる方法（ボイスクローン）です。どちらかを選んでください。",
+    say: () => T`声の作り方は2つあります。どんな声かを文章で書く方法と、録音した声をまねる方法（ボイスクローン）です。どちらかを選んでください。`,
     done: () => guideChose || hasVoices() || $("p-caption").value !== guideFrom.caption },
   { ...makes, hand: true, pass: hasVoices,
-    say: () => ($("p-by-audio").inert ? "性別や年齢、声の高さや響きを書いて、「声を作る」を押してください。たとえば「二十代の女性の声。やや高めで、明るく澄んだ声質。」のように書きます。" : "録音を入れてください。その人の声で、どんなセリフも話せるようになります。自分の声か、使う許可のある声を使ってください。") + firstLoad(),
+    say: () => ($("p-by-audio").inert ? T`性別や年齢、声の高さや響きを書いて、「声を作る」を押してください。たとえば「二十代の女性の声。やや高めで、明るく澄んだ声質。」のように書きます。` : T`録音を入れてください。その人の声で、どんなセリフも話せるようになります。自分の声か、使う許可のある声を使ってください。`) + firstLoad(),
     done: hasVoices },
   { ...picks, at: () => hasVoices() && $("p-cands"), prep: true,
-    say: () => { const n = $("p-cands").querySelectorAll(".say").length, told = "「候補が話すセリフ」を上から順に話します。"; return !n ? `声を作っています。できた声は、${told}` : n > 1 || person.generating ? `声ができました。どの声も、${told}聴きくらべて、気に入った声を押してください。` : `声ができました。押すと、${told}`; },
+    say: () => { const n = $("p-cands").querySelectorAll(".say").length, order = T`「候補が話すセリフ」を上から順に話します。`; return !n ? T`声を作っています。できた声は、${order}` : n > 1 || person.generating ? T`声ができました。どの声も、${order}聴きくらべて、気に入った声を押してください。` : T`声ができました。押すと、${order}`; },
     done: chosenVoice },
   { ...picks, at: () => chosenVoice() && $("p-cands"),
-    say: () => `この声でよければ、「${person.name}の声にする」を押してください。`,
+    say: () => T`この声でよければ、「${person.name}の声にする」を押してください。`,
     done: () => !casting(person) && person.voice_url !== guideFrom.voice },
-  { at: () => $("p-change"), say: () => `${person.name}の声が決まりました。あとで変えたくなったら、ここから変えられます。` },
+  { at: () => $("p-change"), say: () => T`${person.name}の声が決まりました。あとで変えたくなったら、ここから変えられます。` },
 ];
 let steps = GUIDE;
 document.addEventListener("click", e => { const s = steps[guideAt]; if (s && s.press && e.target.closest(s.press)) guideChose = true; }, true);
@@ -101,10 +101,10 @@ function paintGuide() {
   const foot = el("div", "g-foot"), last = guideAt === steps.length - 1;
   const button = (cls, label, fn) => { const b = el("button", cls, label); b.onclick = fn; foot.appendChild(b); };
   foot.append(el("span", "g-n", last ? "" : `${guideAt + 1} / ${steps.length - 1}`));
-  if (last) button("btn small main", "閉じる", endGuide);
+  if (last) button("btn small main", T`閉じる`, endGuide);
   else {
-    button("g-skip", "ガイドを終える", endGuide);
-    if (!s.hand) button("btn small", "次へ", s.go || (() => stepGuide(guideAt + 1)));
+    button("g-skip", T`ガイドを終える`, endGuide);
+    if (!s.hand) button("btn small", T`次へ`, s.go || (() => stepGuide(guideAt + 1)));
     if (act) button("btn small main", act[0], act[1]);
   }
   box.appendChild(foot);
@@ -201,7 +201,7 @@ function endGuide() {
 }
 async function startGuide() {
   if (!$("view-settings").hidden) closeSettings();
-  await openScript("321CUEへようこそ！", true);
+  await openScript(T`321CUEへようこそ！`, true);
   if (view !== "rich") await setView("rich");
   guideRow = guideFirst();
   runGuide(GUIDE);

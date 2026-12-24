@@ -133,7 +133,7 @@
     <div class="prep" id="prep" hidden></div>
     <div class="editor-wrap">
       <main id="editor" aria-label="台本"></main>
-      <div class="plain-wrap" id="plain-wrap" hidden><div class="plain-back" id="plain-back" aria-hidden="true"></div><textarea class="plain-ta" id="plain" spellcheck="false" aria-label="台本（テキスト）"></textarea></div>
+      <div class="plain-wrap" id="plain-wrap" hidden><div class="plain-back" id="plain-back" aria-hidden="true"></div><textarea class="plain-ta" id="plain" lang="ja" spellcheck="false" aria-label="台本（テキスト）"></textarea></div>
       <div id="scrollbar" aria-hidden="true"><span class="thumb"></span></div>
     </div>
     <section id="timeline" aria-label="タイムライン">
@@ -255,7 +255,7 @@
           <div class="p-own" id="p-own">
             <div id="p-own-say"></div>
             <button id="p-own-dir" aria-haspopup="dialog"></button>
-            <textarea id="p-own-text" aria-label="セリフ" rows="2" spellcheck="false"></textarea>
+            <textarea id="p-own-text" lang="ja" aria-label="セリフ" rows="2" spellcheck="false"></textarea>
           </div>
           <div class="p-set"><span>サンプルセリフ</span><div class="seg" id="p-sets"></div></div>
           <div id="p-lines"></div>
@@ -289,6 +289,9 @@
       <div class="settings-head"><h1>設定</h1><button class="tb" id="settings-close" data-tip="閉じる (Esc)" aria-label="閉じる"><svg class="ic"><use href="#i-x"/></svg></button></div>
       <div class="f"><div class="fl">テーマ</div><div class="fv">
         <div class="seg" id="set-theme"><button data-theme="auto">自動</button><button data-theme="light">ライト</button><button data-theme="dark">ダーク</button></div>
+      </div></div>
+      <div class="f"><div class="fl">言語</div><div class="fv">
+        <div class="seg" id="set-lang"><button data-lang="ja">日本語</button><button data-lang="en">English</button></div>
       </div></div>
       <div class="f"><div class="fl">「」を [] に<div class="note">日本語入力の「」を [] に置き換えます</div></div><div class="fv">
         <div class="seg" id="set-kagi"><button data-on="1">オン</button><button data-on="0">オフ</button></div>

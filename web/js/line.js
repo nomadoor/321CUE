@@ -200,7 +200,7 @@ function drawMarks(parent, body, ps) {
       // The sound drawn with the very letters the script has, at their size: going into the line to
       // type turns it to its source, and only its colour may change then, not its shape.
       const s = el("span", "pt" + (c ? "" : " err"), body.slice(p.o, p.o + p.len) || `（${p.w}）`);
-      s.title = c ? `音：${p.w} → ${c.tag}` : `音：${p.w}（まだ変換されていません）`;
+      s.title = c ? T`音：${p.w} → ${c.tag}` : T`音：${p.w}（まだ変換されていません）`;
       s.dataset.o = p.o;
       s.dataset.len = p.len;
       s.dataset.w = p.w;
@@ -208,14 +208,13 @@ function drawMarks(parent, body, ps) {
       continue;
     }
     // Not told yet but put in from the window: its colour already, not grey or orange meanwhile.
-    const known = splitActing(p.acting).every(w => pickedGroup.has(w));
-    const c = conv.acting[p.acting] || (known ? { group: actingGroup(splitActing(p.acting)[0]), tag: "…" } : null);
+    const c = conv.acting[p.acting] || (actingKnown(p.acting) ? { group: actingGroup(p.acting) || actingGroup(splitActing(p.acting)[0]), tag: "…" } : null);
     const g = el("span", "rg");
     if (c) g.style.background = groupColor(c.group)[0];
     g.dataset.o = p.o;
     g.dataset.to = p.to;
     g.dataset.acting = p.acting;
-    g.title = c ? `演技：${p.acting} → ${c.tag}` : `演技：${p.acting}（まだ変換されていません）`;
+    g.title = c ? T`演技：${p.acting} → ${c.tag}` : T`演技：${p.acting}（まだ変換されていません）`;
     // Taken off from the window its name opens (the × there), not from a mark of its own.
     const lab = el("span", "lab" + (c ? "" : " err"));
     fillRangeLabel(lab, p.acting);
@@ -257,12 +256,12 @@ function drawHead(text, src) {
   const unknown = !!state && !persona(p.speaker);
   nm.classList.toggle("unknown", unknown);
   nm.classList.toggle("missing", !unknown && personaMissing(p.speaker));
-  nm.title = unknown ? `「${p.speaker}」のペルソナはまだありません。クリックで作成` : personaMissing(p.speaker) ? `「${p.speaker}」の声が設定されていません` : "話す人を変更";
+  nm.title = unknown ? T`「${p.speaker}」のペルソナはまだありません。クリックで作成` : personaMissing(p.speaker) ? T`「${p.speaker}」の声が設定されていません` : T`話す人を変更`;
   hd.appendChild(nm);
   if (p.acting) {
     const c = state && state.acting && state.acting.acting[p.acting];
     const la = el("span", "la" + (c ? "" : " err"), p.acting);
-    la.title = c ? `この行全体の演技：${p.acting} → ${c.tag}` : `この行全体の演技：${p.acting}（まだ変換されていません）`;
+    la.title = c ? T`この行全体の演技：${p.acting} → ${c.tag}` : T`この行全体の演技：${p.acting}（まだ変換されていません）`;
     hd.appendChild(la);
   } else hd.appendChild(el("span", "la none"));
   text.appendChild(hd);
@@ -613,9 +612,9 @@ function keepStep(step = snapshot()) {
 // go back to; not when another script is about to stand here.
 async function overtaken(text) {
   await refresh(true);
-  if (entering) { flash(`「${$("title").textContent}」がほかで書き換えられたため、直前の編集を保存できませんでした`, 8000); return; }
+  if (entering) { flash(T`「${$("title").textContent}」がほかで書き換えられたため、直前の編集を保存できませんでした`, 8000); return; }
   undoStack.push({ text, tl: snapshot().tl });
-  flash("台本がほかで大きく書き換えられたため、読み込み直しました。「元に戻す」で、あなたの編集に戻せます。", 8000);
+  flash(T`台本がほかで大きく書き換えられたため、読み込み直しました。「元に戻す」で、あなたの編集に戻せます。`, 8000);
 }
 function save(fromHistory) {
   return inTurn(async () => {
@@ -663,7 +662,7 @@ function tlEdit(send, now) {
     } finally { if (now) settling--; }
     await refresh(false);
   });
-  tlQueue = done.catch(err => { console.error(err); flash("タイムラインの変更を保存できませんでした"); });
+  tlQueue = done.catch(err => { console.error(err); flash(T`タイムラインの変更を保存できませんでした`); });
   return done;
 }
 async function stepHistory(from, to, label) {
@@ -671,7 +670,7 @@ async function stepHistory(from, to, label) {
   for (const r of rows) commitRow(r);
   await tlQueue;
   await saving;
-  if (!from.length) { flash(label === "undo" ? "これ以上は戻せません" : "やり直せる操作がありません", 1500); return; }
+  if (!from.length) { flash(label === "undo" ? T`これ以上は戻せません` : T`やり直せる操作がありません`, 1500); return; }
   const keep = focusedIndex();
   const snap = from.pop();
   to.push(snapshot());

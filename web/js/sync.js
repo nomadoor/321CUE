@@ -9,6 +9,8 @@ function refresh(forceRebuild, given) {
 async function refreshNow(given) {
   const my = ++refreshSeq;
   const s = given || await getJson("/api/state").catch(err => { if (my === refreshSeq) rebuildDue = false; throw err; });
+  if (s.health) s.health.detail = told(s.health.detail);
+  for (const l of s.lines) if (l.error) l.error = told(l.error);
   // Overtaken: who waits for it waits for the one after it.
   if (my !== refreshSeq) return newest;
   // Nor one from before a move on the timeline that is still being told: another comes after it.
@@ -44,12 +46,12 @@ async function refreshNow(given) {
   if (s.health && s.health.preparing) {
     // Said in its own place, under the bar.
   } else if (s.health && !s.health.ok) {
-    const x = el("span", "idle", s.health.switchable ? s.health.detail : "音声エンジンが停止しています");
+    const x = el("span", "idle", s.health.switchable ? s.health.detail : T`音声エンジンが停止しています`);
     x.title = x.textContent;
     st.appendChild(x);
   } else if (s.auto) {
-    if (s.lines_generating || s.lines_waiting) st.appendChild(el("span", "busy", `生成中 ${s.lines_generating + s.lines_waiting}行`));
-  } else if (s.lines_generating) st.appendChild(el("span", "busy", `生成中 ${s.lines_generating}行`));
+    if (s.lines_generating || s.lines_waiting) st.appendChild(el("span", "busy", T`生成中 ${s.lines_generating + s.lines_waiting}行`));
+  } else if (s.lines_generating) st.appendChild(el("span", "busy", T`生成中 ${s.lines_generating}行`));
   // The voice software set to wait for "生成": manual, and 自動 cannot be chosen.
   paintChoice($("set-mode"), "auto", yesNo(s.auto));
   $("set-mode").querySelector('[data-auto="1"]').disabled = s.always_manual;
@@ -97,7 +99,7 @@ function rebuildInPlace() {
 // Saved: the version of what was sent is what is on the screen; others' changes come with the refresh.
 async function saved(res) {
   const x = await res.json();
-  if (x.lost.length) flash(`同じ行がAIなどにも編集されていたため、あなたの編集を残しました：${x.lost.map(l => l.trim()).filter(Boolean).join("、").slice(0, 80)}`, 8000);
+  if (x.lost.length) flash(T`同じ行がAIなどにも編集されていたため、あなたの編集を残しました：${x.lost.map(l => l.trim()).filter(Boolean).join(T`、`).slice(0, 80)}`, 8000);
   return x.version;
 }
 let noticeTimer = null;

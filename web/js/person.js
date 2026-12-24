@@ -173,7 +173,7 @@ let appSettings = null;
 async function loadSettings() {
   try {
     appSettings = await getJson("/api/settings");
-    if (Array.isArray(appSettings.samples) && appSettings.samples.length) TRIAL_SETS = appSettings.samples;
+    if (Array.isArray(appSettings.samples) && appSettings.samples.length) TRIAL_SETS = appSettings.samples.map(([name, lines]) => [told(name), lines.map(([d, text]) => [told(d), text])]);
   } catch (_) {}
   return appSettings;
 }
@@ -188,7 +188,7 @@ function textToSamples(text) {
     if (!l || l.startsWith("//")) continue;
     if (/^[#＃]/.test(l)) { sets.push([l.replace(/^[#＃]\s*/, ""), []]); dir = ""; continue; }
     if (/^[>＞]/.test(l)) { dir = l.replace(/^[>＞]\s*/, ""); continue; }
-    if (!sets.length) sets.push(["ふつう", []]);
+    if (!sets.length) sets.push([T`ふつう`, []]);
     sets[sets.length - 1][1].push([dir, l.replace(/^[@＠]\S*\s+/, "")]);
   }
   return sets.filter(s => s[0] && s[1].length);
@@ -199,11 +199,11 @@ function setOf(sample) {
 
 // ---------- the persona list, like a character select ----------
 let selectedPerson = null;
-const peopleLook = tilesLook($("pl-look"), $("tiles"), "people", [["name", "名前"], ["changed", "更新した日"]], () => paintPeople());
+const peopleLook = tilesLook($("pl-look"), $("tiles"), "people", [["name", T`名前`], ["changed", T`更新した日`]], () => paintPeople());
 function paintPeople() {
   if (!state) return;
   const box = $("tiles");
-  $("pl-count").textContent = `${state.personas.length}人`;
+  $("pl-count").textContent = T`${state.personas.length}人`;
   if (!selectedPerson || !persona(selectedPerson)) selectedPerson = state.personas[0] ? state.personas[0].name : null;
   const all = [...state.personas].sort(peopleLook.sort === "changed" ? (a, b) => (b.changed || 0) - (a.changed || 0) : (a, b) => byName(a.name, b.name));
   redrawn(box, [all, isDark(), peopleLook.look], () => peopleTiles(box, all));
@@ -227,17 +227,17 @@ function peopleTiles(box, all) {
     // Kept while the voice is the same, so a drawing again does not take it from under the hand.
     let pb = t.querySelector(".pic > .pb");
     if (pb && pb.dataset.url !== p.voice_url) { pb.remove(); pb = null; }
-    if (!pb && p.voice_url) t.querySelector(".pic").appendChild(playButton(p.voice_url, "声を再生"));
+    if (!pb && p.voice_url) t.querySelector(".pic").appendChild(playButton(p.voice_url, T`声を再生`));
     out.push(t);
   }
   const add = el("button", "tile add");
-  add.innerHTML = `<span class="pic">${svg("plus")}</span><span class="t-name">新しいペルソナ</span>`;
+  add.innerHTML = `<span class="pic">${svg("plus")}</span><span class="t-name">${T`新しいペルソナ`}</span>`;
   add.onclick = () => newPerson();
   return [...out, add];
 }
 async function duplicatePerson(name) {
   const r = await send("POST", personApi(name, "duplicate"));
-  if (!r.ok) { flash(await r.text()); return; }
+  if (!r.ok) { flash(await said(r)); return; }
   const x = await r.json();
   await refresh(false);
   location.hash = personPage(x.name);
@@ -271,7 +271,7 @@ async function openPerson(name) {
   asksFor = null;
   const res = await fetch(personApi(name));
   if (res.status === 404) {
-    const ok = confirm(`「${name}」というペルソナはありません。作成しますか？`);
+    const ok = confirm(T`「${name}」というペルソナはありません。作成しますか？`);
     if (!ok) { history.back(); return; }
     if (!await api("POST", "/api/personas", { name })) return;
     await refresh(false);
@@ -300,7 +300,7 @@ const modelInfo = (h, m) => {
   m = m || (h && h.models[0]);
   return (h && h.by_model && h.by_model[m]) || (h && h.ok ? h : null);
 };
-const INPUT_WHY = info => info ? null : "音声エンジンに接続していないため、表示できません";
+const INPUT_WHY = info => info ? null : T`音声エンジンに接続していないため、表示できません`;
 function paintPerson(fillInputs) {
   const p = person;
   const h = state && state.health;
@@ -327,7 +327,7 @@ function paintPerson(fillInputs) {
   // Known, but its server does not answer; or a model nobody here has.
   const off = new Set((h && h.groups || []).filter(([, , up]) => !up).flatMap(([, ms]) => ms));
   const can = m => models.includes(m) && !off.has(m);
-  const missing = "（使用できません）";
+  const missing = T`（使用できません）`;
   sel.dataset.chosen = chosen;
   sel.models = opts.map(m => [m, can(m) ? m : m + missing]);
   // The model chooses the software that makes the voice: grouped by it, and named beside it.
@@ -335,11 +335,11 @@ function paintPerson(fillInputs) {
   const groups = has.length > 1 ? has : null;
   sel.groups = groups;
   const by = groups && (groups.find(([, ms]) => ms.includes(chosen)) || [])[0];
-  const called = `<span>${esc(opts.length ? (can(chosen) ? chosen : chosen + missing) : "音声エンジンに未接続")}</span>${by ? `<span class="by">${esc(by)}</span>` : ""}`;
+  const called = `<span>${esc(opts.length ? (can(chosen) ? chosen : chosen + missing) : T`音声エンジンに未接続`)}</span>${by ? `<span class="by">${esc(by)}</span>` : ""}`;
   inside(sel, called + svg("chev"));
-  sel.setAttribute("aria-label", `声を作るモデル：${chosen}`);
-  sel.dataset.tip = "声を作るモデル";
-  $("p-model-name").textContent = opts.length ? (can(p.model || chosen) ? p.model || chosen : (p.model || chosen) + missing) : "音声エンジンに未接続";
+  sel.setAttribute("aria-label", T`声を作るモデル：${chosen}`);
+  sel.dataset.tip = T`声を作るモデル`;
+  $("p-model-name").textContent = opts.length ? (can(p.model || chosen) ? p.model || chosen : (p.model || chosen) + missing) : T`音声エンジンに未接続`;
   sel.disabled = !opts.length;
   // reference voice
   const why = INPUT_WHY(info);
@@ -348,9 +348,9 @@ function paintPerson(fillInputs) {
   // The persona stays where it is; only what is beside it changes.
   $("p-cast").hidden = !casting(p);
   $("p-used-in").hidden = $("p-tune").hidden = casting(p);
-  $("p-hear").textContent = casting(p) ? "候補が話すセリフ" : "試聴";
+  $("p-hear").textContent = casting(p) ? T`候補が話すセリフ` : T`試聴`;
   $("p-change").style.visibility = casting(p) ? "hidden" : "";
-  inside($("p-change"), p.voice_url ? `${svg("wave")}声を変える` : `${svg("sparkles")}声を作る`);
+  inside($("p-change"), p.voice_url ? svg("wave") + T`声を変える` : svg("sparkles") + T`声を作る`);
   $("p-change").classList.toggle("main", !p.voice_url);
   // One way or the other: the switch changes all that is under it.
   const how = capOff ? "audio" : personHow.get(p.name) || (p.voice_file ? "audio" : "words");
@@ -359,7 +359,7 @@ function paintPerson(fillInputs) {
     b.classList.toggle("on", on);
     b.setAttribute("aria-selected", on);
     b.toggleAttribute("aria-disabled", capOff && !on);
-    b.dataset.tip = capOff && !on ? "このモデルでは、テキストから声を作れません" : "";
+    b.dataset.tip = capOff && !on ? T`このモデルでは、テキストから声を作れません` : "";
   }
   $("p-by-words").inert = how !== "words";
   $("p-by-audio").inert = how !== "audio";
@@ -376,18 +376,18 @@ function paintPerson(fillInputs) {
   paintMake();
   const lines = p.used.reduce((n, x) => n + x.lines, 0);
   paintPrep($("p-prep"), h);
-  const refused = (persona(p.name) || {}).refused;
-  $("p-voice-note").textContent = refused ? `このモデルでは、この声を使えませんでした（${refused}）` : "";
+  const refused = told((persona(p.name) || {}).refused);
+  $("p-voice-note").textContent = refused ? T`このモデルでは、この声を使えませんでした（${refused}）` : "";
   // One row under the box: why there is no voice, else what the voices below are.
-  const wrong = makeError || (h && h.preparing ? "" : p.error || why || "");
-  $("p-error").textContent = $("p-error").title = wrong || (capOff ? "このモデルでは、テキストから声を作れません" : "");
+  const wrong = makeError || (h && h.preparing ? "" : told(p.error) || why || "");
+  $("p-error").textContent = $("p-error").title = wrong || (capOff ? T`このモデルでは、テキストから声を作れません` : "");
   // The step after choosing says whose voice it becomes, and how far that reaches.
   const on = wornBy(p);
-  inside($("p-take"), `${svg("check")}${esc(p.name)}の声にする`);
+  inside($("p-take"), svg("check") + T`${esc(p.name)}の声にする`);
   $("p-take").disabled = !on;
   $("p-take").classList.toggle("main", !!on);
-  $("p-reach").textContent = !on ? "" : [on.model !== p.model && `モデルも ${on.model} になります`, lines && `台本の${lines}行が、この声になります`].filter(Boolean).join("　");
-  if (!casting(p)) paintParams(p, info && info.params ? info.params : [], why || "このモデルに調整できる項目はありません");
+  $("p-reach").textContent = !on ? "" : [on.model !== p.model && T`モデルも ${on.model} になります`, lines && T`台本の${lines}行が、この声になります`].filter(Boolean).join(T`　`);
+  if (!casting(p)) paintParams(p, info && info.params ? info.params : [], why || T`このモデルに調整できる項目はありません`);
   // the lines it speaks
   const cur = setOf(p.sample) || TRIAL_SETS[0];
   redrawn($("p-sets"), [p.name, cur[0]], () => TRIAL_SETS.map(s => {
@@ -405,18 +405,18 @@ function paintPerson(fillInputs) {
     const dir = dirOf(x.path);
     a.innerHTML = svg("file");
     if (dir) a.appendChild(el("span", "", `${dir}/`));
-    a.append(el("b", "", stemOf(x.path)), el("span", "", `${x.lines}行`));
+    a.append(el("b", "", stemOf(x.path)), el("span", "", T`${x.lines}行`));
     a.onclick = () => (x.path === currentRel ? (location.hash = "#/") : openScript(x.path));
     return a;
-  }) : [el("div", "note", "まだどの台本でも使われていません")]);
+  }) : [el("div", "note", T`まだどの台本でも使われていません`)]);
   refreshHoverSymbols();
 }
 // The one way back, named by where it goes: from choosing a voice to the persona, else to the page it
 // was opened from.
 const stepIn = () => changing === true && !fromScript;
 function paintBack() {
-  const from = cameFrom.startsWith("#/people") ? "ペルソナ" : cameFrom === "#/home" ? "ホーム"
-    : cameFrom.startsWith("#/folder/") ? baseOf(decodeURIComponent(cameFrom.slice(9))) || "台本" : currentRel ? stemOf(currentRel) : "台本";
+  const from = cameFrom.startsWith("#/people") ? T`ペルソナ` : cameFrom === "#/home" ? T`ホーム`
+    : cameFrom.startsWith("#/folder/") ? baseOf(decodeURIComponent(cameFrom.slice(9))) || T`台本` : currentRel ? stemOf(currentRel) : T`台本`;
   $("p-back").href = cameFrom;
   $("p-back-to").textContent = stepIn() ? person.name : from;
 }
@@ -452,15 +452,15 @@ function paramRow(name, d) {
   // The same field as the timeline's level, for a number typed.
   const f = numField({ k: d.key, value: d.default, min: d.min, max: d.max, step: d.step, dec, unit: "" }, at, put);
   Object.assign(s, { type: "range", min: d.min, max: d.max, step: d.step });
-  s.setAttribute("aria-label", d.label);
+  s.setAttribute("aria-label", told(d.label));
   s.oninput = () => { at(+s.value); f._show(+s.value); };
   s.onchange = () => put(+s.value);
   const reset = el("button", "tb sm");
   reset.appendChild(icon("undo"));
-  reset.setAttribute("aria-label", "既定に戻す");
-  reset.dataset.tip = `既定（${fmtParam(d.default, d)}）に戻す`;
+  reset.setAttribute("aria-label", T`既定に戻す`);
+  reset.dataset.tip = T`既定（${fmtParam(d.default, d)}）に戻す`;
   reset.onclick = () => { if (!reset.hasAttribute("aria-disabled")) put(null); };
-  r.append(el("span", "", d.label), f, reset, s);
+  r.append(el("span", "", told(d.label)), f, reset, s);
   r.show = have => {
     const set = have[d.key] !== undefined, x = set ? have[d.key] : d.default;
     f._show(x);
@@ -495,7 +495,7 @@ function paintMake() {
   const p = person;
   const again = p.candidates.length > 0 && !p.error && (p.drawn_from === null || p.drawn_from.trim() === $("p-caption").value.trim())
     && (p.drawn_model ?? p.model) === p.cast_model;
-  inside($("p-make"), again ? `${svg("shuffle")}シャッフル` : `${svg("sparkles")}声を作る`);
+  inside($("p-make"), again ? svg("shuffle") + T`シャッフル` : svg("sparkles") + T`声を作る`);
   // One black button at a time: with a voice on, the next step is to keep it.
   $("p-make").classList.toggle("main", !again && !wornBy(p));
   $("p-own-swap").classList.toggle("main", !p.candidates.some(c => c.seed !== p.chosen));
@@ -551,7 +551,7 @@ function sayCell(p, v, ln, words, press, after = []) {
   };
   const button = (cls, does) => {
     const b = el("button", cls);
-    b.setAttribute("aria-label", after.length ? v.label : `${v.label}、${ln.own ? "書いたセリフ" : ln.dir || ln.text}`);
+    b.setAttribute("aria-label", after.length ? v.label : T`${v.label}、${ln.own ? T`書いたセリフ` : ln.dir || ln.text}`);
     b.onclick = () => { press(); if (does) does(); };
     b.innerHTML = `<span class="play">${svg("play")}</span>`;
     if (words) {
@@ -593,15 +593,15 @@ function sayCell(p, v, ln, words, press, after = []) {
     if (c.done || c.busy) return true;
     c.busy = true;
     const turn = c.turn;
-    button("ask busy", null).append(el("span", "", "生成中…"));
+    button("ask busy", null).append(el("span", "", T`生成中…`));
     // Not `send`: 321CUE does not wait to end for a voice to be made.
     const r = await trial(ln);
     if (!c.isConnected || turn !== c.turn) return false;
     c.busy = false;
     if (!r.ok) {
       const b = button("ask failed", () => c.make(true));
-      b.append(el("span", "", "生成できませんでした"));
-      b.title = await r.text();
+      b.append(el("span", "", T`生成できませんでした`));
+      b.title = await said(r);
       return false;
     }
     const url = (await r.json()).url;
@@ -647,7 +647,7 @@ function paintSays(p, given) {
     }
   }
   paintSaid();
-  $("p-own-text").placeholder = p.voice_url || c ? `セリフを書くと、${p.name}の声で聴けます` : "セリフを書くと、候補の声で聴けます";
+  $("p-own-text").placeholder = p.voice_url || c ? T`セリフを書くと、${p.name}の声で聴けます` : T`セリフを書くと、候補の声で聴けます`;
 }
 // Which of the lines a candidate is speaking.
 function paintSaid() {
@@ -676,8 +676,8 @@ $("p-own-text").onkeydown = e => { if (e.key === "Enter" && !e.isComposing) { e.
 function paintOwnDir() {
   const b = $("p-own-dir");
   if (own.dir) b.replaceChildren(actingName(own.dir));
-  else b.innerHTML = `${svg("plus")}演技`;
-  b.setAttribute("aria-label", own.dir ? `演技：${own.dir}` : "演技を付ける");
+  else b.innerHTML = svg("plus") + T`演技`;
+  b.setAttribute("aria-label", own.dir ? T`演技：${own.dir}` : T`演技を付ける`);
 }
 loadPalette("acting").then(paintOwnDir);
 // The press is kept from the page, which would close the window before a second press on this does.
@@ -694,7 +694,7 @@ $("p-own-dir").onclick = e => {
   // Around the acting and its words together, so the window covers neither.
   const r = b.getBoundingClientRect();
   selbar.anchor = { left: r.left + 6, right: r.right, top: r.top, bottom: $("p-own-text").getBoundingClientRect().bottom };
-  candidatePicker(selbar, "acting", "このセリフの演技", c => done(c.label), own.dir ? () => done("") : null, own.dir, { alone: true, onFree: done, onCancel: close, onBack: close });
+  candidatePicker(selbar, "acting", T`このセリフの演技`, c => done(c.label), own.dir ? () => done("") : null, own.dir, { alone: true, onFree: done, onCancel: close, onBack: close });
 };
 function settleOwn() {
   if (!person) return;
@@ -708,13 +708,13 @@ function settleOwn() {
 // and its voice so far comes down where that was.
 function paintCandidates(p, ln, h) {
   const box = $("p-cands");
-  const wait = h && h.preparing ? "準備中" : "生成中…";
+  const wait = h && h.preparing ? T`準備中` : T`生成中…`;
   while (box.children.length < 4) box.append(el("div", "slot"));
   const none = !p.making.length && !p.candidates.some(c => c.seed !== p.chosen);
   box.classList.toggle("none", none);
   // Told apart only when voices of more than one model stand side by side.
   const mixed = new Set(p.candidates.filter(c => c.seed !== p.chosen).map(c => c.model)).size > 1;
-  box.dataset.say = none ? `ここに、${p.name}の声の候補が並びます` : "";
+  box.dataset.say = none ? T`ここに、${p.name}の声の候補が並びます` : "";
   for (let k = 0; k < 4; k++) {
     const making = p.making.includes(k);
     // Personas made before had the voice in use among the four as well.
@@ -729,13 +729,13 @@ function paintCandidates(p, ln, h) {
       slot.replaceChildren();
       if (making) slot.append(Object.assign(el("div", "cand wait"), { innerHTML: `<span>${wait}</span>` }));
       if (c) {
-        const v = { ...c, label: `候補${k + 1}` };
+        const v = { ...c, label: T`候補${k + 1}` };
         const cell = sayCell(p, v, ln[0], false, () => { worn = c.seed; paintPerson(false); }, ln.slice(1)), hold = el("button", "hold");
         cell.dataset.seed = c.seed;
         cell.onmouseenter = cell.onmouseleave = paintFace;
         hold.innerHTML = svg("pin");
-        hold.dataset.tip = "保留";
-        hold.setAttribute("aria-label", "保留");
+        hold.dataset.tip = T`保留`;
+        hold.setAttribute("aria-label", T`保留`);
         hold.onclick = async () => { await api("POST", personApi(p.name, "hold"), { seed: c.seed, on: hold.getAttribute("aria-pressed") !== "true" }); reloadPerson(); };
         cell.append(hold);
         slot.append(cell);
@@ -818,7 +818,7 @@ async function paintFaces() {
   for (const im of images) {
     const b = cell(cur === im.id, b => { const i = el("img"); i.src = im.url; i.alt = ""; b.appendChild(i); }, () => set({ image: cur === im.id ? "" : im.id }));
     const x = el("span", "x", "✕");
-    x.setAttribute("aria-label", "この画像を削除");
+    x.setAttribute("aria-label", T`この画像を削除`);
     x.onclick = async ev => {
       ev.stopPropagation();
       if (await api("DELETE", `/api/images/${encodeURIComponent(im.id.slice("images/".length))}`)) { await refresh(false); await reloadPerson(); paintFaces(); }
@@ -828,7 +828,7 @@ async function paintFaces() {
   }
   const add = el("button", "face add");
   add.innerHTML = svg("plus");
-  add.setAttribute("aria-label", "画像を追加");
+  add.setAttribute("aria-label", T`画像を追加`);
   add.onclick = () => $("p-image").click();
   mine.appendChild(add);
   const colors = el("div", "faces-colors");
@@ -857,7 +857,7 @@ $("pop").addEventListener("drop", e => {
 async function addFace(f) {
   if (!person) return;
   const r = await fetch(personApi(person.name, "image"), { method: "POST", headers: { "Content-Type": f.type }, body: f });
-  if (!r.ok) flash(await r.text());
+  if (!r.ok) flash(await said(r));
   await refresh(false);
   await reloadPerson();
   paintFaces();
@@ -909,31 +909,44 @@ async function renamePerson() {
   const name = $("p-name").textContent.trim();
   if (!name || name === old) { $("p-name").textContent = old; return; }
   const res = await send("POST", personApi(old, "rename"), { name });
-  if (!res.ok) { flash(await res.text()); $("p-name").textContent = old; return; }
+  if (!res.ok) { flash(await said(res)); $("p-name").textContent = old; return; }
   const r = await res.json();
-  const left = r.left.length ? `。${r.left.map(f => `「${stemOf(f)}」`).join("")}は読み込めず、変更していません` : "";
-  flash(`「${old}」を「${name}」に変更しました${r.lines ? `（台本${r.scripts}本の${r.lines}行も変更）` : ""}${left}`, left ? 8000 : undefined);
+  const left = r.left.length ? T`。${r.left.map(f => T`「${stemOf(f)}」`).join(LANG === "ja" ? "" : ", ")}は読み込めず、変更していません` : "";
+  flash(T`「${old}」を「${name}」に変更しました${r.lines ? T`（台本${r.scripts}本の${r.lines}行も変更）` : ""}${left}`, left ? 8000 : undefined);
   location.hash = personPage(name);
 }
 $("p-name").addEventListener("keydown", e => { if (!e.isComposing && e.key === "Enter") { e.preventDefault(); $("p-name").blur(); } if (e.key === "Escape") { $("p-name").textContent = person.name; $("p-name").blur(); } });
 $("p-name").addEventListener("blur", renamePerson);
 $("p-delete").onclick = async () => {
   if (!person) return;
-  if (!confirm(`「${person.name}」を削除しますか？\n声のファイルは保管され、台本の行もそのまま残ります。`)) return;
+  if (!confirm(T`「${person.name}」を削除しますか？\n声のファイルは保管され、台本の行もそのまま残ります。`)) return;
   if (await api("DELETE", personApi(person.name))) location.hash = "#/people";
 };
 // Help with writing the voice: words to put in the field, by kind, in the order Irodori's guide
 // (docs/inference.md, "Voice caption") names them by weight. How it is spoken (feelings, pace) is
 // not the voice's, and is left out, as the guide asks. [what stands in the menu, what is written].
-const VOICE_WORDS = [
+// In the page's language: the model takes a description in either.
+const VOICE_WORDS = LANG === "ja" ? [
   ["性別", ["女性", "男性", "中性的"].map(w => [w, w])],
   ["年齢", ["子ども", "若い", "大人", "中年", "年配"].map(w => [w, w])],
   ["高さ", [["高い", "高い声"], ["やや高い", "やや高い声"], ["中くらい", "中くらいの高さ"], ["やや低い", "やや低い声"], ["低い", "低い声"], ["とても低い", "とても低い声"]]],
   ["響き", ["明るい", "軽い", "空気を含んだ", "細い", "温かい", "豊かな", "暗い", "鼻にかかった", "胸に響く", "頭に響く"].map(w => [w, w.endsWith("響く") ? `${w}声` : `${w}響き`])],
   ["質感", [["澄んだ", "澄んだ声"], ["なめらか", "なめらかな声"], ["やわらかい", "やわらかい声"], ["息まじり", "息まじりの声"], ["ハスキー", "ハスキーな声"], ["かすれた", "かすれた声"], ["ざらついた", "ざらついた声"], ["張りつめた", "少し張りつめた声"]]],
+] : [
+  ["Gender", ["Woman", "Man", "Androgynous"].map(w => [w, w])],
+  ["Age", ["Child", "Young", "Adult", "Middle-aged", "Elderly"].map(w => [w, w])],
+  ["Pitch", ["High", "Mid-high", "Mid", "Low-to-mid", "Low", "Deep"].map(w => [w, `${w.toLowerCase()} pitch`])],
+  ["Resonance", ["Bright", "Light", "Airy", "Thin", "Warm", "Full", "Dark", "Nasal", "Chest", "Head"].map(w => [w, `${w.toLowerCase()} resonance`])],
+  ["Texture", ["Clear", "Smooth", "Soft", "Breathy", "Husky", "Raspy", "Gravelly", "Slightly strained"].map(w => [w, `${w.toLowerCase()} texture`])],
 ];
-// 性別 and 年齢 make one word between them: 若い女性, 少年, 大人の声.
+const [[SEX, [[WOMAN], [MAN], [NEITHER]]], [AGE, [[CHILD]]], [PITCH]] = VOICE_WORDS;
+// 性別 and 年齢 make one word between them: 若い女性, 少年, 大人の声; young woman, boy, adult voice.
 function whoWord(sex, age) {
+  if (LANG !== "ja") {
+    if (!sex && !age) return "";
+    if (age === CHILD) return sex === WOMAN ? "girl" : sex === MAN ? "boy" : sex ? "androgynous child" : "child";
+    return [sex === NEITHER && sex, age, sex === WOMAN || sex === MAN ? sex : "voice"].filter(Boolean).join(" ").toLowerCase();
+  }
   const a = !age ? "" : age === "若い" ? age : `${age}の`;
   if (!sex) return age && `${a}声`;
   if (sex === "中性的") return `中性的な${a}声`;
@@ -941,44 +954,45 @@ function whoWord(sex, age) {
 }
 // Every word that can be written, to its kind (性別 and 年齢 are one, 1) and the buttons it lights.
 const VOICE_KIND = new Map(VOICE_WORDS.slice(2).flatMap(([kind, ws], k) => ws.map(([b, w]) => [w, { at: k + 2, on: { [kind]: b } }])));
-for (const [sex] of [[""], ...VOICE_WORDS[0][1]]) for (const [age] of [[""], ...VOICE_WORDS[1][1]]) if (sex || age) VOICE_KIND.set(whoWord(sex, age), { at: 1, on: { 性別: sex, 年齢: age } });
-const CAPTION_SEP = /([、。,，\s]+)/;
+for (const [sex] of [[""], ...VOICE_WORDS[0][1]]) for (const [age] of [[""], ...VOICE_WORDS[1][1]]) if (sex || age) VOICE_KIND.set(whoWord(sex, age), { at: 1, on: { [SEX]: sex, [AGE]: age } });
+const CAPTION_SEP = LANG === "ja" ? /([、。,，\s]+)/ : /(\s*[,.](?:\s+|$))/, CAPTION_AND = LANG === "ja" ? "、" : ", ";
 // A 性別 inside a sentence written by hand: 二十代の女性の声.
-const SEX_BY_HAND = /(女性|男性|少女|少年)(の?)/, SEX_OF = { 女性: "女性", 少女: "女性", 男性: "男性", 少年: "男性" };
+const SEX_BY_HAND = LANG === "ja" ? /(女性|男性|少女|少年)(の?)/ : /\b(woman|man|girl|boy)\b()/, SEX_OF = { 女性: "女性", 少女: "女性", 男性: "男性", 少年: "男性", woman: "Woman", girl: "Woman", man: "Man", boy: "Man" };
+const NEITHER_BY_HAND = LANG === "ja" ? no => (no ? "中性的な" : "中性的な声") : () => "androgynous person";
 const sexByHand = text => !text.split(CAPTION_SEP).some(w => VOICE_KIND.has(w) && VOICE_KIND.get(w).at === 1) && text.match(SEX_BY_HAND);
 // The words standing in a description, each as "kind word".
 function voiceWordsIn(text) {
   const own = sexByHand(text);
-  return new Set([...(own ? [`性別 ${SEX_OF[own[1]]}`] : []), ...text.split(CAPTION_SEP).flatMap(w => (VOICE_KIND.has(w) ? Object.entries(VOICE_KIND.get(w).on).map(x => x.join(" ")) : []))]);
+  return new Set([...(own ? [`${SEX} ${SEX_OF[own[1]]}`] : []), ...text.split(CAPTION_SEP).flatMap(w => (VOICE_KIND.has(w) ? Object.entries(VOICE_KIND.get(w).on).map(x => x.join(" ")) : []))]);
 }
 // The description with a button pressed: its word put in its kind's place, or taken out if it is
 // there. A voice has one 性別, one 年齢 and one 高さ, so another takes the place of the one there.
 function pressVoiceWord(text, kind, button) {
   // Written by hand, it is changed where it stands, and never taken out of its sentence.
-  if (kind === "性別" && sexByHand(text)) return text.replace(SEX_BY_HAND, (all, word, no) => (SEX_OF[word] === button ? all : button === "中性的" ? (no ? "中性的な" : "中性的な声") : whoWord(button, word.startsWith("少") ? "子ども" : "") + no));
+  if (kind === SEX && sexByHand(text)) return text.replace(SEX_BY_HAND, (all, word, no) => (SEX_OF[word] === button ? all : button === NEITHER ? NEITHER_BY_HAND(no) : whoWord(button, /^(少|girl|boy)/.test(word) ? CHILD : "") + no));
   const parts = text.trim().split(CAPTION_SEP), find = f => parts.findIndex(w => VOICE_KIND.has(w) && f(VOICE_KIND.get(w)));
   let at, word, k;
-  if (kind === "性別" || kind === "年齢") {
+  if (kind === SEX || kind === AGE) {
     at = 1;
     k = find(x => x.at === 1);
-    const now = k < 0 ? { 性別: "", 年齢: "" } : { ...VOICE_KIND.get(parts[k]).on };
+    const now = k < 0 ? { [SEX]: "", [AGE]: "" } : { ...VOICE_KIND.get(parts[k]).on };
     now[kind] = now[kind] === button ? "" : button;
-    word = whoWord(now.性別, now.年齢);
+    word = whoWord(now[SEX], now[AGE]);
   } else {
     word = VOICE_WORDS.find(x => x[0] === kind)[1].find(x => x[0] === button)[1];
     at = VOICE_KIND.get(word).at;
-    k = kind === "高さ" ? find(x => x.at === at) : parts.indexOf(word);
+    k = kind === PITCH ? find(x => x.at === at) : parts.indexOf(word);
     if (parts[k] === word) word = "";
   }
   if (k >= 0) {
     if (word) parts[k] = word;
     else parts.splice(k, 2);
-    return parts.join("").replace(/^[、。,，\s]+|[、,，\s]+$/g, "");
+    return parts.join("").replace(/^[、。,，.\s]+|[、,，\s]+$/g, "");
   }
   const before = parts.findLastIndex(w => VOICE_KIND.has(w) && VOICE_KIND.get(w).at <= at), after = find(x => x.at > at);
-  if (before >= 0) parts.splice(before + 1, 0, "、", word);
-  else if (after >= 0) parts.splice(after, 0, word, "、");
-  else return text.trim() + (/[^、。,，\s]\s*$/.test(text) ? "、" : "") + word;
+  if (before >= 0) parts.splice(before + 1, 0, CAPTION_AND, word);
+  else if (after >= 0) parts.splice(after, 0, word, CAPTION_AND);
+  else return text.trim() + (/[^、。,，.\s]\s*$/.test(text) ? CAPTION_AND : LANG !== "ja" && text.trim() ? " " : "") + word;
   return parts.join("");
 }
 // ^ tools/voice_words_check.mjs reads down to here.
@@ -1001,7 +1015,7 @@ for (const [kind, ws] of VOICE_WORDS) {
         captionWritten();
         savePersonFields();
         // Of 響き and 質感 there can be several.
-        if (kind === "響き" || kind === "質感") fill(menu); else hidePop();
+        if (kind !== SEX && kind !== AGE && kind !== PITCH) fill(menu); else hidePop();
       }, { tick: on.has(`${kind} ${word}`) });
     };
     const menu = showMenu(b.getBoundingClientRect(), fill);
@@ -1058,11 +1072,11 @@ async function bringVoice(file) {
     try { buf = await ctx.decodeAudioData(await file.arrayBuffer()); } finally { ctx.close(); }
     const { blob, cut } = wavFrom(buf);
     const r = await fetch(personApi(name, "voice"), { method: "POST", headers: { "Content-Type": "audio/wav", "X-File-Name": encodeURIComponent(file.name) }, body: blob });
-    if (!r.ok) throw new Error(await r.text());
-    if (cut) flash(`最初の${OWN_MAX_SECONDS}秒だけを使用します`);
+    if (!r.ok) throw new Error(await said(r));
+    if (cut) flash(T`最初の${OWN_MAX_SECONDS}秒だけを使用します`);
     reloadPerson();
   } catch (e) {
-    makeError = e instanceof DOMException || e.name === "EncodingError" ? "この音声ファイルは読み込めません" : String(e.message || e);
+    makeError = e instanceof DOMException || e.name === "EncodingError" ? T`この音声ファイルは読み込めません` : String(e.message || e);
     if (person && person.name === name) paintPerson(false);
   } finally {
     drop.classList.remove("busy");
@@ -1076,6 +1090,6 @@ $("p-own-swap").onclick = () => $("p-audio-file").click();
 $("p-make").onclick = async () => {
   if (!await savePersonFields()) return;
   const res = await send("POST", personApi(person.name, "candidates"), {});
-  makeError = res.ok ? "" : await res.text();
+  makeError = res.ok ? "" : await said(res);
   reloadPerson();
 };

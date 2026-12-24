@@ -15,9 +15,9 @@ function selectionIn(text) {
 // can: not an acting word, a bracket, a point or a reading. Acting goes on words outside any range
 // (ranges do not nest) and around whole readings; a reading goes on words with none yet.
 function canTake(body, start, end) {
-  const no = { acting: false, reading: false, why: "セリフの文字だけを選んでください" };
+  const no = { acting: false, reading: false, why: T`セリフの文字だけを選んでください` };
   let inRange = false, readings = [];
-  if (start < headLen(body)) return { ...no, why: "セリフの文字を選んでください" };
+  if (start < headLen(body)) return { ...no, why: T`セリフの文字を選んでください` };
   const ps = pieces(body);
   const q = ps.find(q => q.t === "range" && start >= q.to && end <= q.to + q.wl);
   if (q) { inRange = true; readings = q.words.filter(r => r.t === "reading"); }
@@ -32,7 +32,7 @@ function canTake(body, start, end) {
   return {
     acting: !inRange && !cut,
     reading: !over,
-    why: inRange ? "演技は重ねて付けられません。変更するには、付いている演技を押してください" : cut ? "読みの付いた言葉は、全体を選んでください" : over ? "すでに読みが付いています" : "",
+    why: inRange ? T`演技は重ねて付けられません。変更するには、付いている演技を押してください` : cut ? T`読みの付いた言葉は、全体を選んでください` : over ? T`すでに読みが付いています` : "",
   };
 }
 
@@ -42,7 +42,7 @@ function canTake(body, start, end) {
 // when a key is pressed.
 const plus = el("button", "plus");
 plus.innerHTML = svg("plus");
-plus.title = "ここに音（笑い・ため息・あくびなど）を入れる";
+plus.title = T`ここに音（笑い・ため息・あくびなど）を入れる`;
 plus.hidden = true;
 document.body.appendChild(plus);
 plus.addEventListener("mousedown", e => e.preventDefault());
@@ -71,7 +71,7 @@ plus.addEventListener("click", () => {
   selbar.textContent = "";
   selbar.className = "asking picker";
   selbar.anchor = { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom };
-  candidatePicker(selbar, "sound", "音", c => editSel((a, x, b) => [`${a}(${escWords(c.label)})${b}`, a.length + escWords(c.label).length + 2]));
+  candidatePicker(selbar, "sound", T`音`, c => editSel((a, x, b) => [`${a}(${escWords(c.label)})${b}`, a.length + escWords(c.label).length + 2]));
 });
 editor.addEventListener("scroll", hidePlus, true);
 // Any press anywhere but on it puts it away (a press in the words shows it again if the caret ends
@@ -174,8 +174,8 @@ function paintSelbar(row, sel) {
     if (can) b.onclick = fn;
     selbar.appendChild(b);
   };
-  btn("演技", "選んだ範囲に演技を付ける（[範囲](演技)）。行をすべて選ぶと、行全体の演技になります", askActing, ok.acting);
-  btn("読み", "選んだ文字に読みを付ける（[漢字 =よみ]）", askReading, ok.reading);
+  btn(T`演技`, T`選んだ範囲に演技を付ける（[範囲](演技)）。行をすべて選ぶと、行全体の演技になります`, askActing, ok.acting);
+  btn(T`読み`, T`選んだ文字に読みを付ける（[漢字 =よみ]）`, askReading, ok.reading);
   selbar.hidden = false;
   selbar.anchor = { left: sel.rect.left, right: sel.rect.right, top: sel.rect.top, bottom: sel.rect.bottom };
   placeSelbar();
@@ -301,10 +301,18 @@ const groupDot = g => {
 };
 // One emoji for each group, on the menus' tabs and headings.
 const GROUP_EMOJI = { used: "🕘", joy: "😊", trust: "🤝", fear: "😨", surprise: "😲", sadness: "😢", disgust: "😒", anger: "😠", anticipation: "🤩", none: "💬", nsfw: "💋" };
+// The actings (or sounds) near `q`, all for "", under the names of the page's language: what is picked
+// is written into the script so. The script itself may have either. null: no answer.
+async function actingLike(want, q) {
+  const pal = await getJson(`/api/acting?want=${want}&q=${encodeURIComponent(q)}`).catch(() => null);
+  if (pal && LANG !== "ja") for (const c of pal.items) c.label = c.en;
+  return pal;
+}
 // The whole list of each kind, loaded once, so a window opens at its full size at once.
 const palettes = {};
 function loadPalette(want) {
-  if (!palettes[want]) palettes[want] = fetch(`/api/acting?want=${want}&q=`).then(r => r.json()).catch(() => ({ groups: [], items: [] })).then(pal => {
+  if (!palettes[want]) palettes[want] = actingLike(want, "").then(x => {
+    const pal = x || { groups: [], items: [] };
     // Its colour, known at once for what is picked from it (before the server tells).
     for (const c of want === "acting" ? pal.items : []) if (!pickedGroup.has(c.label)) pickedGroup.set(c.label, c.group);
     return pal;
@@ -346,12 +354,12 @@ async function candidatePicker(box, want, cap, onPick, onRemove, current, extra 
   search.title = cap;
   const inp = el("input");
   // The field says what the window puts in, so a filler is not taken for an acting.
-  inp.placeholder = want === "sound" ? "フィラー" : extra.alone ? "セリフの演技" : cap === "この行全体の演技" ? "行の演技" : "範囲の演技";
+  inp.placeholder = want === "sound" ? T`フィラー` : extra.alone ? T`セリフの演技` : cap === T`この行全体の演技` ? T`行の演技` : T`範囲の演技`;
   search.appendChild(inp);
   // × empties the field, as in any search box; it is there only while something is written.
   const clear = el("button", "pk-clear");
   clear.innerHTML = svg("x");
-  clear.title = "検索をクリア";
+  clear.title = T`検索をクリア`;
   clear.hidden = true;
   clear.onmousedown = e => e.preventDefault();
   clear.onclick = () => { inp.value = ""; inp.dispatchEvent(new Event("input")); inp.focus(); };
@@ -362,7 +370,7 @@ async function candidatePicker(box, want, cap, onPick, onRemove, current, extra 
   if (onRemove) {
     const x = el("button", "pk-remove");
     x.innerHTML = svg("trash");
-    x.title = want === "sound" ? "この音を削除" : "演技を外す（文字は残ります）";
+    x.title = want === "sound" ? T`この音を削除` : T`演技を外す（文字は残ります）`;
     x.onmousedown = e => e.preventDefault();
     x.onclick = onRemove;
     top.appendChild(x);
@@ -412,13 +420,13 @@ async function candidatePicker(box, want, cap, onPick, onRemove, current, extra 
   // alone: a line that is in no script.
   const used = extra.alone ? [] : usedInScript(want, pal);
   if (used.length) {
-    const g = block("used", "この台本で使った", GROUP_EMOJI.used, used.length);
+    const g = block("used", T`この台本で使った`, GROUP_EMOJI.used, used.length);
     for (const [c, n] of used) { const b = item(c, n); g.appendChild(b); all.push([c, b]); }
   }
   for (const [key, name] of pal.groups) {
     const cs = pal.items.filter(c => c.group === key);
     if (!cs.length) continue;
-    const g = block(key, name, GROUP_EMOJI[key] || GROUP_EMOJI.none, cs.length);
+    const g = block(key, told(name), GROUP_EMOJI[key] || GROUP_EMOJI.none, cs.length);
     for (const c of cs) { const b = item(c); g.appendChild(b); all.push([c, b]); }
   }
   const paintRail = () => {
@@ -448,14 +456,14 @@ async function candidatePicker(box, want, cap, onPick, onRemove, current, extra 
     const free = () => {
       if (!extra.onFree) return null;
       const b = el("button", "pk-item pk-free");
-      b.append(el("span", "pk-label", `「${full}」のまま入れる`));
+      b.append(el("span", "pk-label", T`「${full}」のまま入れる`));
       b.onmousedown = e => e.preventDefault();
       b.onclick = () => freeIn(full);
       return b;
     };
     // Until the search by meaning is ready, only names with these letters are found.
-    if (soon) grid.appendChild(el("div", "pk-empty", "似た言葉の検索を準備中…"));
-    if (!found.length) { const f = free(); if (f || !soon) grid.appendChild(f || el("div", "pk-empty", "近いものが見つかりません")); return; }
+    if (soon) grid.appendChild(el("div", "pk-empty", T`似た言葉の検索を準備中…`));
+    if (!found.length) { const f = free(); if (f || !soon) grid.appendChild(f || el("div", "pk-empty", T`近いものが見つかりません`)); return; }
     const g = el("div", "pk-grid near");
     for (const x of found) g.appendChild(x[1]);
     grid.appendChild(g);
@@ -471,12 +479,11 @@ async function candidatePicker(box, want, cap, onPick, onRemove, current, extra 
     // =よみ: the words' reading, not an acting.
     if (extra.onFree && /^[=＝]/.test(q)) {
       found = []; hot = -1; grid.textContent = ""; paintRail();
-      if (q.length > 1) grid.appendChild(el("div", "pk-empty", `読み：${q.slice(1).trim()}`));
+      if (q.length > 1) grid.appendChild(el("div", "pk-empty", T`読み：${q.slice(1).trim()}`));
       return;
     }
-    const r = await fetch(`/api/acting?want=${want}&q=${encodeURIComponent(q)}`);
-    if (my !== seq || !r.ok) return;
-    const x = await r.json();
+    const x = await actingLike(want, q);
+    if (my !== seq || !x) return;
     soon = !!x.status && x.status.state === "loading";
     found = x.items.map(c => [c, item(c)]);
     // What is shown is now of these words, not before.
@@ -488,7 +495,7 @@ async function candidatePicker(box, want, cap, onPick, onRemove, current, extra 
     while (soon) {
       await new Promise(f => setTimeout(f, 700));
       if (my !== seq || !inp.isConnected) return;
-      const s = await fetch(`/api/acting?want=${want}&q=`).then(r => r.json()).catch(() => null);
+      const s = await actingLike(want, "");
       if (my !== seq || !inp.isConnected) return;
       if (s && s.status.state !== "loading") { ask(); return; }
     }
@@ -600,11 +607,11 @@ function openMark(row, mark) {
   const back = { onCancel: () => closeSelbar() };
   if (p.t === "point") {
     const put = w => { closeSelbar(true); selTarget = { row, start: p.o, end: p.o + p.len }; editSel((a, x, b) => [`${a}(${escWords(w)})${b}`, 0], true); };
-    candidatePicker(selbar, "sound", `音「${p.w}」を変更`, c => pickStay(row, p.o, (a, x, b) => [`${a}(${escWords(c.label)})${b}`, 0], c),
+    candidatePicker(selbar, "sound", T`音「${p.w}」を変更`, c => pickStay(row, p.o, (a, x, b) => [`${a}(${escWords(c.label)})${b}`, 0], c),
       () => editSel((a, x, b) => [a + b, 0], true), p.w, { ...back, onFree: put });
   } else {
     const put = w => { closeSelbar(true); selTarget = { row, start: p.o, end: p.o + p.len }; editSel((a, x, b) => [`${a}[${p.text}](${escWords(w)})${b}`, 0], true); };
-    candidatePicker(selbar, "acting", `「${plainWords(p.text)}」の演技を変更`, c => pickStay(row, p.o, (a, x, b) => [`${a}[${p.text}](${escWords(c.label)})${b}`, 0], c),
+    candidatePicker(selbar, "acting", T`「${plainWords(p.text)}」の演技を変更`, c => pickStay(row, p.o, (a, x, b) => [`${a}[${p.text}](${escWords(c.label)})${b}`, 0], c),
       () => editSel((a, x, b) => [a + p.text + b, 0], true), p.acting, { ...back, onFree: put });
   }
 }
@@ -628,7 +635,7 @@ function askActing() {
   selbar.textContent = "";
   selbar.className = "asking picker";
   markSelection(t);
-  candidatePicker(selbar, "acting", `「${plainWords(srcBody(t.row).slice(t.start, t.end))}」の演技`, c =>
+  candidatePicker(selbar, "acting", T`「${plainWords(srcBody(t.row).slice(t.start, t.end))}」の演技`, c =>
     pickStay(t.row, t.start, (a, x, b) => [`${a}[${x}](${escWords(c.label)})${b}`, 0], c));
 }
 // A reading pressed over its characters: the same window, to write another one or take it off.
@@ -642,22 +649,22 @@ function openReading(row, rb) {
   selbar.textContent = "";
   selbar.className = "asking";
   const head = el("div", "cap");
-  head.innerHTML = `<span>「${esc(base)}」の読み</span>`;
+  head.innerHTML = `<span>${T`「${esc(base)}」の読み`}</span>`;
   const inp = el("input");
   inp.value = rb.dataset.y;
-  inp.placeholder = "空にすると読みを外します";
+  inp.placeholder = T`空にすると読みを外します`;
   const put = y => {
     editSel((a, x, b) => [`${a}${y ? `[${escWords(base)} =${escWords(y)}]` : escWords(base)}${b}`, 0], true);
   };
   const line = el("div", "pk-top");
   const x = el("button", "pk-remove");
   x.innerHTML = svg("trash");
-  x.title = "この読みを外す";
+  x.title = T`この読みを外す`;
   x.onmousedown = e => e.preventDefault();
   x.onclick = () => put("");
   line.append(inp, x);
   selbar.append(head, line);
-  withOk(inp, () => put(inp.value.trim()), "この読みにする");
+  withOk(inp, () => put(inp.value.trim()), T`この読みにする`);
   const r = rb.getBoundingClientRect();
   selbar.anchor = { left: r.left, right: r.right, top: r.top, bottom: r.bottom };
   selbar.hidden = false;
@@ -677,16 +684,16 @@ function askReading() {
   selbar.className = "asking";
   markSelection(t);
   const head = el("div", "cap");
-  head.innerHTML = `<span>「${esc(word)}」の読み</span>`;
+  head.innerHTML = `<span>${T`「${esc(word)}」の読み`}</span>`;
   const inp = el("input");
-  inp.placeholder = "ひらがなで";
+  inp.placeholder = T`ひらがなで`;
   selbar.append(head, inp);
   // The Enter is the window's: it must not reach the line (it would split it after the reading).
   withOk(inp, () => {
     const y = inp.value.trim();
     if (!y) return;
     editSel((a, x, b) => [`${a}[${x} =${escWords(y)}]${b}`, (`${a}[${x} =${escWords(y)}]`).length]);
-  }, "この読みを入れる");
+  }, T`この読みを入れる`);
   placeSelbar();
   inp.focus();
   inp.addEventListener("keydown", e => {

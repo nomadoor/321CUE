@@ -16,15 +16,15 @@ function encodeWav(buf) {
 async function addSound(f, start, lane) {
   actx = actx || new AudioContext();
   let buf;
-  try { buf = await actx.decodeAudioData(await f.arrayBuffer()); } catch { flash(`「${f.name}」は音声として読み込めません`); return; }
-  flash(`「${f.name}」を配置しています…`, 0);
+  try { buf = await actx.decodeAudioData(await f.arrayBuffer()); } catch { flash(T`「${f.name}」は音声として読み込めません`); return; }
+  flash(T`「${f.name}」を配置しています…`, 0);
   await tlEdit(async () => {
     const q = new URLSearchParams({ name: f.name, seconds: buf.duration, lane, start: Math.max(0, start) });
     const r = await fetch(`/api/sounds?${q}`, { method: "POST", body: encodeWav(buf) });
-    if (!r.ok) { flash(await r.text(), 5000); return; }
+    if (!r.ok) { flash(await said(r), 5000); return; }
     const { id } = await r.json();
     tlSel = new Set([`s${id}`]);
-    flash(`「${f.name}」を配置しました`);
+    flash(T`「${f.name}」を配置しました`);
   });
 }
 // The sound lane at a height on the screen: a sound lane's own, the next new one under them all,
@@ -50,7 +50,7 @@ function showDropPlace(e) {
   const p = dropPlace(e);
   dropGhost.style.left = `${p.start * PPS}px`;
   dropGhost.style.top = `${soundLaneY(p.lane) + CLIP_IN}px`;
-  dropGhost.textContent = p.lane >= tlLanes.filter(l => l.sound != null).length ? "新しいトラック" : `音${p.lane + 1}`;
+  dropGhost.textContent = p.lane >= tlLanes.filter(l => l.sound != null).length ? T`新しいトラック` : T`音${p.lane + 1}`;
   if (!dropGhost.isConnected) $("tl-canvas").appendChild(dropGhost);
 }
 // A file dropped on the timeline: a video goes in the video column; a sound where showDropPlace said.
@@ -59,7 +59,7 @@ function dropOnTimeline(e) {
   const v = files.find(f => f.type.startsWith("video/"));
   if (v) { putVideo(v); return; }
   const a = files.find(f => f.type.startsWith("audio/"));
-  if (!a) { flash("配置できるのは、動画か音声のファイルです"); return; }
+  if (!a) { flash(T`配置できるのは、動画か音声のファイルです`); return; }
   const p = dropPlace(e);
   addSound(a, p.start, p.lane);
 }
@@ -68,8 +68,8 @@ function dropOnTimeline(e) {
 function setPlayIcon(on) {
   const b = $("tl-play");
   b.querySelector("use").setAttribute("href", on ? "#i-tpause" : "#i-tplay");
-  b.setAttribute("aria-label", on ? "一時停止" : "再生");
-  b.dataset.tip = on ? "一時停止 (Space, Alt+Enter)" : "再生 (Space, Alt+Enter)";
+  b.setAttribute("aria-label", on ? T`一時停止` : T`再生`);
+  b.dataset.tip = on ? T`一時停止 (Space, Alt+Enter)` : T`再生 (Space, Alt+Enter)`;
 }
 // Every line is put on one clock at its own time, as on the timeline: lines that overlap sound
 // together, as they are written out. Playing goes on from the playhead, in the middle of a line too.
@@ -98,7 +98,7 @@ async function playFrom(rowIndex) {
   stopAll();
   tlHandMoved = false;
   const parts = soundsOn();
-  if (!parts.length) { flash("再生できるテイクがまだありません"); return; }
+  if (!parts.length) { flash(T`再生できるテイクがまだありません`); return; }
   const from = areaIn() ?? 0, end = playEnd(parts), lines = parts.filter(x => x.i != null);
   let t0 = tlTime;
   if (rowIndex != null) { const it = lines.find(x => x.i >= rowIndex); t0 = it ? it.start : 0; }

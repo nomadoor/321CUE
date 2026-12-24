@@ -1,5 +1,7 @@
 // 321CUE: write a script, hear it as you write.
-"use strict";
+sayPage();
+// Words said outside the page: the menu bar of a Mac.
+if (window.ipc && /^Mac/.test(navigator.platform)) window.ipc.postMessage(JSON.stringify(SERVER[LANG] || {}));
 
 const $ = id => document.getElementById(id);
 const editor = $("editor");
@@ -64,7 +66,7 @@ function paintPrep(box, h) {
 // The same, its refusal told in the notice. True when it was done.
 async function api(method, url, body) {
   const res = await send(method, url, body).catch(() => null);
-  if (!res || !res.ok) flash(res ? await res.text() : "321CUE から返事がありません");
+  if (!res || !res.ok) flash(res ? await said(res) : T`321CUE から返事がありません`);
   return !!res && res.ok;
 }
 async function getJson(url) { return (await fetch(url)).json(); }
@@ -87,14 +89,14 @@ function folderField(path) {
   inp.spellcheck = false;
   const pick = el("button", "tb");
   pick.append(icon("folder"));
-  pick.dataset.tip = "フォルダを選ぶ";
-  pick.setAttribute("aria-label", "フォルダを選ぶ");
+  pick.dataset.tip = T`フォルダを選ぶ`;
+  pick.setAttribute("aria-label", T`フォルダを選ぶ`);
   pick.hidden = !(state && state.can_pick);
   pick.onclick = async () => {
     pick.disabled = true;
-    const r = await send("POST", "/api/pick-folder", { start: inp.value });
+    const r = await send("POST", "/api/pick-folder", { start: inp.value, label: T`このフォルダにする` });
     pick.disabled = false;
-    if (!r.ok) { flash(await r.text(), 5000); return; }
+    if (!r.ok) { flash(await said(r), 5000); return; }
     if (r.status === 204) return;
     inp.value = await r.json();
     for (const t of ["input", "change"]) inp.dispatchEvent(new Event(t));
@@ -107,7 +109,7 @@ function folderField(path) {
 function hearMark(cls, url) {
   const p = el("span", cls);
   p.innerHTML = svg("play");
-  p.title = url ? "サンプルセリフを再生" : "声が設定されていません";
+  p.title = url ? T`サンプルセリフを再生` : T`声が設定されていません`;
   p.classList.toggle("off", !url);
   p.onclick = e => { e.stopPropagation(); if (url) toggleOrPlay(url, null); };
   return p;
@@ -129,14 +131,14 @@ function inTurn(f) {
     unsent = false;
   }, err => {
     console.error(err);
-    if (!unsent) flash(`台本を保存できませんでした。自動でもう一度保存します。${err.refusal ? `（${err.refusal}）` : ""}`, 0);
+    if (!unsent) flash(T`台本を保存できませんでした。自動でもう一度保存します。` + (err.refusal ? T`（${err.refusal}）` : ""), 0);
     unsent = true;
     setTimeout(() => { if (unsent) (view === "text" ? savePlain : save)(); }, 3000);
   });
   return saving;
 }
 
-const refusal = async res => Object.assign(new Error("not saved"), { refusal: await res.text() });
+const refusal = async res => Object.assign(new Error("not saved"), { refusal: await said(res) });
 // The page closed or loaded again: what is being typed is sent first. Asked about only when that
 // cannot be done.
 addEventListener("beforeunload", e => {
@@ -234,12 +236,12 @@ function rawFrom(kind, speaker, body, acting) {
     default: return body;
   }
 }
-const KIND_LABEL = { heading: "場面", memo: "メモ", blank: "" };
+const KIND_LABEL = { heading: T`場面`, memo: T`メモ`, blank: "" };
 const PLACEHOLDER = {
-  dialogue: "セリフ",
-  heading: "場面",
-  memo: "メモ（読み上げません）",
-  blank: "@ で話す人　# で場面　// でメモ",
+  dialogue: T`セリフ`,
+  heading: T`場面`,
+  memo: T`メモ（読み上げません）`,
+  blank: T`@ で話す人　# で場面　// でメモ`,
 };
 
 // A dialogue body as pieces, each knowing where it starts in the body (UTF-16 offsets). Each mark has
@@ -259,6 +261,8 @@ const splitActing = w => w.split(/[,、，]/).map(x => x.trim()).filter(Boolean)
 // was picked, so a word just put in has its colour at once, not grey until the server answers.
 const pickedGroup = new Map();
 const actingGroup = w => { const c = state && state.acting && state.acting.acting[w]; return c ? c.group : pickedGroup.get(w) || ""; };
+// Known by its whole name first: an English one may have a comma in it (cheerful, animated).
+const actingKnown = w => pickedGroup.has(w) || splitActing(w).every(x => pickedGroup.has(x));
 const CLOSE = c => c === ")" || c === "）";
 const isEsc = c => c === "[" || c === "]" || c === "\\" || OPEN(c) || CLOSE(c);
 const unesc = s => s.replace(/\\([\[\]\\()（）])/g, "$1");
