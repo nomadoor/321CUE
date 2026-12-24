@@ -29,6 +29,15 @@ if a[1] == "click" {
         CGEvent(mouseEventSource: nil, mouseType: t, mouseCursorPosition: p, mouseButton: .left)!.post(tap: .cghidEventTap)
         usleep(80_000)
     }
+} else if a[1] == "drag" {
+    let (x, y, by) = (Double(a[2])!, Double(a[3])!, Double(a[4])!)
+    func send(_ t: CGEventType, _ x: Double) {
+        CGEvent(mouseEventSource: nil, mouseType: t, mouseCursorPosition: CGPoint(x: x, y: y), mouseButton: .left)!.post(tap: .cghidEventTap)
+        usleep(40_000)
+    }
+    send(.mouseMoved, x); send(.leftMouseDown, x)
+    for k in 1...10 { send(.leftMouseDragged, x + by * Double(k) / 10) }
+    send(.leftMouseUp, x + by)
 } else {
     let all = TISCreateInputSourceList(nil, true).takeRetainedValue() as! [TISInputSource]
     for s in all {
@@ -53,6 +62,12 @@ ls -R ~/321CUE | head -20
 echo "== a folder is chosen"
 api POST /api/pick-folder "{\"start\":\"$HOME\"}" > "$shown/../picked" & sleep 4; shot 2-folder; key 'key code 36' 1; wait $!
 cat "$shown/../picked"; echo; ok "the folder" "$(cat "$shown/../picked")" "\"$HOME\""
+
+echo "== put away, and back from the Dock"
+away() { osascript -e 'tell application "System Events" to tell process "321cue" to get value of attribute "AXMinimized" of window 1' 2>&1; }
+osascript -e 'tell application "System Events" to tell process "321cue" to set value of attribute "AXMinimized" of window 1 to true'; sleep 2
+ok "it is put away" "$(away)" true
+open "$app"; sleep 2; ok "it comes back" "$(away)" false
 
 api PATCH /api/settings '{"takes":1,"guide":false}'
 osascript -e 'tell application "System Events" to tell process "321cue" to set size of window 1 to {980, 640}' -e 'tell application "System Events" to tell process "321cue" to set position of window 1 to {10, 40}' 2>&1; sleep 1
@@ -106,6 +121,10 @@ for _ in $(seq 300); do
   case "$now" in "(0, 0,"*|"") break;; esac; sleep 1
 done
 shot 4-made
+# The first clip of the timeline taken 50px to the right: 2 seconds, kept beside the script.
+"$hand" click 120 253; sleep 2; "$hand" drag 480 494 50; sleep 2; shot 4-moved
+gaps=$(python3 -c 'import glob,json,os; print(*[l["gap"] for f in glob.glob(os.path.expanduser("~/321CUE/*.json")) for l in json.load(open(f))["lines"] if l.get("gap")])')
+case "$gaps" in 1.[789]*|2.[012]*) ok "a clip is moved" yes yes;; *) ok "a clip is moved" "$gaps" "about 2.0";; esac
 tail -3 ~/.local/share/321cue/speech.log
 state '[(l["raw"][:12], len(l.get("takes") or [])) for l in s["lines"]]'
 mkdir -p "$shown/voices"; find ~/321CUE -name '*.wav' -newer "$shown/1-opened.png" -exec cp {} "$shown/voices/" \; ; ls -la "$shown/voices"
