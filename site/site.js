@@ -1,5 +1,7 @@
 "use strict";
 const V = new URL(document.currentScript.src).search.slice(1);   // names this build of the files (build.py)
+const APP = new URL("app/", document.currentScript.src);   // the page may be in en/
+const L = (ja, en) => (document.documentElement.lang === "en" ? en : ja);
 const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const ICON = {
   again: '<path d="M19.9 13A8 8 0 1 1 18 6.7L20 9"/><path d="M20 4v5h-5"/>',
@@ -8,7 +10,7 @@ const ICON = {
 
 // ---------- sound: asked when the page is opened, as a browser lets nothing sound before a press ----------
 let loud = false, vol = .8;
-const file = url => `app/${url}`;
+const file = url => new URL(url, APP).href;
 const box = document.getElementById("sound"), slide = box.querySelector("input"), mute = box.querySelector("button");
 function paintSound() {
   const v = loud ? vol : 0;
@@ -16,7 +18,7 @@ function paintSound() {
   slide.style.setProperty("--v", v);
   box.classList.toggle("off", !loud);
   box.classList.toggle("low", v < .5);
-  mute.setAttribute("aria-label", loud ? "音を消す" : "音を出す");
+  mute.setAttribute("aria-label", loud ? L("音を消す", "Mute") : L("音を出す", "Sound on"));
 }
 function setLoud(on) {
   const was = loud;
@@ -46,13 +48,13 @@ async function greet() {
 // ---------- the figures: 321CUE itself in a frame, first shown by a hand, then given over ----------
 const figs = [...document.querySelectorAll("figure")].map(box => {
   const kind = box.dataset.fig;
-  box.innerHTML = `<div class="frame"><button class="veil" aria-label="実演を止めて、自分で動かす"></button></div>
+  box.innerHTML = `<div class="frame"><button class="veil" aria-label="${L("実演を止めて、自分で動かす", "Stop the demo and try it yourself")}"></button></div>
     <figcaption><span class="now" aria-live="polite"></span><button class="again"></button></figcaption>`;
   const veil = box.querySelector(".veil"), now = box.querySelector(".now"), again = box.querySelector(".again");
   const frame = document.createElement("iframe");
   frame.dataset.fig = kind;
-  frame.title = `321CUE の画面：${box.parentElement.querySelector("h2").textContent}`;
-  frame.src = `app/index.html${location.search ? `${location.search}&` : "?"}${V}#/`;
+  frame.title = `${L("321CUE の画面：", "321CUE: ")}${box.parentElement.querySelector("h2").textContent}`;
+  frame.src = `${APP}index.html${location.search ? `${location.search}&` : "?"}${V}#/`;
   veil.before(frame);
   const f = { box, frame, seen: false, inView: false, state: "wait", cue: () => frame.contentWindow && frame.contentWindow.CUE };
   const button = (icon, text) => { again.innerHTML = `<svg viewBox="0 0 24 24">${ICON[icon]}</svg>${text}`; };
@@ -60,8 +62,8 @@ const figs = [...document.querySelectorAll("figure")].map(box => {
   f.idle = () => {
     f.state = "yours";
     veil.hidden = true;
-    say("ここからは、自分で動かせます", true);
-    button("again", "もう一度見る");
+    say(L("ここからは、自分で動かせます", "Now try it yourself"), true);
+    button("again", L("もう一度見る", "Watch again"));
   };
   f.show = async () => {
     const cue = f.cue();
@@ -71,7 +73,7 @@ const figs = [...document.querySelectorAll("figure")].map(box => {
     f.seen = true;
     const me = f.turn = Symbol();
     veil.hidden = false;
-    button("stop", "止める");
+    button("stop", L("止める", "Stop"));
     cue.volume(vol);
     if (kind !== "write") hello.pause();
     const how = await cue.play({ loud, onsay: t => { if (f.turn === me) say(t); } });
@@ -91,7 +93,7 @@ const figs = [...document.querySelectorAll("figure")].map(box => {
   };
   veil.onclick = () => { if (f.state === "show") f.stop(); };
   again.onclick = () => f.state === "show" ? f.stop() : f.show();
-  button("again", "実演を見る");
+  button("again", L("実演を見る", "Watch the demo"));
   if (still) veil.hidden = true;
   return f;
 });

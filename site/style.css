@@ -22,6 +22,12 @@ a:hover { color: var(--head); }
 #sound input { appearance: none; width: 88px; height: 36px; margin: 0; background: linear-gradient(to right, var(--text) calc(var(--v) * 100%), #3a3a3a 0) center / 100% 2px no-repeat; cursor: pointer; }
 #sound input::-webkit-slider-thumb { appearance: none; width: 12px; height: 12px; border-radius: 50%; background: var(--head); }
 #sound input::-moz-range-thumb { width: 12px; height: 12px; border: 0; border-radius: 50%; background: var(--head); }
+/* The languages, the one of the page lit: at the top of the page, and under what is asked on opening. */
+.langs { display: flex; gap: 16px; font-size: 13px; font-weight: 500; }
+.langs a { color: var(--mute); text-decoration: none; transition: color .15s; }
+.langs a:is(:hover, [aria-current]) { color: var(--head); }
+main > .langs { position: absolute; top: 18px; left: 24px; }
+#ask .langs { justify-content: center; margin-top: 28px; }
 /* Asked over the page, which shows dimly behind and waits. */
 #ask { margin: auto; max-width: calc(100vw - 32px); padding: 0; border: 0; background: none; outline: 0; color: var(--head); text-align: center; font-size: 17px; font-weight: 700; }
 html:has(#ask[open]) { overflow: hidden; }
@@ -80,6 +86,7 @@ code { font: inherit; color: var(--head); }
 .fine { margin: 32px 0 0; padding: 0; list-style: none; text-align: left; font-size: 13px; color: var(--mute); }
 .fine li { padding-left: 1.4em; text-indent: -1.4em; }
 .fine li::before { content: "※"; display: inline-block; width: 1.4em; text-indent: 0; }
+.fine li:lang(en)::before { content: "*"; }
 
 figure { margin: 28px 0 0; }
 .frame { position: relative; border-radius: 12px; overflow: hidden; background: #181818; box-shadow: 0 24px 70px #0008; }
@@ -112,6 +119,7 @@ figcaption { display: flex; align-items: center; gap: 16px; min-height: 44px; pa
   #sound input { display: none; }
   main { padding: 0 18px 96px; }
   header { padding-top: 64px; }
+  main > .langs { left: 18px; }
   section { margin-top: 84px; }
   figure { margin-inline: -10px; }
   [data-fig="write"] .frame { height: 400px; }

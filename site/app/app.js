@@ -1,5 +1,632 @@
-// 321CUE: write a script, hear it as you write.
 "use strict";
+// ---------- the page's language ----------
+// Every word the page shows is written where it is used, in Japanese, as T`…`. en.js has the same in
+// English, by the Japanese, and what the server says in a list of its own (SERVER): the server knows
+// nothing of the page's language. tools/words_check.mjs finds what is not there.
+const WORDS = {}, SERVER = {};
+// Kept in this browser, and put on the page before it is drawn (theme.js).
+const LANG = document.documentElement.lang;
+// {0} is what is put in; {0 line|lines} the number with its word, one or more.
+const putIn = (to, v) => to.replace(/\{(\d)(?: ([^|}]*)\|([^}]*))?\}/g, (_, k, one, more) => (more === undefined ? v[k] : `${v[k]} ${String(v[k]) === "1" ? one : more}`));
+function T(s, ...v) {
+  const to = (WORDS[LANG] || {})[s.reduce((a, b, k) => `${a}{${k - 1}}${b}`)];
+  return to === undefined ? String.raw({ raw: s }, ...v) : putIn(to, v);
+}
+// What the server says, whole or with something in it. What stands in 「」 is a name and stays; the
+// rest may be words of the server's too, as are those after a colon.
+let serverForms = null;
+function told(s) {
+  const words = SERVER[LANG];
+  if (!words || !s) return s;
+  if (words[s] !== undefined) return words[s];
+  serverForms ||= Object.keys(words).filter(k => k.includes("{0}")).sort((a, b) => b.length - a.length)
+    .map(k => [new RegExp(`^${k.split(/\{\d\}/).map(x => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("([^]*?)")}$`), words[k], [...k.matchAll(/(.?)\{\d\}/g)].map(m => m[1] === "「")]);
+  for (const [form, to, names] of serverForms) {
+    const m = form.exec(s);
+    if (m) return putIn(to, m.slice(1).map((x, k) => (names[k] ? x : told(x))));
+  }
+  for (const by of ["\n", ": "]) { const k = s.indexOf(by); if (k >= 0) return told(s.slice(0, k)) + by + told(s.slice(k + by.length)); }
+  return s;
+}
+const said = async res => told(await res.text());
+// The page as it is written (index.html), before anything is drawn on it.
+function sayPage() {
+  if (!WORDS[LANG]) return;
+  const say = s => s.replace(/\S(?:[^]*\S)?/, x => WORDS[LANG][x] ?? x);
+  const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  while (texts.nextNode()) texts.currentNode.data = say(texts.currentNode.data);
+  for (const name of ["aria-label", "title", "data-tip", "placeholder"]) for (const e of document.querySelectorAll(`[${name}]`)) e.setAttribute(name, say(e.getAttribute(name)));
+}
+// The page in English, by the Japanese it is written in (lang.js). A Japanese phrase changed is
+// changed here too: `cargo test` names those that are not.
+WORDS.en = {
+"サイドバーを閉じる": "Close sidebar",
+"サイドバーを開く": "Open sidebar",
+"検索": "Search",
+"検索…": "Search…",
+"ペルソナ": "Personas",
+"台本": "Scripts",
+"新しいフォルダ": "New folder",
+"新しいフォルダ{0}": "New folder {0}",
+"新しい台本": "New script",
+"無題": "Untitled",
+"無題{0}": "Untitled {0}",
+"設定": "Settings",
+"テーマ": "Theme",
+"ライト": "Light",
+"ダーク": "Dark",
+"自動": "Auto",
+"手動": "Manual",
+"言語": "Language",
+"オン": "On",
+"オフ": "Off",
+"名前": "Name",
+"名前を変更": "Rename",
+"表示": "View",
+"リッチ": "Rich",
+"テキスト": "Text",
+"元に戻す (Ctrl+Z)": "Undo (Ctrl+Z)",
+"元に戻す": "Undo",
+"やり直す (Ctrl+Y)": "Redo (Ctrl+Y)",
+"やり直す": "Redo",
+"これ以上は戻せません": "Nothing more to undo",
+"やり直せる操作がありません": "Nothing to redo",
+"複製": "Duplicate",
+"削除": "Delete",
+"変更": "Change",
+"外す": "Remove",
+"決定": "OK",
+"閉じる": "Close",
+"閉じる (Esc)": "Close (Esc)",
+"その他": "Other",
+"空": "Empty",
+
+"生成の方法": "When to generate",
+"書き出し": "Export",
+"台本（テキスト）": "Script (text)",
+"ドラッグで高さを変更": "Drag to change the height",
+"ドラッグで幅を変更": "Drag to change the width",
+"場面": "Scene",
+"メモ": "Note",
+"メモ（読み上げません）": "Note (not read aloud)",
+"セリフ": "Line (in Japanese)",
+"@ で話す人　# で場面　// でメモ": "@ speaker　# scene　// note",
+"＋演技": "+ Acting",
+"演技": "Acting",
+"読み": "Reading",
+"音": "Sound",
+
+"タイムライン": "Timeline",
+"再生": "Play",
+"再生 (Space, Alt+Enter)": "Play (Space, Alt+Enter)",
+"一時停止": "Pause",
+"一時停止 (Space, Alt+Enter)": "Pause (Space, Alt+Enter)",
+"停止": "Stop",
+"停止して先頭（IN）に戻る": "Stop and go back to the start (IN)",
+"くり返す": "Repeat",
+"くり返し：オン": "Repeat: on",
+"くり返し：オフ": "Repeat: off",
+"再生音量": "Playback volume",
+"再生音量、消音中。クリックで解除": "Playback volume, muted. Click to unmute",
+"再生音量 {0}。クリックで消音": "Playback volume {0}. Click to mute",
+"IN {0} · 今の位置に (I)": "IN {0} · Set to here (I)",
+"今の位置を IN にする (I)": "Set IN here (I)",
+"OUT {0} · 今の位置に (O)": "OUT {0} · Set to here (O)",
+"今の位置を OUT にする (O)": "Set OUT here (O)",
+"IN と OUT を外す": "Clear IN and OUT",
+"IN と OUT は設定されていません": "IN and OUT are not set",
+"位置を固定": "Pin in place",
+"位置を固定 (P)": "Pin in place (P)",
+"固定を解除 (P)": "Unpin (P)",
+"位置を固定 · セリフを選ぶと使えます": "Pin in place · Select a line first",
+"選択中のクリップを削除": "Delete the selected clips",
+"選択中のクリップを削除 (Del)": "Delete the selected clips (Del)",
+"削除 · クリップを選ぶと使えます": "Delete · Select a clip first",
+"音量 · クリップを選ぶと使えます": "Volume · Select a clip first",
+"選択中のクリップの音量 · 左右にドラッグで変更（Shift で微調整）、クリックで入力、ダブルクリックで 0dB": "Volume of the selected clips · Drag sideways to change (Shift for fine steps), click to type, double-click for 0dB",
+"縮小": "Zoom out",
+"拡大": "Zoom in",
+"消音": "Mute",
+"このトラックだけ再生": "Solo",
+"{0}：{1}": "{0}: {1}",
+"{0} 〜 {1}": "{0} – {1}",
+"このトラックの音量 dB": "Volume of this track, in dB",
+"新しいトラック": "New track",
+"音{0}": "Sound {0}",
+"前のセリフと重なっています": "Overlaps the line before",
+"音声がまだないため、長さは目安です": "No audio yet, so the length is a guess",
+"前と入れ替える": "Swap with the one before",
+"{0} に固定": "Pin at {0}",
+"フェードイン {0}s": "Fade in {0}s",
+"フェードアウト {0}s": "Fade out {0}s",
+"長さ {0}s": "Length {0}s",
+"音声ファイルをここにドロップ": "Drop an audio file here",
+"動画をここにドロップ": "Drop a video here",
+"動画を配置": "Add a video",
+"動画を開く": "Open the video",
+"動画を閉じる": "Close the video",
+"大きく表示": "Enlarge",
+"動画を大きく表示": "Enlarge the video",
+"元の大きさに戻す": "Back to normal size",
+"動画を元の大きさに戻す": "Back to normal size",
+"「{0}」は音声として読み込めません": "“{0}” cannot be read as audio",
+"「{0}」を配置しています…": "Adding “{0}”…",
+"「{0}」を配置しました": "Added “{0}”",
+"配置できるのは、動画か音声のファイルです": "Only video and audio files can be added",
+"再生できるテイクがまだありません": "There are no takes to play yet",
+"タイムラインの変更を保存できませんでした": "The change to the timeline could not be saved",
+
+"ホーム": "Home",
+"最近の台本": "Recent scripts",
+"台本はまだありません": "No scripts yet",
+"未生成 {0}行": "{0 line|lines} to generate",
+"生成済み": "Generated",
+"新しいペルソナ": "New persona",
+"新しいペルソナ{0}": "Persona{0}",
+"新しいペルソナの名前": "Name of the new persona",
+"例：あいこ": "e.g. Aiko",
+"並べ替え": "Sort",
+"サイドバーの順": "As in the sidebar",
+"更新した日": "Date modified",
+"大きいアイコン": "Large icons",
+"小さいアイコン": "Small icons",
+"一覧": "List",
+"フォルダ {0}": "{0 folder|folders}",
+"台本 {0}": "{0 script|scripts}",
+"{0}人": "{0 persona|personas}",
+"{0} 個": "{0 item|items}",
+"{0} 個を削除": "Delete {0 item|items}",
+"「{0}」": "“{0}”",
+"{0}を削除しました": "Deleted {0}",
+"台本には見つかりません": "Nothing found in scripts",
+"フォルダを選ぶ": "Choose a folder",
+"このフォルダにする": "Use this folder",
+"フォルダを開く": "Open folder",
+
+"ドラッグで並べ替え、右クリックでメニュー": "Drag to move, right-click for the menu",
+"行のメニュー": "Line menu",
+"行を追加": "Add a line",
+"「{0}」の行を追加": "Add a line for “{0}”",
+"場面を追加": "Add a scene",
+"メモを追加": "Add a note",
+"{0} 行を複製": "Duplicate {0 line|lines}",
+"{0} 行を削除": "Delete {0 line|lines}",
+"{0} 行を削除 (Del)": "Delete {0 line|lines} (Del)",
+"この行全体の演技": "Acting for the whole line",
+"この行全体の演技：{0} → {1}": "Acting for the whole line: {0} → {1}",
+"この行全体の演技：{0}（まだ変換されていません）": "Acting for the whole line: {0} (not converted yet)",
+"演技：{0} → {1}": "Acting: {0} → {1}",
+"演技：{0}（まだ変換されていません）": "Acting: {0} (not converted yet)",
+"音：{0} → {1}": "Sound: {0} → {1}",
+"音：{0}（まだ変換されていません）": "Sound: {0} (not converted yet)",
+"演技タグに変換できません": "Cannot be converted to an acting tag",
+"かっこが閉じていません": "The bracket is not closed",
+"ペルソナがまだありません": "There is no such persona yet",
+"「{0}」のペルソナはまだありません。クリックで作成": "There is no persona “{0}” yet. Click to create it",
+"声が設定されていません": "No voice is set",
+"「{0}」の声が設定されていません": "“{0}” has no voice set",
+"話す人": "Speaker",
+"話す人を変更": "Change the speaker",
+"変更する範囲": "What to change",
+"この行だけ": "This line only",
+"{0}の{1}行すべて": "All {1 line|lines} of {0}",
+"「{0}」を新規作成": "Create “{0}”",
+"{0}のページを開く": "Open the page of {0}",
+"「{0}」のペルソナを作る": "Create the persona “{0}”",
+"「{0}」というペルソナはありません。作成しますか？": "There is no persona “{0}”. Create it?",
+"音声エンジンが動いていません（{0}）": "The speech engine is not running ({0})",
+"音声エンジンが停止しています": "The speech engine has stopped",
+"モデルに送る文": "Sent to the model",
+"{0}の声を作る": "Make a voice for {0}",
+
+"セリフの文字だけを選んでください": "Select only the words of the line",
+"セリフの文字を選んでください": "Select words of the line",
+"演技は重ねて付けられません。変更するには、付いている演技を押してください": "These words already have an acting. Click it to change it",
+"読みの付いた言葉は、全体を選んでください": "Select the whole word that has a reading",
+"すでに読みが付いています": "This already has a reading",
+"ここに音（笑い・ため息・あくびなど）を入れる": "Add a sound here (a laugh, a sigh, a yawn…)",
+"選んだ範囲に演技を付ける（[範囲](演技)）。行をすべて選ぶと、行全体の演技になります": "Add acting to the selected words ([words](acting)). Select all of the line for the whole line",
+"選んだ文字に読みを付ける（[漢字 =よみ]）": "Add a reading to the selected words ([漢字 =よみ])",
+"フィラー": "Fillers",
+"セリフの演技": "Acting",
+"行の演技": "Acting for the line",
+"範囲の演技": "Acting for these words",
+"検索をクリア": "Clear the search",
+"この音を削除": "Delete this sound",
+"演技を外す（文字は残ります）": "Remove the acting (the words stay)",
+"この台本で使った": "Used in this script",
+"「{0}」のまま入れる": "Use “{0}” as it is",
+"似た言葉の検索を準備中…": "Getting the search for similar words ready…",
+"近いものが見つかりません": "Nothing similar found",
+"読み：{0}": "Reading: {0}",
+"音「{0}」を変更": "Change the sound “{0}”",
+"「{0}」の演技を変更": "Change the acting of “{0}”",
+"「{0}」の演技": "Acting for “{0}”",
+"「{0}」の読み": "Reading of “{0}”",
+"空にすると読みを外します": "Empty it to remove the reading",
+"この読みを外す": "Remove this reading",
+"この読みにする": "Use this reading",
+"ひらがなで": "In hiragana",
+"この読みを入れる": "Add this reading",
+
+"生成": "Generate",
+"生成 {0}行": "Generate {0 line|lines}",
+"自動生成": "Auto",
+"生成中": "Generating",
+"生成中…": "Generating…",
+"生成中 {0}行": "Generating {0 line|lines}",
+"生成待ち": "Waiting",
+"生成できませんでした": "Could not generate",
+"クリックで生成": "Click to generate",
+"クリックでこの行を生成": "Click to generate this line",
+"クリックで作り直す": "Click to try again",
+"行を離れると生成します": "Generated when you leave the line",
+"行を離れると生成します。クリックすると、入力中の行もすぐに生成します": "Generated when you leave a line. Click to generate the line you are writing now",
+"行を離れたときに生成": "Generate when you leave a line",
+"「生成」を押したときに生成": "Generate when you click “Generate”",
+"設定で「常に手動で生成」がオンになっています": "“Always generate manually” is on in Settings",
+"音声はまだありません": "No audio yet",
+"旧": "old",
+"{0}秒　": "{0}s  ",
+"変更前の設定で作ったテイク。": "Made with the settings before the change. ",
+"変更前の設定のテイクを採用": "Use the take made with the settings before the change",
+"採用中": "In use",
+"クリックで採用": "Click to use",
+"テイク{0}を採用": "Use take {0}",
+"採用中のテイクを残して、ほかを作り直す": "Keep the take in use and make the others again",
+"採用中以外のテイクを作り直す": "Make the takes not in use again",
+
+"321CUE から返事がありません": "321CUE does not answer",
+"台本を保存できませんでした。自動でもう一度保存します。": "The script could not be saved. It will be saved again automatically.",
+"（{0}）": " ({0})",
+"「{0}」がほかで書き換えられたため、直前の編集を保存できませんでした": "“{0}” was changed elsewhere, so your last edit could not be saved",
+"台本がほかで大きく書き換えられたため、読み込み直しました。「元に戻す」で、あなたの編集に戻せます。": "The script was changed a lot elsewhere and has been loaded again. Use Undo to go back to your edits.",
+"同じ行がAIなどにも編集されていたため、あなたの編集を残しました：{0}": "The same lines were also edited elsewhere, by an AI for example. Your edits were kept: {0}",
+
+"画像と色": "Picture and color",
+"画像を追加": "Add a picture",
+"この画像を削除": "Delete this picture",
+"このペルソナを削除": "Delete this persona",
+"「{0}」を削除しますか？\n声のファイルは保管され、台本の行もそのまま残ります。": "Delete “{0}”?\nThe voice files are kept, and the lines in your scripts stay as they are.",
+"「{0}」を「{1}」に変更しました{2}{3}": "Renamed “{0}” to “{1}”{2}{3}",
+"（台本{0}本の{1}行も変更）": " (and {1 line|lines} in {0 script|scripts})",
+"。{0}は読み込めず、変更していません": ". Could not be read, so not changed: {0}",
+"サンプルセリフを再生": "Play a sample line",
+"声を再生": "Play the voice",
+"声を選ぶ": "Choose a voice",
+"声を作る": "Make a voice",
+"声を変える": "Change the voice",
+"声の作り方": "Making a voice",
+"テキストから作る": "From a description",
+"音声から作る": "From a recording",
+"声の特徴": "What the voice is like",
+"例：二十代の女性の声。やや高めで、明るく澄んだ声質。\n例：年配の男性の声。低めで、温かく、少しかすれた声質。": "e.g. The voice of a woman in her twenties. A little high, bright and clear.\ne.g. The voice of an elderly man. Low, warm and slightly raspy.",
+"録音した声をまねて話します。話者1人、120秒まで": "Speaks in the voice of a recording. One speaker, up to 120 seconds",
+"ファイルを選択": "Choose a file",
+"最初の{0}秒だけを使用します": "Only the first {0} seconds are used",
+"この音声ファイルは読み込めません": "This audio file cannot be read",
+"シャッフル": "Shuffle",
+"準備中": "Getting ready",
+"保留": "Keep",
+"候補{0}": "Voice {0}",
+"{0}、{1}": "{0}, {1}",
+"候補が話すセリフ": "What the voices say",
+"試聴": "Listen",
+"サンプルセリフ": "Sample lines",
+"書いたセリフ": "Your line",
+"演技を付ける": "Add acting",
+"演技：{0}": "Acting: {0}",
+"このセリフの演技": "Acting for this line",
+"セリフを書くと、{0}の声で聴けます": "Write a line in Japanese to hear {0} say it",
+"セリフを書くと、候補の声で聴けます": "Write a line in Japanese to hear the voices say it",
+"ここに、{0}の声の候補が並びます": "Voices for {0} will appear here",
+"{0}の声にする": "Use for {0}",
+"モデルも {0} になります": "The model changes to {0} too.",
+"台本の{0}行が、この声になります": "{0 line|lines} in your scripts will use this voice.",
+"　": " ",
+"声を作るモデル": "Model that makes the voice",
+"声を作るモデル：{0}": "Model that makes the voice: {0}",
+"（使用できません）": " (not available)",
+"音声エンジンに未接続": "Not connected to the speech engine",
+"音声エンジンに接続していないため、表示できません": "Not shown, as the speech engine is not connected",
+"このモデルでは、テキストから声を作れません": "This model cannot make a voice from a description",
+"このモデルでは、この声を使えませんでした（{0}）": "This voice could not be used with this model ({0})",
+"調整": "Adjust",
+"このモデルに調整できる項目はありません": "There is nothing to adjust for this model",
+"既定に戻す": "Reset to default",
+"既定（{0}）に戻す": "Reset to default ({0})",
+"登場する台本": "Appears in",
+"{0}行": "{0 line|lines}",
+"まだどの台本でも使われていません": "Not used in any script yet",
+"ふつう": "Neutral",
+
+"種類": "Type",
+"1ファイルにまとめる": "One file",
+"行ごとに分ける": "A file for each line",
+"すべてをまとめた1本の音声": "Everything mixed into one audio file",
+"行ごとの音声と、タイムライン": "Audio for each line, and a timeline",
+"形式": "Format",
+"保存先": "Location",
+"内容": "Contents",
+"セリフ {0}行": "{0 line|lines}",
+"（音声のない{0}行は書き出されません）": " ({0} without audio left out)",
+"、効果音 {0}個": ", {0 sound effect|sound effects}",
+"書き出す": "Export",
+"{0}。置き換えますか？": "{0}. Replace it?",
+"音声のない{0}行": "{0 line|lines} without audio",
+"ファイルが見つからない音{0}個": "{0 sound|sounds} whose file is missing",
+"と、": " and ",
+"（{0}を除く）": " (except {0})",
+"{0}行を書き出しました{1}：{2}": "Exported {0 line|lines}{1}: {2}",
+
+"「」を [] に": "Turn 「」 into []",
+"日本語入力の「」を [] に置き換えます": "Replaces 「」 typed with a Japanese keyboard",
+"演技と効果音の候補に、性的な言葉を含めます": "Includes sexual words in the lists of acting and sounds",
+"自動にすると、行を離れたときに生成します": "With Auto, a line is generated when you leave it",
+"テイク数": "Takes",
+"1行あたりに生成する数": "How many to generate for each line",
+"未採用テイクの削除": "Delete unused takes",
+"採用中と、今のセリフのテイクは残ります。元には戻せません": "Takes in use and takes of the current lines are kept. This cannot be undone",
+"削除できるテイクはありません": "There are no takes to delete",
+"採用していないテイク {0}本（{1}）を削除しますか？\n採用中のテイクと、今のセリフのテイクは残ります。削除すると元に戻せません。": "Delete {0 unused take|unused takes} ({1})?\nTakes in use and takes of the current lines are kept. This cannot be undone.",
+"テイク {0}本を削除しました（{1}）": "Deleted {0 take|takes} ({1})",
+"ペルソナのページで再生するセリフです。「# グループ名」「> 演技」に続けて、次の行にセリフを書きます": "Played on the persona pages. Write “# group name” and “> acting”, then the line in Japanese below",
+"サンプルセリフが1つもないため、保存していません": "Not saved, as there are no sample lines",
+"サンプルセリフを既定の5組に戻しますか？": "Reset the sample lines to the 5 default groups?",
+"外部サーバー": "External server",
+"接続先": "Address",
+"接続": "Connect",
+"内蔵されていないモデルを使うときの、外部サーバーの URL。現在は Irodori-TTS-Server に対応しています": "URL of an external server, for models that are not built in. Irodori-TTS-Server is supported for now",
+"接続中。ペルソナのモデルで選べます：{0}": "Connected. Models you can choose for a persona: {0}",
+"、": ", ",
+"接続できません。このサーバーのモデルを使うペルソナは、声を生成できません": "Cannot connect. Personas that use a model of this server cannot speak",
+"テスト用の仮の声で動いています（起動時の指定）": "Running with a stand-in voice for testing (set at startup)",
+"一覧にない演技の言葉は、準備が終わるまで使えません（{0}）": "Acting words not in the list cannot be used until this is ready ({0})",
+"一覧にない演技の言葉は使えません（{0}）": "Acting words not in the list cannot be used ({0})",
+"常に手動で生成": "Always generate manually",
+"「生成」を押すまで生成しません。従量課金のサービス向けです": "Generates nothing until you click “Generate”. For services that charge by use",
+"使い方のガイド": "Guide",
+"実際の画面で、順番に説明します": "Shows you around, step by step, on the real screen",
+"台本の書き方": "Writing a script",
+"321CUE の終了": "Quit 321CUE",
+"タブを閉じても、321CUE は動き続けます": "321CUE keeps running after you close the tab",
+"終了": "Quit",
+"終了できませんでした": "Could not quit",
+"保存できなかった変更があります。321CUE を終了しますか？": "Some changes could not be saved. Quit 321CUE?",
+"生成中のテイクは保存されません。321CUE を終了しますか？": "Takes being generated will not be saved. Quit 321CUE?",
+"321CUE を終了しました。このタブは閉じてかまいません": "321CUE has quit. You can close this tab",
+
+"321CUEへようこそ！": "Welcome to 321CUE!",
+"ガイドを終える": "End guide",
+"次へ": "Next",
+"再生しています。下のタイムラインには、声が話す順に並んでいます。": "Playing. The timeline below shows the voices in the order they speak.",
+"まず、全部を聴いてみましょう。ここを押してください。": "First, let's listen to the whole script. Click here.",
+"声を作りましょう。{0}": "Now let's make the voice.{0}",
+"最初の1回だけ、約2GBをダウンロードします。": " About 2 GB is downloaded, the first time only.",
+"このセリフを押して、好きな言葉に書きかえてください。": "Click this line and write something else, in Japanese. The voices speak Japanese.",
+"話す人を選んでください。": "Choose who speaks.",
+"話す人を変えてみましょう。名前を押してください。": "Let's change who speaks. Click the name.",
+"言い方を選んでください。": "Choose how it is said.",
+"セリフ全体の言い方を変えてみましょう。ここを押してください。": "Let's change how the whole line is said. Click here.",
+"付きました。ほかの場所を押すと、一覧が閉じます。": "Done. Click anywhere else to close the list.",
+"一部だけ変えることもできます。お手本のように、押したまま文字をなぞってください。": "You can change just a part of it, too. Drag over some of the words, as shown.",
+"上に出た「演技」を押してください。": "Click “Acting” above the words.",
+"入れたいものを選んでください。": "Choose what to add.",
+"セリフの終わりに出る「＋」を押すと、ため息や笑いなどのフィラーを入れられます。": "Click the + at the end of the line to add a filler, such as a sigh or a laugh.",
+"続きのセリフを書いてください。": "Write the next line, in Japanese.",
+"行を足しましょう。セリフの終わりで Enter を押してください。": "Let's add a line. Press Enter at the end of this one.",
+"{0}数字にカーソルをのせると、その声を聴けます。気に入った数字を押してください。": "{0}Rest the pointer on a number to hear that take, and click the one you like.",
+"声ができました。": "The takes are ready. ",
+"声を作れませんでした。": "The voice could not be made.",
+"声を作っています。": "Making the voice.",
+"この行の声は、タイムラインではここにあります。左右にドラッグすると、前のセリフとの間を変えられます。": "This is the line on the timeline. Drag it left or right to change the pause before it.",
+"ガイドはここまでです。できあがった音声は、「書き出し」からファイルに保存できます。新しい声を作るときは、左の「ペルソナ」を開いてください。": "That is the end of the guide. Use “Export” to save the audio to a file. To make a new voice, open “Personas” on the left.",
+"ペルソナは、セリフを話す人です。1人作ってみましょう。「新しいペルソナ」を押してください。": "A persona is someone who speaks your lines. Let's make one. Click “New persona”.",
+"名前を付けて、Enter を押してください。": "Type a name and press Enter.",
+"声の作り方は2つあります。どんな声かを文章で書く方法と、録音した声をまねる方法（ボイスクローン）です。どちらかを選んでください。": "There are two ways to make a voice: describe it in words, or copy one from a recording (voice cloning). Choose one.",
+"性別や年齢、声の高さや響きを書いて、「声を作る」を押してください。たとえば「二十代の女性の声。やや高めで、明るく澄んだ声質。」のように書きます。": "Describe the gender, age, pitch and tone, then click “Make a voice”. For example: “The voice of a woman in her twenties. A little high, bright and clear.”",
+"録音を入れてください。その人の声で、どんなセリフも話せるようになります。自分の声か、使う許可のある声を使ってください。": "Add a recording. Any line can then be spoken in that voice. Use your own voice, or one you have permission to use.",
+"「候補が話すセリフ」を上から順に話します。": "reads “What the voices say” from the top.",
+"声を作っています。できた声は、{0}": "Making the voices. Each one {0}",
+"声ができました。どの声も、{0}聴きくらべて、気に入った声を押してください。": "The voices are ready. Each one {0} Compare them and click the one you like.",
+"声ができました。押すと、{0}": "The voice is ready. Click it and it {0}",
+"この声でよければ、「{0}の声にする」を押してください。": "If you like this voice, click “Use for {0}”.",
+"{0}の声が決まりました。あとで変えたくなったら、ここから変えられます。": "{0} has a voice now. You can change it here at any time."
+};
+
+// What the server says.
+SERVER.en = {
+"話す速さ": "Speaking speed",
+"元の声への忠実度": "Closeness to the original voice",
+"演技タグへの忠実度": "Closeness to the acting tags",
+"セリフへの忠実度": "Closeness to the line",
+"生成のステップ数": "Generation steps",
+
+"喜び": "Joy",
+"信頼": "Trust",
+"恐れ": "Fear",
+"驚き": "Surprise",
+"悲しみ": "Sadness",
+"嫌悪": "Disgust",
+"怒り": "Anger",
+"期待": "Anticipation",
+"感情でないもの": "Not an emotion",
+
+"ふつう": "Neutral",
+"女性": "Woman",
+"男性": "Man",
+"子ども": "Child",
+"年配": "Elderly",
+"普段の声で": "calm, matter-of-fact",
+"声をひそめて": "hushed, tense",
+"大声で、怒って": "furious, shouting",
+
+"準備中": "getting ready",
+"オフ": "off",
+"まだ準備中です": "Still getting ready",
+"言葉の一覧を準備中": "getting the list of words ready",
+"モデルを読み込み中": "loading the model",
+"モデルをダウンロードしています（{0}、初回のみ）": "downloading the model ({0}, the first time only)",
+"ダウンロードしたモデルが壊れています（{0} の SHA-256 が一致しません）": "The downloaded model is damaged (the SHA-256 of {0} does not match)",
+"演技の言葉を変換する準備をしています（{0}）": "Getting ready to convert acting words ({0})",
+"演技の言葉を変換できません（{0}）。メニューにある言葉は使えます": "This acting word cannot be converted ({0}). The words in the menu can be used",
+"演技の言葉の一覧が空です": "The list of acting words is empty",
+
+"音声エンジンが応答しません（{0}）": "The speech engine does not answer ({0})",
+"このモデルでは使えない入力です（{0}）": "This model cannot use this input ({0})",
+"声を生成できませんでした（{0}）": "The voice could not be generated ({0})",
+"音声エンジンがありません": "There is no speech engine",
+"音声エンジンが動いていないため、声を生成できません": "The speech engine is not running, so no voice can be generated",
+"音声エンジンが、このセリフの生成中に2回止まりました": "The speech engine stopped twice while generating this line",
+"音声エンジンをダウンロードしています（初回のみ）": "Downloading the speech engine (the first time only)",
+"音声エンジンをダウンロードしています（初回のみ）　{0}%": "Downloading the speech engine (the first time only)  {0}%",
+"音声エンジンを準備しています": "Getting the speech engine ready",
+"音声モデルをダウンロードしています（初回のみ）　{0}": "Downloading the voice model (the first time only)  {0}",
+"音声モデルを読み込んでいます": "Loading the voice model",
+"音声モデルはまだ読み込まれていません": "The voice model is not loaded yet",
+"音声モデルは読み込まれていません": "The voice model is not loaded",
+"{0} 読み込み済み": "{0} is loaded",
+"{0} 読み込み中": "Loading {0}",
+"{0} 未読み込み（最初の生成時に読み込みます）": "{0} is not loaded (it loads the first time you generate)",
+"{0} に切り替えています": "Switching to {0}",
+"{0} は、どの音声エンジンにもありません": "No speech engine has {0}",
+"{0} は設定のモデルにありません": "{0} is not among the models in the settings",
+"10分待っても応答がありません": "no answer after 10 minutes",
+"キャンセルされました": "canceled",
+"{0} をダウンロードできませんでした（{1}）": "Could not download {0} ({1})",
+"この OS に対応した speech.cpp はありません": "There is no speech.cpp for this system",
+"ダウンロードした speech.cpp が壊れています（SHA-256 が一致しません）": "The downloaded speech.cpp is damaged (its SHA-256 does not match)",
+"speech.cpp が動いていません": "speech.cpp is not running",
+"speech.cpp が停止しました": "speech.cpp has stopped",
+"speech.cpp を実行できません": "speech.cpp cannot be run",
+"speech.cpp に {0} はありません": "speech.cpp does not have {0}",
+"speech.cpp の準備が10分たっても終わりません": "speech.cpp was not ready after 10 minutes",
+"speech.cpp が応答せずに終了しました（{0}）": "speech.cpp ended without an answer ({0})",
+"speech.cpp の応答を読み取れません: {0}": "The answer of speech.cpp cannot be read: {0}",
+"speech.cpp が {0} を読み込めませんでした: {1}": "speech.cpp could not load {0}: {1}",
+"speech.cpp のバージョンが合いません（protocol {0}）": "This version of speech.cpp does not fit (protocol {0})",
+"speech.cpp の音声を読み取れません": "The audio of speech.cpp cannot be read",
+
+"外部サーバー（{0}）に接続できません": "Cannot connect to the external server ({0})",
+"外部サーバーは停止しています。生成するときに起動します": "The external server is stopped. It starts when you generate",
+"{0} で外部サーバーを起動しています（GPU の順番待ちの場合もあります）": "Starting the external server with {0} (it may be waiting for the GPU)",
+"Irodori-TTS-Server では、起動時に指定したモデルしか使えません。設定に起動コマンドを書くと、321CUE がモデルを切り替えます": "Irodori-TTS-Server can only use the model it was started with. With a start command in the settings, 321CUE switches models for you",
+"停止コマンドが終了しません: {0}": "The stop command does not end: {0}",
+"動作中の Irodori-TTS-Server は 321CUE が起動したものではなく、停止コマンドも設定にないため、{0} に切り替えられません": "Cannot switch to {0}: the running Irodori-TTS-Server was not started by 321CUE, and the settings have no stop command",
+"Irodori-TTS-Server が停止しないため、{0} に切り替えられません": "Cannot switch to {0}: Irodori-TTS-Server does not stop",
+"起動コマンドを実行できません: {0}": "The start command cannot be run: {0}",
+"起動した Irodori-TTS-Server のモデルが {0} ではなく {1} です。起動コマンドで {checkpoint} を使っているか確認してください": "Irodori-TTS-Server started with {1}, not {0}. Check that the start command uses {checkpoint}",
+"{0} のサーバーを起動できませんでした（{1}）。{2}": "The server for {0} could not be started ({1}). {2}",
+"{0} の起動コマンドは終了しましたが、サーバーが応答しません。{1}": "The start command for {0} has ended, but the server does not answer. {1}",
+"最後の出力: {0}（{1}）": "Last output: {0} ({1})",
+"「{0}」のモデル {1} の外部サーバーが動いていないため、声を生成できません": "“{0}” uses the model {1}, and its external server is not running, so no voice can be generated",
+"「{0}」のモデル {1} が見つかりません。外部サーバーのモデルの場合は、設定で接続してください": "The model of “{0}”, {1}, was not found. If it is on an external server, connect to it in Settings",
+"「{0}」のモデル {1} は、外部サーバーに読み込まれていません（現在は {2}）。Irodori-TTS-Server では、起動時に指定したモデルしか使えません。{3} を指定して起動し直してください。設定に起動コマンドを書くと、321CUE がモデルを切り替えます": "The model of “{0}”, {1}, is not loaded on the external server ({2} is). Irodori-TTS-Server can only use the model it was started with. Start it again with {3}. With a start command in the settings, 321CUE switches models for you",
+"接続先は http:// か https:// で始めてください: {0}": "The address must start with http:// or https://: {0}",
+"接続先に ?、#、@ は使えません: {0}": "The address cannot have ?, # or @: {0}",
+"不明な音声エンジンです: {0}": "Unknown speech engine: {0}",
+"always_manual には kind と on が必要です": "always_manual needs kind and on",
+
+"フォルダを作成できません: {0}": "The folder cannot be made: {0}",
+"台本を作成できません: {0}": "The script cannot be made: {0}",
+"台本を読み込めません: {0}": "The script cannot be read: {0}",
+"{0} を読み込めません": "{0} cannot be read",
+"台本がほかで書き換えられました": "The script was changed elsewhere",
+"台本が見つかりません": "The script was not found",
+"台本の名前がありません": "The script has no name",
+"台本を複製できません": "The script cannot be duplicated",
+"「{0}」という台本はすでにあります": "There is already a script named “{0}”",
+"移動先に「{0}」という台本がすでにあります": "There is already a script named “{0}” there",
+"移動先に「{0}」という別のファイルがすでにあります": "There is already another file named “{0}” there",
+"移動先に同じ名前のものがすでにあります": "There is already something with the same name there",
+"同じ名前のものがすでにあります": "There is already something with the same name",
+"「{0}」というフォルダはすでにあります": "There is already a folder named “{0}”",
+"「{0}」はすでにあります": "“{0}” is already there",
+"「{0}」が見つかりません": "“{0}” was not found",
+"{0} を移動できません": "{0} cannot be moved",
+"移動できません: {0}": "Cannot be moved: {0}",
+"名前を変更できません: {0}": "Cannot be renamed: {0}",
+"フォルダが見つかりません": "The folder was not found",
+"フォルダが見つかりません：{0}": "The folder was not found: {0}",
+"フォルダをそのフォルダ自身の中には移動できません": "A folder cannot be moved into itself",
+"フォルダは {0} から始まる絶対パスで入力してください": "Enter the full path of the folder, starting with {0}",
+"フォルダを開けませんでした：{0}": "The folder could not be opened: {0}",
+"フォルダの選択画面を開けませんでした：{0}": "The window for choosing a folder could not be opened: {0}",
+"フォルダの選択画面は、Windows と Mac でのみ使えます：{0}": "The window for choosing a folder is only for Windows and Mac: {0}",
+"「{0}」は、ほかの場所へのリンクなので使えません": "“{0}” is a link to another place, so it cannot be used",
+"ゴミ箱へ移動できません": "Cannot be moved to the trash",
+"ゴミ箱へ移動できません：{0}": "Cannot be moved to the trash: {0}",
+"元の場所が分からないので、戻せません。中身は残っています：{0}": "It cannot be put back, as the place it was in is not known. It is still here: {0}",
+"この名前は使えません": "This name cannot be used",
+"この名前は使えません（/ や : などの記号は使えません）": "This name cannot be used (symbols such as / and : are not allowed)",
+"この名前は使えません（空白や / などの記号は使えません）": "This name cannot be used (spaces and symbols such as / are not allowed)",
+"{0} の内容を読み取れないため、設定を保存できません": "The settings cannot be saved, as {0} cannot be read",
+"書き込めません: {0}": "Cannot be written: {0}",
+
+"このテイクは、このセリフのものではありません": "This take is not of this line",
+"テイクが見つかりません": "The take was not found",
+"テイクのフォルダが、ほかの場所へのリンクになっています": "The folder of the takes is a link to another place",
+"音声エンジンが動いていないため、使われていないテイクを判別できません。接続してから、もう一度お試しください": "Unused takes cannot be told apart while the speech engine is not running. Connect it and try again",
+"音声が見つかりません": "The sound was not found",
+"話す人がいません": "There is no speaker",
+"読み上げる文がありません": "There is nothing to read aloud",
+"この名前の動画は配置できません": "A video with this name cannot be added",
+"この音声は配置できません": "This audio cannot be added",
+
+"ペルソナが見つかりません": "The persona was not found",
+"ペルソナ「{0}」が見つかりません（{1}）": "The persona “{0}” was not found ({1})",
+"ペルソナ「{0}」のファイルを読み込めません: {1}": "The file of the persona “{0}” cannot be read: {1}",
+"「{0}」というペルソナはありません": "There is no persona “{0}”",
+"「{0}.json」の内容を読み取れません": "“{0}.json” cannot be read",
+"「{0}」という名前はすでに使われています": "The name “{0}” is already taken",
+"名前が長すぎるため複製できません": "The name is too long to duplicate",
+"「{0}」の声が設定されていません。ペルソナのページで設定してください": "“{0}” has no voice set. Set one on the persona's page",
+"「{0}」の声のファイルは、ペルソナのフォルダに置いてください": "Put the voice file of “{0}” in the folder of the personas",
+"声のファイルが見つかりません: {0}": "The voice file was not found: {0}",
+"声の特徴を入力してください": "Describe the voice first",
+"声の生成が終わってから変更してください": "Change it after the voices are generated",
+"声の生成が終わってから追加してください": "Add it after the voices are generated",
+"声の生成が終わってから削除してください": "Delete it after the voices are generated",
+"4つとも保留中です。どれかの保留を解除してください": "All 4 voices are being kept. Let go of one first",
+"候補が見つかりません": "The voice was not found",
+"画像が見つかりません": "The picture was not found",
+"使える画像は png、jpg、webp、gif です": "Pictures can be png, jpg, webp or gif",
+"その色は選べません": "This color cannot be chosen",
+"サンプルセリフには、グループ名と、演技とセリフが1つ以上必要です": "Sample lines need a group name and at least one acting with its line",
+"サンプルセリフを読み取れません": "The sample line cannot be read",
+
+"書き出せるテイクがありません": "There are no takes to export",
+"書き出せる音声がありません": "There is no audio to export",
+"書き出し先「{0}」は、ほかの場所へのリンクです。書き出しの画面で、フォルダを選んでください": "The export folder “{0}” is a link to another place. Choose a folder in the Export window",
+"1つの音声にまとめられるのは、3時間までです": "One audio file can be up to 3 hours long",
+"テイクの音声形式が揃っていません（{0}Hz と {1}Hz）": "The takes have different audio formats ({0}Hz and {1}Hz)",
+"重なったセリフをまとめられるのは、16bit の WAV だけです（この音声は {0}bit）": "Overlapping lines can only be mixed in 16-bit WAV (this audio is {0}-bit)",
+"WAV ファイルではありません": "This is not a WAV file",
+"WAV ファイルとして読み込めません": "This cannot be read as a WAV file",
+"WAV ファイルに形式の情報がありません": "The WAV file does not tell its format",
+"WAV ファイルに音声が入っていません": "The WAV file has no audio in it",
+"WAV ファイルの形式を読み取れません": "The format of the WAV file cannot be read",
+"この WAV ファイル（{0}bit）は読み込めません": "This WAV file ({0}-bit) cannot be read",
+
+"321CUEを隠す": "Hide 321CUE",
+"ほかを隠す": "Hide Others",
+"321CUEを終了": "Quit 321CUE",
+"編集": "Edit",
+"取り消す": "Undo",
+"やり直す": "Redo",
+"カット": "Cut",
+"コピー": "Copy",
+"ペースト": "Paste",
+"すべてを選択": "Select All",
+"ウインドウ": "Window",
+"しまう": "Minimize",
+"閉じる": "Close",
+"キャンセル": "Cancel"
+};
+// 321CUE: write a script, hear it as you write.
+sayPage();
+// Words said outside the page: the menu bar of a Mac.
+if (window.ipc && /^Mac/.test(navigator.platform)) window.ipc.postMessage(JSON.stringify(SERVER[LANG] || {}));
 
 const $ = id => document.getElementById(id);
 const editor = $("editor");
@@ -64,7 +691,7 @@ function paintPrep(box, h) {
 // The same, its refusal told in the notice. True when it was done.
 async function api(method, url, body) {
   const res = await send(method, url, body).catch(() => null);
-  if (!res || !res.ok) flash(res ? await res.text() : "321CUE から返事がありません");
+  if (!res || !res.ok) flash(res ? await said(res) : T`321CUE から返事がありません`);
   return !!res && res.ok;
 }
 async function getJson(url) { return (await fetch(url)).json(); }
@@ -87,14 +714,14 @@ function folderField(path) {
   inp.spellcheck = false;
   const pick = el("button", "tb");
   pick.append(icon("folder"));
-  pick.dataset.tip = "フォルダを選ぶ";
-  pick.setAttribute("aria-label", "フォルダを選ぶ");
+  pick.dataset.tip = T`フォルダを選ぶ`;
+  pick.setAttribute("aria-label", T`フォルダを選ぶ`);
   pick.hidden = !(state && state.can_pick);
   pick.onclick = async () => {
     pick.disabled = true;
-    const r = await send("POST", "/api/pick-folder", { start: inp.value });
+    const r = await send("POST", "/api/pick-folder", { start: inp.value, label: T`このフォルダにする` });
     pick.disabled = false;
-    if (!r.ok) { flash(await r.text(), 5000); return; }
+    if (!r.ok) { flash(await said(r), 5000); return; }
     if (r.status === 204) return;
     inp.value = await r.json();
     for (const t of ["input", "change"]) inp.dispatchEvent(new Event(t));
@@ -107,7 +734,7 @@ function folderField(path) {
 function hearMark(cls, url) {
   const p = el("span", cls);
   p.innerHTML = svg("play");
-  p.title = url ? "サンプルセリフを再生" : "声が設定されていません";
+  p.title = url ? T`サンプルセリフを再生` : T`声が設定されていません`;
   p.classList.toggle("off", !url);
   p.onclick = e => { e.stopPropagation(); if (url) toggleOrPlay(url, null); };
   return p;
@@ -129,14 +756,14 @@ function inTurn(f) {
     unsent = false;
   }, err => {
     console.error(err);
-    if (!unsent) flash(`台本を保存できませんでした。自動でもう一度保存します。${err.refusal ? `（${err.refusal}）` : ""}`, 0);
+    if (!unsent) flash(T`台本を保存できませんでした。自動でもう一度保存します。` + (err.refusal ? T`（${err.refusal}）` : ""), 0);
     unsent = true;
     setTimeout(() => { if (unsent) (view === "text" ? savePlain : save)(); }, 3000);
   });
   return saving;
 }
 
-const refusal = async res => Object.assign(new Error("not saved"), { refusal: await res.text() });
+const refusal = async res => Object.assign(new Error("not saved"), { refusal: await said(res) });
 // The page closed or loaded again: what is being typed is sent first. Asked about only when that
 // cannot be done.
 addEventListener("beforeunload", e => {
@@ -234,12 +861,12 @@ function rawFrom(kind, speaker, body, acting) {
     default: return body;
   }
 }
-const KIND_LABEL = { heading: "場面", memo: "メモ", blank: "" };
+const KIND_LABEL = { heading: T`場面`, memo: T`メモ`, blank: "" };
 const PLACEHOLDER = {
-  dialogue: "セリフ",
-  heading: "場面",
-  memo: "メモ（読み上げません）",
-  blank: "@ で話す人　# で場面　// でメモ",
+  dialogue: T`セリフ`,
+  heading: T`場面`,
+  memo: T`メモ（読み上げません）`,
+  blank: T`@ で話す人　# で場面　// でメモ`,
 };
 
 // A dialogue body as pieces, each knowing where it starts in the body (UTF-16 offsets). Each mark has
@@ -259,6 +886,8 @@ const splitActing = w => w.split(/[,、，]/).map(x => x.trim()).filter(Boolean)
 // was picked, so a word just put in has its colour at once, not grey until the server answers.
 const pickedGroup = new Map();
 const actingGroup = w => { const c = state && state.acting && state.acting.acting[w]; return c ? c.group : pickedGroup.get(w) || ""; };
+// Known by its whole name first: an English one may have a comma in it (cheerful, animated).
+const actingKnown = w => pickedGroup.has(w) || splitActing(w).every(x => pickedGroup.has(x));
 const CLOSE = c => c === ")" || c === "）";
 const isEsc = c => c === "[" || c === "]" || c === "\\" || OPEN(c) || CLOSE(c);
 const unesc = s => s.replace(/\\([\[\]\\()（）])/g, "$1");
@@ -616,7 +1245,7 @@ function playButton(url, title) {
   b.innerHTML = svg("play");
   if (url) { b.dataset.url = url; b.onclick = e => { e.preventDefault(); e.stopPropagation(); toggleOrPlay(url, null); refreshHoverSymbols(); }; }
   else b.disabled = true;
-  b.title = title || (url ? "再生" : "音声はまだありません");
+  b.title = title || (url ? T`再生` : T`音声はまだありません`);
   return b;
 }
 
@@ -763,10 +1392,10 @@ function tilesLook(bar, box, key, sorts, paint) {
 // The day it was last changed, for the list.
 function dayOf(ms) {
   if (!ms) return "";
-  const d = new Date(ms), y = d.getFullYear();
-  return `${y === new Date().getFullYear() ? "" : `${y}年`}${d.getMonth() + 1}月${d.getDate()}日`;
+  const d = new Date(ms);
+  return d.toLocaleDateString(LANG, { year: d.getFullYear() === new Date().getFullYear() ? undefined : "numeric", month: "short", day: "numeric" });
 }
-const folderLook = tilesLook($("fp-look"), $("fp-grid"), "folder", [["side", "サイドバーの順"], ["name", "名前"], ["changed", "更新した日"]], () => paintFolder());
+const folderLook = tilesLook($("fp-look"), $("fp-grid"), "folder", [["side", T`サイドバーの順`], ["name", T`名前`], ["changed", T`更新した日`]], () => paintFolder());
 const filesIn = dir => sortedFiles(dir, scriptList.filter(f => dirOf(f) === dir));
 const dirsIn = dir => scriptDirs.filter(d => dirOf(d) === dir).sort((a, b) => byName(baseOf(a), baseOf(b)));
 function saveOpenDirs() { localStorage.setItem("cue.openDirs", JSON.stringify([...openDirs])); }
@@ -844,8 +1473,8 @@ function placeDir() {
 // A new script in a folder ("" the top), named 無題 (無題2, …), opened at once to be written in.
 function newScript(dir = "") {
   const taken = new Set(scriptList.filter(n => dirOf(n) === dir).map(stemOf));
-  let name = "無題";
-  for (let k = 2; taken.has(name); k++) name = `無題${k}`;
+  let name = T`無題`;
+  for (let k = 2; taken.has(name); k++) name = T`無題${k}`;
   if (dir) { openDirs.add(dir); saveOpenDirs(); }
   const rel = dir ? `${dir}/${name}` : name;
   sideSel = new Set([`f:${rel}.txt`]);
@@ -859,7 +1488,7 @@ function newScript(dir = "") {
 async function dupScript(rel) {
   if (rel === currentRel) { for (const row of rows) commitRow(row); if (view === "text") await savePlain(); await saving; }
   const r = await send("POST", "/api/scripts/duplicate", { name: rel });
-  if (!r.ok) { flash(await r.text(), 5000); return; }
+  if (!r.ok) { flash(await said(r), 5000); return; }
   const { name } = await r.json(), dir = dirOf(rel);
   const names = filesIn(dir).map(baseOf);
   names.splice(names.indexOf(baseOf(rel)) + 1, 0, baseOf(name));
@@ -871,8 +1500,8 @@ async function dupScript(rel) {
 // A new folder: made at once as 新しいフォルダ (…2, …), its name then typed in where it stands.
 async function newFolder(dir = "") {
   const taken = new Set(scriptDirs.filter(d => dirOf(d) === dir).map(baseOf));
-  let name = "新しいフォルダ";
-  for (let k = 2; taken.has(name); k++) name = `新しいフォルダ${k}`;
+  let name = T`新しいフォルダ`;
+  for (let k = 2; taken.has(name); k++) name = T`新しいフォルダ${k}`;
   const full = dir ? `${dir}/${name}` : name;
   if (!await api("POST", "/api/folders", { name: full })) return;
   if (dir) { openDirs.add(dir); saveOpenDirs(); }
@@ -911,7 +1540,7 @@ function nameItem(n) {
     if (!keep || !name || name === was) { nm.textContent = was; if (isCur) { $("title").textContent = was; document.title = `${was} — 321CUE`; } return; }
     if (isCur) { for (const row of rows) commitRow(row); await saving; }
     const res = await send("POST", "/api/rename", { from, name, dir: isDir });
-    if (!res.ok) { flash(await res.text()); nm.textContent = was; scriptsKey = ""; paintScripts(); return; }
+    if (!res.ok) { flash(await said(res)); nm.textContent = was; scriptsKey = ""; paintScripts(); return; }
     const to = (dirOf(from) ? `${dirOf(from)}/` : "") + name + (isDir ? "" : ".txt");
     if (isDir) {
       const moved = d => d === from ? to : d.startsWith(`${from}/`) ? to + d.slice(from.length) : d;
@@ -939,14 +1568,14 @@ async function trashSel(keys = [...sideSel]) {
   const items = keys.map(k => k.startsWith("d:") ? `${k.slice(2)}/` : k.slice(2));
   if (!items.length) return;
   if (items.some(i => i === currentRel || (i.endsWith("/") && currentRel.startsWith(i)))) { for (const row of rows) commitRow(row); await saving; }
-  const r = await send("POST", "/api/trash", { items });
-  if (!r.ok) { flash(await r.text(), 5000); await loadScripts(); return; }
+  const r = await send("POST", "/api/trash", { items, untitled: T`無題` });
+  if (!r.ok) { flash(await said(r), 5000); await loadScripts(); return; }
   const { id } = await r.json();
   sideSel = new Set();
-  const what = items.length === 1 ? `「${stemOf(items[0].replace(/\/$/, ""))}」` : `${items.length} 個`;
-  flashAct(`${what}を削除しました`, "元に戻す", async () => {
+  const what = items.length === 1 ? T`「${stemOf(items[0].replace(/\/$/, ""))}」` : T`${items.length} 個`;
+  flashAct(T`${what}を削除しました`, T`元に戻す`, async () => {
     const b = await send("POST", "/api/trash/restore", { id });
-    if (!b.ok) flash(await b.text(), 5000);
+    if (!b.ok) flash(await said(b), 5000);
     await loadScripts();
     if (folderPage !== null) paintFolder();
   });
@@ -973,13 +1602,13 @@ function sideMenu(e, n) {
   if (n && !sideSel.has(keyOf(n))) { sideSel = new Set([keyOf(n)]); paintScripts(); n = $("scripts").querySelector(n.dataset.rel ? `.item[data-rel="${CSS.escape(n.dataset.rel)}"]` : `.item[data-dir="${CSS.escape(n.dataset.dir)}"]`); }
   const dir = !n ? "" : n.dataset.rel ? dirOf(n.dataset.rel) : n.dataset.dir;
   showMenu({ left: e.clientX, right: e.clientX, top: e.clientY, bottom: e.clientY }, menu => {
-    if (n && sideSel.size === 1) opt(menu, "名前を変更", () => { hidePop(); nameItem(n); }, { hint: "F2" });
-    if (n && n.dataset.rel && sideSel.size === 1) opt(menu, "複製", () => { hidePop(); dupScript(n.dataset.rel); });
-    opt(menu, "新しい台本", () => { hidePop(); newScript(dir); });
-    opt(menu, "新しいフォルダ", () => { hidePop(); newFolder(dir); });
+    if (n && sideSel.size === 1) opt(menu, T`名前を変更`, () => { hidePop(); nameItem(n); }, { hint: "F2" });
+    if (n && n.dataset.rel && sideSel.size === 1) opt(menu, T`複製`, () => { hidePop(); dupScript(n.dataset.rel); });
+    opt(menu, T`新しい台本`, () => { hidePop(); newScript(dir); });
+    opt(menu, T`新しいフォルダ`, () => { hidePop(); newFolder(dir); });
     if (n) {
       sep(menu);
-      opt(menu, sideSel.size > 1 ? `${sideSel.size} 個を削除` : "削除", () => { hidePop(); trashSel(); }, { cls: "red", hint: MAC ? "Cmd+Delete" : "Delete" });
+      opt(menu, sideSel.size > 1 ? T`${sideSel.size} 個を削除` : T`削除`, () => { hidePop(); trashSel(); }, { cls: "red", hint: MAC ? "Cmd+Delete" : "Delete" });
     }
   }, { gap: 0 });
 }
@@ -1089,11 +1718,11 @@ async function sideDrop(moving, t) {
   }
   if (away.length) {
     const r = await send("POST", "/api/scripts/move", { items: away, to: dir });
-    if (!r.ok) flash(await r.text(), 5000);
+    if (!r.ok) flash(await said(r), 5000);
   }
   for (const d of awayDirs) {
     const r = await send("POST", "/api/folders/move", { from: d, to: dir });
-    if (!r.ok) flash(await r.text(), 5000);
+    if (!r.ok) flash(await said(r), 5000);
   }
   await api("PUT", "/api/order", { dir, names });
   await loadScripts();
@@ -1198,13 +1827,13 @@ $("scripts").addEventListener("dblclick", e => { const n = e.target.closest(".it
 function paintFolder() {
   if (folderPage === null) return;
   const dir = folderPage;
-  $("fp-name").textContent = dir ? baseOf(dir) : "台本";
+  $("fp-name").textContent = dir ? baseOf(dir) : T`台本`;
   $("fp-path").textContent = dir && dir.includes("/") ? dirOf(dir).replace(/\//g, " / ") : "";
   const g = $("fp-grid");
   const subs = dirsIn(dir), files = filesIn(dir);
   if (folderLook.sort === "name") files.sort(byName);
   if (folderLook.sort === "changed") files.sort((a, b) => (scriptTimes[b] || 0) - (scriptTimes[a] || 0));
-  $("fp-count").textContent = [subs.length ? `フォルダ ${subs.length}` : "", files.length ? `台本 ${files.length}` : ""].filter(Boolean).join(" ・ ");
+  $("fp-count").textContent = [subs.length ? T`フォルダ ${subs.length}` : "", files.length ? T`台本 ${files.length}` : ""].filter(Boolean).join(" ・ ");
   const within = d => scriptList.filter(f => f.startsWith(`${d}/`)).length;
   // Not under the hand: a tile made again between a press and its end swallows the press.
   redrawn(g, [dir, subs.map(d => [d, within(d)]), files.map(f => [f, dayOf(scriptTimes[f])])], () => folderTiles(dir, subs, files, within));
@@ -1216,7 +1845,7 @@ function folderTiles(dir, subs, files, within) {
     t.innerHTML = `<span class="pic">${svg("folder", "ic fbig dir")}</span><span class="t-name"></span>`;
     t.querySelector(".t-name").textContent = baseOf(d);
     const n = within(d);
-    t.appendChild(el("span", "t-sub", n ? `台本 ${n}` : "空"));
+    t.appendChild(el("span", "t-sub", n ? T`台本 ${n}` : T`空`));
     t.onclick = () => { location.hash = `#/folder/${encodeURIComponent(d)}`; };
     g.push(t);
   }
@@ -1229,10 +1858,10 @@ function folderTiles(dir, subs, files, within) {
     g.push(t);
   }
   const ns = el("button", "tile ftile add");
-  ns.innerHTML = `<span class="pic">${svg("file-add", "ic")}</span><span class="t-name">新しい台本</span>`;
+  ns.innerHTML = `<span class="pic">${svg("file-add", "ic")}</span><span class="t-name">${T`新しい台本`}</span>`;
   ns.onclick = () => newScript(dir);
   const nf = el("button", "tile ftile add");
-  nf.innerHTML = `<span class="pic">${svg("folder-add", "ic")}</span><span class="t-name">新しいフォルダ</span>`;
+  nf.innerHTML = `<span class="pic">${svg("folder-add", "ic")}</span><span class="t-name">${T`新しいフォルダ`}</span>`;
   nf.onclick = () => newFolder(dir);
   return [...g, ns, nf];
 }
@@ -1254,7 +1883,7 @@ async function openScript(name, sample = false, line = null) {
   entering++;
   try {
     const r = await send("POST", "/api/scripts", { name, sample });
-    if (!r.ok) { currentRel = was; paintScripts(); flash(await r.text()); return; }
+    if (!r.ok) { currentRel = was; paintScripts(); flash(await said(r)); return; }
     await enterScript(line);
   } finally { entering--; }
 }
@@ -1316,7 +1945,7 @@ async function runSearch() {
   const hits = r.ok ? await r.json() : [];
   const sec = t => box.appendChild(Object.assign(el("div", "sec"), { innerHTML: `<span class="name">${esc(t)}</span>` }));
   if (people.length) {
-    sec("ペルソナ");
+    sec(T`ペルソナ`);
     for (const p of people) {
       const a = el("a", "item");
       a.href = personPage(p.name);
@@ -1325,7 +1954,7 @@ async function runSearch() {
       box.appendChild(a);
     }
   }
-  sec(hits.length ? "台本" : "台本には見つかりません");
+  sec(hits.length ? T`台本` : T`台本には見つかりません`);
   for (const h of hits) {
     const a = el("a", "item hit");
     a.href = "#/";
@@ -1350,7 +1979,7 @@ function jumpTo(line) {
 // ---------- sidebar folded to a narrow column of icons ----------
 function setNarrow(on) {
   document.body.classList.toggle("narrow", on);
-  $("fold").dataset.tip = on ? "サイドバーを開く" : "サイドバーを閉じる";
+  $("fold").dataset.tip = on ? T`サイドバーを開く` : T`サイドバーを閉じる`;
   $("fold").setAttribute("aria-label", $("fold").dataset.tip);
   localStorage.setItem("cue.narrow", on ? "1" : "");
   requestAnimationFrame(() => { paintMarks(); paintTimeline(); });
@@ -1388,7 +2017,7 @@ setNarrow(!!localStorage.getItem("cue.narrow"));
 window.addEventListener("focus", loadScripts);
 
 // A field and a ✓ beside it: what is written goes in with a press of the ✓, or with Enter.
-function withOk(inp, fn, title = "決定") {
+function withOk(inp, fn, title = T`決定`) {
   const row = el("div", "okrow");
   inp.replaceWith(row);
   const ok = el("button", "okbtn");
@@ -1443,7 +2072,7 @@ function withOk(inp, fn, title = "決定") {
     entering++;
     try {
       const r = await send("POST", "/api/scripts/rename", { name });
-      if (!r.ok) { flash(await r.text()); back(); return; }
+      if (!r.ok) { flash(await said(r)); back(); return; }
       // It keeps its place in the sidebar under the new name.
       const dir = dirOf(currentRel), o = scriptOrder[dir];
       if (o && o.includes(`${was}.txt`)) await api("PUT", "/api/order", { dir, names: o.map(n => n === `${was}.txt` ? `${name}.txt` : n) });
@@ -1461,8 +2090,8 @@ function withOk(inp, fn, title = "決定") {
 // Made at once under a name to change, and opened with the name ready to be written over.
 async function newPerson() {
   const taken = new Set((state ? state.personas : []).map(p => p.name));
-  let name = "新しいペルソナ";
-  for (let k = 2; taken.has(name); k++) name = `新しいペルソナ${k}`;
+  let name = T`新しいペルソナ${""}`;   // no space in it: a script could not have it after @
+  for (let k = 2; taken.has(name); k++) name = T`新しいペルソナ${k}`;
   if (!await api("POST", "/api/personas", { name })) return;
   await refresh(false);
   nameOnOpen = name;
@@ -1471,7 +2100,7 @@ async function newPerson() {
 let nameOnOpen = null;
 function askNewPerson(anchor, thenUse) {
   showPop(anchor, pop => {
-    pop.innerHTML = `<div class="cap">新しいペルソナの名前</div><input placeholder="例：あいこ">`;
+    pop.innerHTML = `<div class="cap">${T`新しいペルソナの名前`}</div><input placeholder="${T`例：あいこ`}">`;
     const inp = pop.querySelector("input");
     withOk(inp, async () => {
       const name = inp.value.trim();
@@ -1575,7 +2204,7 @@ function pickKind(i, from) {
     const search = el("label", "pk-search");
     search.innerHTML = svg("search");
     const inp = el("input");
-    inp.placeholder = "名前";
+    inp.placeholder = T`名前`;
     search.appendChild(inp);
     const top = el("div", "pk-top");
     top.appendChild(search);
@@ -1587,8 +2216,8 @@ function pickKind(i, from) {
     if (same.length > 1) {
       const scope = el("div", "pk-scope");
       scope.setAttribute("role", "group");
-      scope.setAttribute("aria-label", "変更する範囲");
-      const bs = ["この行だけ", `${p.speaker}の${same.length}行すべて`].map((t, k) => {
+      scope.setAttribute("aria-label", T`変更する範囲`);
+      const bs = [T`この行だけ`, T`${p.speaker}の${same.length}行すべて`].map((t, k) => {
         const b = el("button", "", t);
         b.onmousedown = e => e.preventDefault();
         b.onclick = () => { all = !!k; paint(); fill(); };
@@ -1644,7 +2273,7 @@ function pickKind(i, from) {
       bodyEl.textContent = "";
       items = [];
       const shown = names.filter(n => !q || n.includes(q));
-      const g = shown.length ? section("話す人") : null;
+      const g = shown.length ? section(T`話す人`) : null;
       let cur = -1;
       for (const n of shown) {
         const per = persona(n);
@@ -1653,16 +2282,16 @@ function pickKind(i, from) {
         item(g, n, () => { hidePop(); setKind(i, "dialogue", n, from, all && linesOf(p.speaker)); }, { avatar: n, cur: isCur, play: per ? per.voice_url || null : null });
       }
       if (q && !names.includes(q)) {
-        const f = item(bodyEl, `「${q}」を新規作成`, () => make(q));
+        const f = item(bodyEl, T`「${q}」を新規作成`, () => make(q));
         f.classList.add("pk-free");
       }
       if (!q && !all) {
-        const k = section("その他");
-        item(k, "場面", () => { hidePop(); setKind(i, "heading", undefined, from); }, { mark: "#", cur: p.kind === "heading" });
-        item(k, "メモ", () => { hidePop(); setKind(i, "memo", undefined, from); }, { mark: "//", cur: p.kind === "memo" });
+        const k = section(T`その他`);
+        item(k, T`場面`, () => { hidePop(); setKind(i, "heading", undefined, from); }, { mark: "#", cur: p.kind === "heading" });
+        item(k, T`メモ`, () => { hidePop(); setKind(i, "memo", undefined, from); }, { mark: "//", cur: p.kind === "memo" });
         if (p.kind === "dialogue" && p.speaker) {
           const has = !!persona(p.speaker);
-          const f = item(bodyEl, has ? `${p.speaker}のページを開く` : `「${p.speaker}」のペルソナを作る`, async () => {
+          const f = item(bodyEl, has ? T`${p.speaker}のページを開く` : T`「${p.speaker}」のペルソナを作る`, async () => {
             if (!has) { await make(p.speaker); }
             hidePop();
             location.hash = personPage(p.speaker);
@@ -1779,7 +2408,7 @@ function chooseTo(text, from, e) {
 }
 // Every row starts as a copy of one made once.
 const rowTemplate = document.createElement("template");
-rowTemplate.innerHTML = `<div class="row"><div class="handle"><button tabindex="-1" title="ドラッグで並べ替え、右クリックでメニュー" aria-label="行のメニュー">${svg("grip")}</button></div><div class="who" tabindex="0"></div><div class="text" contenteditable="plaintext-only" spellcheck="false"></div><div class="side"></div></div>`;
+rowTemplate.innerHTML = `<div class="row"><div class="handle"><button tabindex="-1" title="${T`ドラッグで並べ替え、右クリックでメニュー`}" aria-label="${T`行のメニュー`}">${svg("grip")}</button></div><div class="who" tabindex="0"></div><div class="text" lang="ja" contenteditable="plaintext-only" spellcheck="false"></div><div class="side"></div></div>`;
 let rowIds = 0;   // a row keeps its own wherever it goes
 function makeRow(raw) {
   const r = rowTemplate.content.firstChild.cloneNode(true);
@@ -2032,35 +2661,35 @@ function rowMenu(row) {
         const p = persona(n);
         opt(list, n, () => { hidePop(); insertRowAfter(i, `@${n} `); }, { avatar: n, play: (p && p.voice_url) || null });
       }
-      if (q && !names.includes(q)) opt(list, `「${q}」の行を追加`, () => { hidePop(); insertRowAfter(i, `@${q} `); });
+      if (q && !names.includes(q)) opt(list, T`「${q}」の行を追加`, () => { hidePop(); insertRowAfter(i, `@${q} `); });
     };
     s.appendChild(list);
     const inp = el("input");
-    inp.placeholder = "検索…";
+    inp.placeholder = T`検索…`;
     inp.addEventListener("input", () => fill(inp.value.trim()));
     inp.addEventListener("keydown", e => { if (!e.isComposing && e.key === "Enter") { e.preventDefault(); list.querySelector(".opt")?.click(); } });
     s.appendChild(inp);
     fill("");
     place(s, addLine.getBoundingClientRect(), { side: "right", gap: 10 });
   };
-  const addLine = opt(menu, "行を追加", sub, { chev: true });
+  const addLine = opt(menu, T`行を追加`, sub, { chev: true });
   addLine.addEventListener("mouseenter", sub);
   const leave = () => document.querySelectorAll(".submenu").forEach(m => m.remove());
   if (parseRaw(row.raw).kind === "dialogue") {
-    opt(menu, "この行全体の演技", () => { hidePop(); const l = row.el.querySelector(":scope > .lineact > .in"); lineActingPicker(row, (l || handle).getBoundingClientRect()); }).addEventListener("mouseenter", leave);
+    opt(menu, T`この行全体の演技`, () => { hidePop(); const l = row.el.querySelector(":scope > .lineact > .in"); lineActingPicker(row, (l || handle).getBoundingClientRect()); }).addEventListener("mouseenter", leave);
     sep(menu);
   }
-  opt(menu, "場面を追加", () => { hidePop(); insertRowAfter(i, "# "); }).addEventListener("mouseenter", leave);
-  opt(menu, "メモを追加", () => { hidePop(); insertRowAfter(i, "// "); }).addEventListener("mouseenter", leave);
+  opt(menu, T`場面を追加`, () => { hidePop(); insertRowAfter(i, "# "); }).addEventListener("mouseenter", leave);
+  opt(menu, T`メモを追加`, () => { hidePop(); insertRowAfter(i, "// "); }).addEventListener("mouseenter", leave);
   sep(menu);
   const pr = pickedRange();
   if (pr && pr[1] > pr[0] && i >= pr[0] && i <= pr[1]) {
     const n = pr[1] - pr[0] + 1;
-    opt(menu, `${n} 行を複製`, () => { hidePop(); dupPicked(); }).addEventListener("mouseenter", leave);
-    opt(menu, `${n} 行を削除`, () => { hidePop(); removePicked(); }, { cls: "red" }).addEventListener("mouseenter", leave);
+    opt(menu, T`${n} 行を複製`, () => { hidePop(); dupPicked(); }).addEventListener("mouseenter", leave);
+    opt(menu, T`${n} 行を削除`, () => { hidePop(); removePicked(); }, { cls: "red" }).addEventListener("mouseenter", leave);
   } else {
-  opt(menu, "複製", () => { hidePop(); insertRowAfter(i, row.raw); }).addEventListener("mouseenter", leave);
-  opt(menu, "削除", () => {
+  opt(menu, T`複製`, () => { hidePop(); insertRowAfter(i, row.raw); }).addEventListener("mouseenter", leave);
+  opt(menu, T`削除`, () => {
     hidePop();
     if (rows.length === 1) { row.raw = ""; paintRow(0); save(); return; }
     rows.splice(i, 1);
@@ -2150,7 +2779,7 @@ function paintRow(i, fits) {
     const unknown = !!state && !persona(p.speaker);
     who.classList.toggle("unknown", unknown);
     who.classList.toggle("missing", !unknown && personaMissing(p.speaker));
-    who.title = unknown ? "ペルソナがまだありません" : personaMissing(p.speaker) ? "声が設定されていません" : "";
+    who.title = unknown ? T`ペルソナがまだありません` : personaMissing(p.speaker) ? T`声が設定されていません` : "";
   } else {
     if (!sameWho) who.appendChild(el("span", "kind", KIND_LABEL[p.kind] || ""));
     who.classList.remove("missing", "unknown");
@@ -2190,13 +2819,13 @@ function paintLineActing(row, p) {
   // Actings put together stand one under another, each pressed on its own.
   lab.classList.toggle("none", !p.acting);
   lab.textContent = "";
-  if (!p.acting) { lab.appendChild(el("span", "in", "＋演技")); lab.title = ""; lab.classList.remove("err"); return; }
+  if (!p.acting) { lab.appendChild(el("span", "in", T`＋演技`)); lab.title = ""; lab.classList.remove("err"); return; }
   const conv = state && state.acting && state.acting.acting;
-  const known = !!conv && (conv[p.acting] || splitActing(p.acting).every(w => pickedGroup.has(w)));
+  const known = !!conv && (conv[p.acting] || actingKnown(p.acting));
   lab.appendChild(el("span", "in")).appendChild(actingName(p.acting));
   lab.classList.toggle("err", !!conv && !known);
   // Cut short when long: the whole is told to the hand on it.
-  lab.title = conv && !known ? "演技タグに変換できません" : p.acting;
+  lab.title = conv && !known ? T`演技タグに変換できません` : p.acting;
 }
 // An acting as written, put together or not (得意げに、早口で): one name, its dot the first one's colour.
 function actingName(acting) {
@@ -2237,7 +2866,7 @@ function lineActingPicker(row, r, typing, head, from) {
   // Among chosen lines nothing is opened to be typed in after.
   const many = pickedBesides(rows.indexOf(row)).length > 0;
   const done = label => { closeSelbar(true); setLineActing(row, label); if (!many) after(); };
-  candidatePicker(selbar, "acting", "この行全体の演技", c => done(c.label), cur ? () => done(null) : null, cur,
+  candidatePicker(selbar, "acting", T`この行全体の演技`, c => done(c.label), cur ? () => done(null) : null, cur,
     { onFree: q => done(q), onCancel: () => { closeSelbar(true); after(); }, onBack: () => { closeSelbar(true); after(); } });
 }
 function openLineActing(row, lab, byKey) {
@@ -2259,7 +2888,7 @@ function paintNote() {
   // One that starts when a voice is asked for is not a fault: the header says it.
   if (h && !h.ok && !h.switchable) {
     box.classList.add("err");
-    box.textContent = `音声エンジンが動いていません（${h.detail}）`;
+    box.textContent = T`音声エンジンが動いていません（${h.detail}）`;
     return;
   }
   const i = rows.findIndex(r => r.el.classList.contains("focus"));
@@ -2268,7 +2897,7 @@ function paintNote() {
     box.classList.add("err");
     box.textContent = ls.error;
   } else if (ls && ls.sent) {
-    box.appendChild(el("span", "k", "モデルに送る文"));
+    box.appendChild(el("span", "k", T`モデルに送る文`));
     box.appendChild(el("code", "", ls.sent));
   } else {
     // Nothing to say: the place stays empty (how to move a clip is told on the clip itself).
@@ -2286,7 +2915,7 @@ function paintSide1(i, side) {
   if (!personaMissing(p.speaker)) paintTakes(i, side);
   else if (asksVoice(i, p.speaker)) {
     // Where its takes would stand: the way to a voice, once for each who has none, black on the first.
-    const b = el("button", "btn ask-voice", `${p.speaker}の声を作る`);
+    const b = el("button", "btn ask-voice", T`${p.speaker}の声を作る`);
     b.classList.toggle("main", !rows.slice(0, i).some((r, k) => { const q = parseRaw(r.raw); return q.kind === "dialogue" && asksVoice(k, q.speaker); }));
     b.onclick = async () => {
       if (!persona(p.speaker)) { if (!await api("POST", "/api/personas", { name: p.speaker })) return; await refresh(false); }
@@ -2358,9 +2987,9 @@ function paintTakes(i, side) {
   // Takes made under conditions that no longer hold (another model, voice, setting): faint,
   // heard and chosen like the others, so the line can stay with them or go back to them.
   for (const t of (ls && ls.old_takes) || []) {
-    const c = takeCell("旧", t.url, `old ${chosen === t.id ? "adopted" : ""}`);
-    c.title = (t.seconds ? `${t.seconds.toFixed(1)}秒　` : "") + "変更前の設定で作ったテイク。" + (chosen === t.id ? "採用中" : "クリックで採用");
-    c.setAttribute("aria-label", "変更前の設定のテイクを採用");
+    const c = takeCell(T`旧`, t.url, `old ${chosen === t.id ? "adopted" : ""}`);
+    c.title = (t.seconds ? T`${t.seconds.toFixed(1)}秒　` : "") + T`変更前の設定で作ったテイク。` + (chosen === t.id ? T`採用中` : T`クリックで採用`);
+    c.setAttribute("aria-label", T`変更前の設定のテイクを採用`);
     c.onclick = () => press(i, t.id);
     box.appendChild(c);
   }
@@ -2369,8 +2998,8 @@ function paintTakes(i, side) {
     let c;
     if (t) {
       c = takeCell(String(k + 1), t.url, chosen === t.id ? "adopted" : "");
-      c.title = (t.seconds ? `${t.seconds.toFixed(1)}秒　` : "") + (chosen === t.id ? "採用中" : "クリックで採用");
-      c.setAttribute("aria-label", `テイク${k + 1}を採用`);
+      c.title = (t.seconds ? T`${t.seconds.toFixed(1)}秒　` : "") + (chosen === t.id ? T`採用中` : T`クリックで採用`);
+      c.setAttribute("aria-label", T`テイク${k + 1}を採用`);
       c.onclick = () => press(i, t.id);
     } else {
       c = el("span", "cell");
@@ -2378,22 +3007,22 @@ function paintTakes(i, side) {
         busyLeft--;
         c.classList.add("busy");
         c.textContent = "…";
-        c.title = "生成中";
+        c.title = T`生成中`;
       } else if (failLeft > 0) {
         // This take failed: it is not tried again by itself, the press asks for it again.
         failLeft--;
         c.classList.add("failed", "ask");
         c.textContent = "!";
-        c.title = `${ls.error}\nクリックで作り直す`;
+        c.title = `${ls.error}\n${T`クリックで作り直す`}`;
         c.onclick = () => api("POST", "/api/generate", { raw: row.raw });
       } else if (any || (ls && ls.generating)) {
         c.classList.add("queued");
         c.textContent = String(k + 1);
-        c.title = "生成待ち";
+        c.title = T`生成待ち`;
       } else {
         c.classList.add(failed ? "failed" : "pending");
         c.textContent = failed ? "!" : String(k + 1);
-        c.title = ls && ls.error ? ls.error : state.auto ? "行を離れると生成します" : "クリックでこの行を生成";
+        c.title = ls && ls.error ? ls.error : state.auto ? T`行を離れると生成します` : T`クリックでこの行を生成`;
         if (!failed && !state.auto) {
           c.classList.add("ask");
           c.onclick = () => api("POST", "/api/generate", { raw: row.raw });
@@ -2405,8 +3034,8 @@ function paintTakes(i, side) {
   side.appendChild(box);
   const redo = el("button", "redo");
   redo.appendChild(icon("redo"));
-  redo.title = "採用中のテイクを残して、ほかを作り直す";
-  redo.setAttribute("aria-label", "採用中以外のテイクを作り直す");
+  redo.title = T`採用中のテイクを残して、ほかを作り直す`;
+  redo.setAttribute("aria-label", T`採用中以外のテイクを作り直す`);
   redo.disabled = !(ls && ls.key && ls.takes.some(Boolean));
   redo.onclick = () => ls && ls.key && api("POST", "/api/redo", { key: ls.key });
   side.appendChild(redo);
@@ -2506,8 +3135,8 @@ function paintPicked(settled) {
   if (!r || !settled) { rowbar.hidden = true; return; }
   const n = r[1] - r[0] + 1;
   rowbar.textContent = "";
-  const b1 = el("button"); b1.appendChild(icon("copy")); b1.dataset.tip = `${n} 行を複製`; b1.setAttribute("aria-label", b1.dataset.tip); b1.onclick = () => dupPicked();
-  const b2 = el("button", "red"); b2.appendChild(icon("trash")); b2.dataset.tip = `${n} 行を削除 (Del)`; b2.setAttribute("aria-label", `${n} 行を削除`); b2.onclick = () => removePicked();
+  const b1 = el("button"); b1.appendChild(icon("copy")); b1.dataset.tip = T`${n} 行を複製`; b1.setAttribute("aria-label", b1.dataset.tip); b1.onclick = () => dupPicked();
+  const b2 = el("button", "red"); b2.appendChild(icon("trash")); b2.dataset.tip = T`${n} 行を削除 (Del)`; b2.setAttribute("aria-label", T`${n} 行を削除`); b2.onclick = () => removePicked();
   rowbar.append(b1, b2);
   rowbar.hidden = false;
   placeRowbar();
@@ -2888,7 +3517,7 @@ function drawMarks(parent, body, ps) {
       // The sound drawn with the very letters the script has, at their size: going into the line to
       // type turns it to its source, and only its colour may change then, not its shape.
       const s = el("span", "pt" + (c ? "" : " err"), body.slice(p.o, p.o + p.len) || `（${p.w}）`);
-      s.title = c ? `音：${p.w} → ${c.tag}` : `音：${p.w}（まだ変換されていません）`;
+      s.title = c ? T`音：${p.w} → ${c.tag}` : T`音：${p.w}（まだ変換されていません）`;
       s.dataset.o = p.o;
       s.dataset.len = p.len;
       s.dataset.w = p.w;
@@ -2896,14 +3525,13 @@ function drawMarks(parent, body, ps) {
       continue;
     }
     // Not told yet but put in from the window: its colour already, not grey or orange meanwhile.
-    const known = splitActing(p.acting).every(w => pickedGroup.has(w));
-    const c = conv.acting[p.acting] || (known ? { group: actingGroup(splitActing(p.acting)[0]), tag: "…" } : null);
+    const c = conv.acting[p.acting] || (actingKnown(p.acting) ? { group: actingGroup(p.acting) || actingGroup(splitActing(p.acting)[0]), tag: "…" } : null);
     const g = el("span", "rg");
     if (c) g.style.background = groupColor(c.group)[0];
     g.dataset.o = p.o;
     g.dataset.to = p.to;
     g.dataset.acting = p.acting;
-    g.title = c ? `演技：${p.acting} → ${c.tag}` : `演技：${p.acting}（まだ変換されていません）`;
+    g.title = c ? T`演技：${p.acting} → ${c.tag}` : T`演技：${p.acting}（まだ変換されていません）`;
     // Taken off from the window its name opens (the × there), not from a mark of its own.
     const lab = el("span", "lab" + (c ? "" : " err"));
     fillRangeLabel(lab, p.acting);
@@ -2945,12 +3573,12 @@ function drawHead(text, src) {
   const unknown = !!state && !persona(p.speaker);
   nm.classList.toggle("unknown", unknown);
   nm.classList.toggle("missing", !unknown && personaMissing(p.speaker));
-  nm.title = unknown ? `「${p.speaker}」のペルソナはまだありません。クリックで作成` : personaMissing(p.speaker) ? `「${p.speaker}」の声が設定されていません` : "話す人を変更";
+  nm.title = unknown ? T`「${p.speaker}」のペルソナはまだありません。クリックで作成` : personaMissing(p.speaker) ? T`「${p.speaker}」の声が設定されていません` : T`話す人を変更`;
   hd.appendChild(nm);
   if (p.acting) {
     const c = state && state.acting && state.acting.acting[p.acting];
     const la = el("span", "la" + (c ? "" : " err"), p.acting);
-    la.title = c ? `この行全体の演技：${p.acting} → ${c.tag}` : `この行全体の演技：${p.acting}（まだ変換されていません）`;
+    la.title = c ? T`この行全体の演技：${p.acting} → ${c.tag}` : T`この行全体の演技：${p.acting}（まだ変換されていません）`;
     hd.appendChild(la);
   } else hd.appendChild(el("span", "la none"));
   text.appendChild(hd);
@@ -3301,9 +3929,9 @@ function keepStep(step = snapshot()) {
 // go back to; not when another script is about to stand here.
 async function overtaken(text) {
   await refresh(true);
-  if (entering) { flash(`「${$("title").textContent}」がほかで書き換えられたため、直前の編集を保存できませんでした`, 8000); return; }
+  if (entering) { flash(T`「${$("title").textContent}」がほかで書き換えられたため、直前の編集を保存できませんでした`, 8000); return; }
   undoStack.push({ text, tl: snapshot().tl });
-  flash("台本がほかで大きく書き換えられたため、読み込み直しました。「元に戻す」で、あなたの編集に戻せます。", 8000);
+  flash(T`台本がほかで大きく書き換えられたため、読み込み直しました。「元に戻す」で、あなたの編集に戻せます。`, 8000);
 }
 function save(fromHistory) {
   return inTurn(async () => {
@@ -3351,7 +3979,7 @@ function tlEdit(send, now) {
     } finally { if (now) settling--; }
     await refresh(false);
   });
-  tlQueue = done.catch(err => { console.error(err); flash("タイムラインの変更を保存できませんでした"); });
+  tlQueue = done.catch(err => { console.error(err); flash(T`タイムラインの変更を保存できませんでした`); });
   return done;
 }
 async function stepHistory(from, to, label) {
@@ -3359,7 +3987,7 @@ async function stepHistory(from, to, label) {
   for (const r of rows) commitRow(r);
   await tlQueue;
   await saving;
-  if (!from.length) { flash(label === "undo" ? "これ以上は戻せません" : "やり直せる操作がありません", 1500); return; }
+  if (!from.length) { flash(label === "undo" ? T`これ以上は戻せません` : T`やり直せる操作がありません`, 1500); return; }
   const keep = focusedIndex();
   const snap = from.pop();
   to.push(snapshot());
@@ -3434,9 +4062,9 @@ function selectionIn(text) {
 // can: not an acting word, a bracket, a point or a reading. Acting goes on words outside any range
 // (ranges do not nest) and around whole readings; a reading goes on words with none yet.
 function canTake(body, start, end) {
-  const no = { acting: false, reading: false, why: "セリフの文字だけを選んでください" };
+  const no = { acting: false, reading: false, why: T`セリフの文字だけを選んでください` };
   let inRange = false, readings = [];
-  if (start < headLen(body)) return { ...no, why: "セリフの文字を選んでください" };
+  if (start < headLen(body)) return { ...no, why: T`セリフの文字を選んでください` };
   const ps = pieces(body);
   const q = ps.find(q => q.t === "range" && start >= q.to && end <= q.to + q.wl);
   if (q) { inRange = true; readings = q.words.filter(r => r.t === "reading"); }
@@ -3451,7 +4079,7 @@ function canTake(body, start, end) {
   return {
     acting: !inRange && !cut,
     reading: !over,
-    why: inRange ? "演技は重ねて付けられません。変更するには、付いている演技を押してください" : cut ? "読みの付いた言葉は、全体を選んでください" : over ? "すでに読みが付いています" : "",
+    why: inRange ? T`演技は重ねて付けられません。変更するには、付いている演技を押してください` : cut ? T`読みの付いた言葉は、全体を選んでください` : over ? T`すでに読みが付いています` : "",
   };
 }
 
@@ -3461,7 +4089,7 @@ function canTake(body, start, end) {
 // when a key is pressed.
 const plus = el("button", "plus");
 plus.innerHTML = svg("plus");
-plus.title = "ここに音（笑い・ため息・あくびなど）を入れる";
+plus.title = T`ここに音（笑い・ため息・あくびなど）を入れる`;
 plus.hidden = true;
 document.body.appendChild(plus);
 plus.addEventListener("mousedown", e => e.preventDefault());
@@ -3490,7 +4118,7 @@ plus.addEventListener("click", () => {
   selbar.textContent = "";
   selbar.className = "asking picker";
   selbar.anchor = { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom };
-  candidatePicker(selbar, "sound", "音", c => editSel((a, x, b) => [`${a}(${escWords(c.label)})${b}`, a.length + escWords(c.label).length + 2]));
+  candidatePicker(selbar, "sound", T`音`, c => editSel((a, x, b) => [`${a}(${escWords(c.label)})${b}`, a.length + escWords(c.label).length + 2]));
 });
 editor.addEventListener("scroll", hidePlus, true);
 // Any press anywhere but on it puts it away (a press in the words shows it again if the caret ends
@@ -3593,8 +4221,8 @@ function paintSelbar(row, sel) {
     if (can) b.onclick = fn;
     selbar.appendChild(b);
   };
-  btn("演技", "選んだ範囲に演技を付ける（[範囲](演技)）。行をすべて選ぶと、行全体の演技になります", askActing, ok.acting);
-  btn("読み", "選んだ文字に読みを付ける（[漢字 =よみ]）", askReading, ok.reading);
+  btn(T`演技`, T`選んだ範囲に演技を付ける（[範囲](演技)）。行をすべて選ぶと、行全体の演技になります`, askActing, ok.acting);
+  btn(T`読み`, T`選んだ文字に読みを付ける（[漢字 =よみ]）`, askReading, ok.reading);
   selbar.hidden = false;
   selbar.anchor = { left: sel.rect.left, right: sel.rect.right, top: sel.rect.top, bottom: sel.rect.bottom };
   placeSelbar();
@@ -3720,10 +4348,18 @@ const groupDot = g => {
 };
 // One emoji for each group, on the menus' tabs and headings.
 const GROUP_EMOJI = { used: "🕘", joy: "😊", trust: "🤝", fear: "😨", surprise: "😲", sadness: "😢", disgust: "😒", anger: "😠", anticipation: "🤩", none: "💬", nsfw: "💋" };
+// The actings (or sounds) near `q`, all for "", under the names of the page's language: what is picked
+// is written into the script so. The script itself may have either. null: no answer.
+async function actingLike(want, q) {
+  const pal = await getJson(`/api/acting?want=${want}&q=${encodeURIComponent(q)}`).catch(() => null);
+  if (pal && LANG !== "ja") for (const c of pal.items) c.label = c.en;
+  return pal;
+}
 // The whole list of each kind, loaded once, so a window opens at its full size at once.
 const palettes = {};
 function loadPalette(want) {
-  if (!palettes[want]) palettes[want] = fetch(`/api/acting?want=${want}&q=`).then(r => r.json()).catch(() => ({ groups: [], items: [] })).then(pal => {
+  if (!palettes[want]) palettes[want] = actingLike(want, "").then(x => {
+    const pal = x || { groups: [], items: [] };
     // Its colour, known at once for what is picked from it (before the server tells).
     for (const c of want === "acting" ? pal.items : []) if (!pickedGroup.has(c.label)) pickedGroup.set(c.label, c.group);
     return pal;
@@ -3765,12 +4401,12 @@ async function candidatePicker(box, want, cap, onPick, onRemove, current, extra 
   search.title = cap;
   const inp = el("input");
   // The field says what the window puts in, so a filler is not taken for an acting.
-  inp.placeholder = want === "sound" ? "フィラー" : extra.alone ? "セリフの演技" : cap === "この行全体の演技" ? "行の演技" : "範囲の演技";
+  inp.placeholder = want === "sound" ? T`フィラー` : extra.alone ? T`セリフの演技` : cap === T`この行全体の演技` ? T`行の演技` : T`範囲の演技`;
   search.appendChild(inp);
   // × empties the field, as in any search box; it is there only while something is written.
   const clear = el("button", "pk-clear");
   clear.innerHTML = svg("x");
-  clear.title = "検索をクリア";
+  clear.title = T`検索をクリア`;
   clear.hidden = true;
   clear.onmousedown = e => e.preventDefault();
   clear.onclick = () => { inp.value = ""; inp.dispatchEvent(new Event("input")); inp.focus(); };
@@ -3781,7 +4417,7 @@ async function candidatePicker(box, want, cap, onPick, onRemove, current, extra 
   if (onRemove) {
     const x = el("button", "pk-remove");
     x.innerHTML = svg("trash");
-    x.title = want === "sound" ? "この音を削除" : "演技を外す（文字は残ります）";
+    x.title = want === "sound" ? T`この音を削除` : T`演技を外す（文字は残ります）`;
     x.onmousedown = e => e.preventDefault();
     x.onclick = onRemove;
     top.appendChild(x);
@@ -3831,13 +4467,13 @@ async function candidatePicker(box, want, cap, onPick, onRemove, current, extra 
   // alone: a line that is in no script.
   const used = extra.alone ? [] : usedInScript(want, pal);
   if (used.length) {
-    const g = block("used", "この台本で使った", GROUP_EMOJI.used, used.length);
+    const g = block("used", T`この台本で使った`, GROUP_EMOJI.used, used.length);
     for (const [c, n] of used) { const b = item(c, n); g.appendChild(b); all.push([c, b]); }
   }
   for (const [key, name] of pal.groups) {
     const cs = pal.items.filter(c => c.group === key);
     if (!cs.length) continue;
-    const g = block(key, name, GROUP_EMOJI[key] || GROUP_EMOJI.none, cs.length);
+    const g = block(key, told(name), GROUP_EMOJI[key] || GROUP_EMOJI.none, cs.length);
     for (const c of cs) { const b = item(c); g.appendChild(b); all.push([c, b]); }
   }
   const paintRail = () => {
@@ -3867,14 +4503,14 @@ async function candidatePicker(box, want, cap, onPick, onRemove, current, extra 
     const free = () => {
       if (!extra.onFree) return null;
       const b = el("button", "pk-item pk-free");
-      b.append(el("span", "pk-label", `「${full}」のまま入れる`));
+      b.append(el("span", "pk-label", T`「${full}」のまま入れる`));
       b.onmousedown = e => e.preventDefault();
       b.onclick = () => freeIn(full);
       return b;
     };
     // Until the search by meaning is ready, only names with these letters are found.
-    if (soon) grid.appendChild(el("div", "pk-empty", "似た言葉の検索を準備中…"));
-    if (!found.length) { const f = free(); if (f || !soon) grid.appendChild(f || el("div", "pk-empty", "近いものが見つかりません")); return; }
+    if (soon) grid.appendChild(el("div", "pk-empty", T`似た言葉の検索を準備中…`));
+    if (!found.length) { const f = free(); if (f || !soon) grid.appendChild(f || el("div", "pk-empty", T`近いものが見つかりません`)); return; }
     const g = el("div", "pk-grid near");
     for (const x of found) g.appendChild(x[1]);
     grid.appendChild(g);
@@ -3890,12 +4526,11 @@ async function candidatePicker(box, want, cap, onPick, onRemove, current, extra 
     // =よみ: the words' reading, not an acting.
     if (extra.onFree && /^[=＝]/.test(q)) {
       found = []; hot = -1; grid.textContent = ""; paintRail();
-      if (q.length > 1) grid.appendChild(el("div", "pk-empty", `読み：${q.slice(1).trim()}`));
+      if (q.length > 1) grid.appendChild(el("div", "pk-empty", T`読み：${q.slice(1).trim()}`));
       return;
     }
-    const r = await fetch(`/api/acting?want=${want}&q=${encodeURIComponent(q)}`);
-    if (my !== seq || !r.ok) return;
-    const x = await r.json();
+    const x = await actingLike(want, q);
+    if (my !== seq || !x) return;
     soon = !!x.status && x.status.state === "loading";
     found = x.items.map(c => [c, item(c)]);
     // What is shown is now of these words, not before.
@@ -3907,7 +4542,7 @@ async function candidatePicker(box, want, cap, onPick, onRemove, current, extra 
     while (soon) {
       await new Promise(f => setTimeout(f, 700));
       if (my !== seq || !inp.isConnected) return;
-      const s = await fetch(`/api/acting?want=${want}&q=`).then(r => r.json()).catch(() => null);
+      const s = await actingLike(want, "");
       if (my !== seq || !inp.isConnected) return;
       if (s && s.status.state !== "loading") { ask(); return; }
     }
@@ -4019,11 +4654,11 @@ function openMark(row, mark) {
   const back = { onCancel: () => closeSelbar() };
   if (p.t === "point") {
     const put = w => { closeSelbar(true); selTarget = { row, start: p.o, end: p.o + p.len }; editSel((a, x, b) => [`${a}(${escWords(w)})${b}`, 0], true); };
-    candidatePicker(selbar, "sound", `音「${p.w}」を変更`, c => pickStay(row, p.o, (a, x, b) => [`${a}(${escWords(c.label)})${b}`, 0], c),
+    candidatePicker(selbar, "sound", T`音「${p.w}」を変更`, c => pickStay(row, p.o, (a, x, b) => [`${a}(${escWords(c.label)})${b}`, 0], c),
       () => editSel((a, x, b) => [a + b, 0], true), p.w, { ...back, onFree: put });
   } else {
     const put = w => { closeSelbar(true); selTarget = { row, start: p.o, end: p.o + p.len }; editSel((a, x, b) => [`${a}[${p.text}](${escWords(w)})${b}`, 0], true); };
-    candidatePicker(selbar, "acting", `「${plainWords(p.text)}」の演技を変更`, c => pickStay(row, p.o, (a, x, b) => [`${a}[${p.text}](${escWords(c.label)})${b}`, 0], c),
+    candidatePicker(selbar, "acting", T`「${plainWords(p.text)}」の演技を変更`, c => pickStay(row, p.o, (a, x, b) => [`${a}[${p.text}](${escWords(c.label)})${b}`, 0], c),
       () => editSel((a, x, b) => [a + p.text + b, 0], true), p.acting, { ...back, onFree: put });
   }
 }
@@ -4047,7 +4682,7 @@ function askActing() {
   selbar.textContent = "";
   selbar.className = "asking picker";
   markSelection(t);
-  candidatePicker(selbar, "acting", `「${plainWords(srcBody(t.row).slice(t.start, t.end))}」の演技`, c =>
+  candidatePicker(selbar, "acting", T`「${plainWords(srcBody(t.row).slice(t.start, t.end))}」の演技`, c =>
     pickStay(t.row, t.start, (a, x, b) => [`${a}[${x}](${escWords(c.label)})${b}`, 0], c));
 }
 // A reading pressed over its characters: the same window, to write another one or take it off.
@@ -4061,22 +4696,22 @@ function openReading(row, rb) {
   selbar.textContent = "";
   selbar.className = "asking";
   const head = el("div", "cap");
-  head.innerHTML = `<span>「${esc(base)}」の読み</span>`;
+  head.innerHTML = `<span>${T`「${esc(base)}」の読み`}</span>`;
   const inp = el("input");
   inp.value = rb.dataset.y;
-  inp.placeholder = "空にすると読みを外します";
+  inp.placeholder = T`空にすると読みを外します`;
   const put = y => {
     editSel((a, x, b) => [`${a}${y ? `[${escWords(base)} =${escWords(y)}]` : escWords(base)}${b}`, 0], true);
   };
   const line = el("div", "pk-top");
   const x = el("button", "pk-remove");
   x.innerHTML = svg("trash");
-  x.title = "この読みを外す";
+  x.title = T`この読みを外す`;
   x.onmousedown = e => e.preventDefault();
   x.onclick = () => put("");
   line.append(inp, x);
   selbar.append(head, line);
-  withOk(inp, () => put(inp.value.trim()), "この読みにする");
+  withOk(inp, () => put(inp.value.trim()), T`この読みにする`);
   const r = rb.getBoundingClientRect();
   selbar.anchor = { left: r.left, right: r.right, top: r.top, bottom: r.bottom };
   selbar.hidden = false;
@@ -4096,16 +4731,16 @@ function askReading() {
   selbar.className = "asking";
   markSelection(t);
   const head = el("div", "cap");
-  head.innerHTML = `<span>「${esc(word)}」の読み</span>`;
+  head.innerHTML = `<span>${T`「${esc(word)}」の読み`}</span>`;
   const inp = el("input");
-  inp.placeholder = "ひらがなで";
+  inp.placeholder = T`ひらがなで`;
   selbar.append(head, inp);
   // The Enter is the window's: it must not reach the line (it would split it after the reading).
   withOk(inp, () => {
     const y = inp.value.trim();
     if (!y) return;
     editSel((a, x, b) => [`${a}[${x} =${escWords(y)}]${b}`, (`${a}[${x} =${escWords(y)}]`).length]);
-  }, "この読みを入れる");
+  }, T`この読みを入れる`);
   placeSelbar();
   inp.focus();
   inp.addEventListener("keydown", e => {
@@ -4354,7 +4989,7 @@ audio.volume = hearLevel();
   const show = () => {
     const name = hearVol === 0 ? "vol-x" : hearVol < 0.5 ? "vol-1" : "vol", pc = `${Math.round(hearVol * 100)}%`;
     btn.querySelector("use").setAttribute("href", `#i-${name}`);
-    btn.setAttribute("aria-label", hearVol === 0 ? "再生音量、消音中。クリックで解除" : `再生音量 ${pc}。クリックで消音`);
+    btn.setAttribute("aria-label", hearVol === 0 ? T`再生音量、消音中。クリックで解除` : T`再生音量 ${pc}。クリックで消音`);
     if (box) { box.querySelector(".slider").style.setProperty("--v", String(hearVol)); box.querySelector(".n").textContent = pc; }
     audio.volume = hearLevel();
     if (scene && scene.master) scene.master.gain.value = MUTED ? 0 : hearLevel();
@@ -4369,7 +5004,7 @@ audio.volume = hearLevel();
     if (box && box.isConnected) return;
     const ms = el("div", "slider up");
     ms.setAttribute("role", "slider");
-    ms.setAttribute("aria-label", "再生音量");
+    ms.setAttribute("aria-label", T`再生音量`);
     ms.setAttribute("aria-orientation", "vertical");
     ms.innerHTML = '<i class="track"></i><i class="knob"></i>';
     const n = el("span", "n");
@@ -4466,14 +5101,14 @@ function paintInOut() {
   const set = tlIn !== null || tlOut !== null;
   $("tl-in").classList.toggle("on", tlIn !== null);
   $("tl-out").classList.toggle("on", tlOut !== null);
-  $("tl-in").dataset.tip = tlIn !== null ? `IN ${fmt(tlIn)} · 今の位置に (I)` : "今の位置を IN にする (I)";
-  $("tl-out").dataset.tip = tlOut !== null ? `OUT ${fmt(tlOut)} · 今の位置に (O)` : "今の位置を OUT にする (O)";
+  $("tl-in").dataset.tip = tlIn !== null ? T`IN ${fmt(tlIn)} · 今の位置に (I)` : T`今の位置を IN にする (I)`;
+  $("tl-out").dataset.tip = tlOut !== null ? T`OUT ${fmt(tlOut)} · 今の位置に (O)` : T`今の位置を OUT にする (O)`;
   $("tl-inout-x").toggleAttribute("aria-disabled", !set);
-  $("tl-inout-x").dataset.tip = set ? "IN と OUT を外す" : "IN と OUT は設定されていません";
+  $("tl-inout-x").dataset.tip = set ? T`IN と OUT を外す` : T`IN と OUT は設定されていません`;
   const lp = $("tl-loop");
   lp.querySelector("use").setAttribute("href", tlLoop ? "#i-repeat" : "#i-repeat-off");
   lp.setAttribute("aria-checked", tlLoop ? "true" : "false");
-  lp.dataset.tip = tlLoop ? "くり返し：オン" : "くり返し：オフ";
+  lp.dataset.tip = tlLoop ? T`くり返し：オン` : T`くり返し：オフ`;
   const band = $("tl-range");
   band.hidden = !set;
   band.classList.toggle("no-in", tlIn === null);
@@ -4496,7 +5131,7 @@ $("tl-range").querySelector(".wa-bar").addEventListener("pointerdown", e => {
       const a = Math.max(0, cents(Math.abs(b1 - b0 - d) < Math.abs(a1 - a0 - d) ? b1 - (b0 - a0) : a1));
       tlIn = a; tlOut = cents(a + b0 - a0);
       paintInOut();
-      badge(ev, `${fmt(tlIn)} 〜 ${fmt(tlOut)}`);
+      badge(ev, T`${fmt(tlIn)} 〜 ${fmt(tlOut)}`);
     },
     done: () => { grab.classList.remove("moving"); badge(null); },
     drop: () => { saveInOut(); },
@@ -4737,7 +5372,7 @@ const unsaved = () => rows.some((r, i) => r.raw.trim() && !sameLine(i));
 function paintTimeline() {
   // Nothing is drawn over what is in the hand; it is all drawn when the hand lets go.
   if (!state || $("view-script").hidden || holding || (timelineKey && unsaved())) return;
-  const items = layoutTimeline(), T = TL(), sc = $("tl-scroll");
+  const items = layoutTimeline(), tl = TL(), sc = $("tl-scroll");
   const scenes = [];
   let heading = null;
   rows.forEach((row, i) => {
@@ -4746,21 +5381,21 @@ function paintTimeline() {
     const it = heading !== null && items.find(x => x.i === i);
     if (it) { scenes.push([it.key, heading]); heading = null; }
   });
-  const key = JSON.stringify([items, scenes, state.personas, T.sounds, T.lanes, T.lines.map(l => l.gain || 0), [...tlSel], sc.clientWidth, PPS, isDark()]);
+  const key = JSON.stringify([items, scenes, state.personas, tl.sounds, tl.lanes, tl.lines.map(l => l.gain || 0), [...tlSel], sc.clientWidth, PPS, isDark()]);
   if (key === timelineKey) { paintPlayhead(); paintZoomBar(); return; }
   timelineKey = key;
   tlItems = items;
-  const total = Math.max(0, ...items.map(x => x.end), ...T.sounds.map(s => s.start + s.len));
+  const total = Math.max(0, ...items.map(x => x.end), ...tl.sounds.map(s => s.start + s.len));
   $("tl-total").textContent = `/ ${fmt(total)}`;
   // The speakers' lanes, then the sounds' lanes, as many as are used. A sound dropped under them
   // makes the next one.
-  const nSound = Math.max(0, ...T.sounds.map(s => s.lane + 1));
+  const nSound = Math.max(0, ...tl.sounds.map(s => s.lane + 1));
   tlLanes = [
     ...[...new Set(items.map(x => x.speaker))].map(s => ({ key: `@${s}`, name: s, speaker: s })),
-    ...Array.from({ length: nSound }, (_, k) => ({ key: `s${k}`, name: `音${k + 1}`, sound: k })),
+    ...Array.from({ length: nSound }, (_, k) => ({ key: `s${k}`, name: T`音${k + 1}`, sound: k })),
   ];
   // Only when they change: a level may be being typed in one.
-  redrawn($("tl-names"), [tlLanes, T.lanes, state.personas, isDark()], () => tlLanes.map(laneName));
+  redrawn($("tl-names"), [tlLanes, tl.lanes, state.personas, isDark()], () => tlLanes.map(laneName));
   const cv = $("tl-canvas");
   cv.style.width = `${Math.max(sc.clientWidth - parseFloat(getComputedStyle(cv).marginLeft), (total + 4) * PPS)}px`;
   cv.style.height = `${LANE_TOP + (tlLanes.length + 1) * LANE_H}px`;
@@ -4805,7 +5440,7 @@ function paintClips(scenes) {
     c.style.color = fg;
     c.lastChild.textContent = it.body;
     // Said only when something is off.
-    c.title = it.overlap ? "前のセリフと重なっています" : it.url ? "" : "音声がまだないため、長さは目安です";
+    c.title = it.overlap ? T`前のセリフと重なっています` : it.url ? "" : T`音声がまだないため、長さは目安です`;
     c.wave = it.url && { url: it.url, from: 0, len: it.dur, gain: lineGainOf(it), ink: it.overlap ? ink("--orange") : fg };
     putClip(c, it.start * PPS, Math.max(14, it.dur * PPS - 2), laneY(`@${it.speaker}`));
   }
@@ -4957,9 +5592,9 @@ function laneName(ln) {
   else { const av = el("span", "av"); av.appendChild(icon("vol")); d.appendChild(av); }
   d.appendChild(el("span", "lane-n", ln.name));
   d.appendChild(laneLevelField(ln.key));
-  for (const [k, label, title] of [["mute", "M", "消音"], ["solo", "S", "このトラックだけ再生"]]) {
+  for (const [k, label, title] of [["mute", "M", T`消音`], ["solo", "S", T`このトラックだけ再生`]]) {
     const b = el("button", "lane-b" + (l[k] ? " on" : ""), label);
-    b.dataset.tip = `${title}：${l[k] ? "オン" : "オフ"}`;
+    b.dataset.tip = T`${title}：${l[k] ? T`オン` : T`オフ`}`;
     b.setAttribute("role", "switch");
     b.setAttribute("aria-checked", l[k] ? "true" : "false");
     b.onclick = e => { e.stopPropagation(); setLane(ln.key, { [k]: !l[k] }); };
@@ -4977,7 +5612,7 @@ function laneLevelField(key) {
   const f = numField({ k: key, value: g, min: LV_MIN, max: LV_MAX, step: 0.1, dec: 1, unit: "" }, v => f.classList.toggle("set", Math.abs(v) > 1e-6), v => setLane(key, { gain: v }));
   f.classList.add("lane-v");
   f.classList.toggle("set", Math.abs(g) > 1e-6);
-  f.dataset.tip = "このトラックの音量 dB";
+  f.dataset.tip = T`このトラックの音量 dB`;
   f.addEventListener("dblclick", e => { e.stopPropagation(); if (g) setLane(key, { gain: 0 }); });
   return f;
 }
@@ -4987,9 +5622,9 @@ function laneLevelField(key) {
 // sideways, Shift finer, pressed to type, double-clicked back to 0dB). Greyed while nothing is chosen.
 // Several chosen take the same level.
 function chosenClips() {
-  const T = TL();
+  const tl = TL();
   const lines = tlItems.filter(x => tlSel.has(x.key) && x.dialogue !== null);
-  const sounds = T.sounds.filter(s => tlSel.has(`s${s.id}`));
+  const sounds = tl.sounds.filter(s => tlSel.has(`s${s.id}`));
   return { lines, sounds };
 }
 function paintSelTools() {
@@ -4999,10 +5634,10 @@ function paintSelTools() {
   pin.toggleAttribute("aria-disabled", !lines.length);
   pin.classList.toggle("on", fixed);
   pin.setAttribute("aria-pressed", fixed ? "true" : "false");
-  pin.dataset.tip = !lines.length ? "位置を固定 · セリフを選ぶと使えます" : fixed ? "固定を解除 (P)" : "位置を固定 (P)";
+  pin.dataset.tip = !lines.length ? T`位置を固定 · セリフを選ぶと使えます` : fixed ? T`固定を解除 (P)` : T`位置を固定 (P)`;
   const b = $("tl-trash");
   b.toggleAttribute("aria-disabled", !lines.length && !sounds.length);
-  b.dataset.tip = lines.length || sounds.length ? "選択中のクリップを削除 (Del)" : "削除 · クリップを選ぶと使えます";
+  b.dataset.tip = lines.length || sounds.length ? T`選択中のクリップを削除 (Del)` : T`削除 · クリップを選ぶと使えます`;
   const gains = [...lines.map(lineGainOf), ...sounds.map(s => s.gain || 0)];
   // Only when it changes: a level may be being typed in it.
   redrawn($("tl-vol"), [lines.map(x => [x.key, x.dialogue]), sounds.map(s => s.id), gains], () => levelSeat(lines, sounds, gains));
@@ -5020,7 +5655,7 @@ function levelSeat(lines, sounds, gains) {
   });
   const f = numField({ k: "vol", value: g0, min: LV_MIN, max: LV_MAX, step: 0.1, dec: 1, unit: "dB", off: none }, live, commit);
   if (!none && !same) f.querySelector(".fld-v").textContent = "—";
-  f.dataset.tip = none ? "音量 · クリップを選ぶと使えます" : "選択中のクリップの音量 · 左右にドラッグで変更（Shift で微調整）、クリックで入力、ダブルクリックで 0dB";
+  f.dataset.tip = none ? T`音量 · クリップを選ぶと使えます` : T`選択中のクリップの音量 · 左右にドラッグで変更（Shift で微調整）、クリックで入力、ダブルクリックで 0dB`;
   // Back to 0dB as a lane's level is: a double-click on the figure, not a button of its own.
   f.addEventListener("dblclick", e => { e.stopPropagation(); if (!none && gains.some(g => Math.abs(g) > 1e-6)) commit(0); });
   return [icon("vol"), f];
@@ -5113,7 +5748,7 @@ function dragClip(e, it, c) {
       start = Math.max(0, Math.round(s * 100) / 100);
       placeClips(layoutTimeline(swap ? null : over()), swap ? { key: it.key, start } : null);
       showGap(!swap && !held);
-      badge(swap || held ? ev : null, swap ? "前と入れ替える" : `${fmt(start)} に固定`);
+      badge(swap || held ? ev : null, swap ? T`前と入れ替える` : T`${fmt(start)} に固定`);
     },
     done: () => { c.classList.remove("drag"); badge(null); showGap(false); },
     press: () => { if (alone) jumpTo(rows.indexOf(rowOf(it))); },
@@ -5247,7 +5882,7 @@ function dragSound(e, s0, c) {
         n.fade_out = Math.min(Math.max(0, s.fade_out - d), s.len - s.fade_in);
       }
       placeSound(c, n);
-      badge(ev, mode === "fi" ? `フェードイン ${n.fade_in.toFixed(2)}s` : mode === "fo" ? `フェードアウト ${n.fade_out.toFixed(2)}s` : mode === "m" ? fmt(n.start) : `長さ ${n.len.toFixed(2)}s`);
+      badge(ev, mode === "fi" ? T`フェードイン ${n.fade_in.toFixed(2)}s` : mode === "fo" ? T`フェードアウト ${n.fade_out.toFixed(2)}s` : mode === "m" ? fmt(n.start) : T`長さ ${n.len.toFixed(2)}s`);
     },
     done: () => { c.classList.remove("drag"); badge(null); },
     drop: () => {
@@ -5386,11 +6021,11 @@ async function putVideo(f) {
     v.onerror = () => res(null);
     v.src = URL.createObjectURL(f);
   });
-  flash(`「${f.name}」を配置しています…`, 0);
+  flash(T`「${f.name}」を配置しています…`, 0);
   const q = `name=${encodeURIComponent(f.name)}` + (seconds ? `&seconds=${seconds}` : "");
   const r = await fetch(`/api/video?${q}`, { method: "POST", body: f });
-  if (!r.ok) flash(await r.text(), 5000);
-  else flash(`「${f.name}」を配置しました`);
+  if (!r.ok) flash(await said(r), 5000);
+  else flash(T`「${f.name}」を配置しました`);
 }
 
 // ---------- putting sounds on: dropped on the timeline ----------
@@ -5411,15 +6046,15 @@ function encodeWav(buf) {
 async function addSound(f, start, lane) {
   actx = actx || new AudioContext();
   let buf;
-  try { buf = await actx.decodeAudioData(await f.arrayBuffer()); } catch { flash(`「${f.name}」は音声として読み込めません`); return; }
-  flash(`「${f.name}」を配置しています…`, 0);
+  try { buf = await actx.decodeAudioData(await f.arrayBuffer()); } catch { flash(T`「${f.name}」は音声として読み込めません`); return; }
+  flash(T`「${f.name}」を配置しています…`, 0);
   await tlEdit(async () => {
     const q = new URLSearchParams({ name: f.name, seconds: buf.duration, lane, start: Math.max(0, start) });
     const r = await fetch(`/api/sounds?${q}`, { method: "POST", body: encodeWav(buf) });
-    if (!r.ok) { flash(await r.text(), 5000); return; }
+    if (!r.ok) { flash(await said(r), 5000); return; }
     const { id } = await r.json();
     tlSel = new Set([`s${id}`]);
-    flash(`「${f.name}」を配置しました`);
+    flash(T`「${f.name}」を配置しました`);
   });
 }
 // The sound lane at a height on the screen: a sound lane's own, the next new one under them all,
@@ -5445,7 +6080,7 @@ function showDropPlace(e) {
   const p = dropPlace(e);
   dropGhost.style.left = `${p.start * PPS}px`;
   dropGhost.style.top = `${soundLaneY(p.lane) + CLIP_IN}px`;
-  dropGhost.textContent = p.lane >= tlLanes.filter(l => l.sound != null).length ? "新しいトラック" : `音${p.lane + 1}`;
+  dropGhost.textContent = p.lane >= tlLanes.filter(l => l.sound != null).length ? T`新しいトラック` : T`音${p.lane + 1}`;
   if (!dropGhost.isConnected) $("tl-canvas").appendChild(dropGhost);
 }
 // A file dropped on the timeline: a video goes in the video column; a sound where showDropPlace said.
@@ -5454,7 +6089,7 @@ function dropOnTimeline(e) {
   const v = files.find(f => f.type.startsWith("video/"));
   if (v) { putVideo(v); return; }
   const a = files.find(f => f.type.startsWith("audio/"));
-  if (!a) { flash("配置できるのは、動画か音声のファイルです"); return; }
+  if (!a) { flash(T`配置できるのは、動画か音声のファイルです`); return; }
   const p = dropPlace(e);
   addSound(a, p.start, p.lane);
 }
@@ -5463,8 +6098,8 @@ function dropOnTimeline(e) {
 function setPlayIcon(on) {
   const b = $("tl-play");
   b.querySelector("use").setAttribute("href", on ? "#i-tpause" : "#i-tplay");
-  b.setAttribute("aria-label", on ? "一時停止" : "再生");
-  b.dataset.tip = on ? "一時停止 (Space, Alt+Enter)" : "再生 (Space, Alt+Enter)";
+  b.setAttribute("aria-label", on ? T`一時停止` : T`再生`);
+  b.dataset.tip = on ? T`一時停止 (Space, Alt+Enter)` : T`再生 (Space, Alt+Enter)`;
 }
 // Every line is put on one clock at its own time, as on the timeline: lines that overlap sound
 // together, as they are written out. Playing goes on from the playhead, in the middle of a line too.
@@ -5493,7 +6128,7 @@ async function playFrom(rowIndex) {
   stopAll();
   tlHandMoved = false;
   const parts = soundsOn();
-  if (!parts.length) { flash("再生できるテイクがまだありません"); return; }
+  if (!parts.length) { flash(T`再生できるテイクがまだありません`); return; }
   const from = areaIn() ?? 0, end = playEnd(parts), lines = parts.filter(x => x.i != null);
   let t0 = tlTime;
   if (rowIndex != null) { const it = lines.find(x => x.i >= rowIndex); t0 = it ? it.start : 0; }
@@ -5815,7 +6450,7 @@ let appSettings = null;
 async function loadSettings() {
   try {
     appSettings = await getJson("/api/settings");
-    if (Array.isArray(appSettings.samples) && appSettings.samples.length) TRIAL_SETS = appSettings.samples;
+    if (Array.isArray(appSettings.samples) && appSettings.samples.length) TRIAL_SETS = appSettings.samples.map(([name, lines]) => [told(name), lines.map(([d, text]) => [told(d), text])]);
   } catch (_) {}
   return appSettings;
 }
@@ -5830,7 +6465,7 @@ function textToSamples(text) {
     if (!l || l.startsWith("//")) continue;
     if (/^[#＃]/.test(l)) { sets.push([l.replace(/^[#＃]\s*/, ""), []]); dir = ""; continue; }
     if (/^[>＞]/.test(l)) { dir = l.replace(/^[>＞]\s*/, ""); continue; }
-    if (!sets.length) sets.push(["ふつう", []]);
+    if (!sets.length) sets.push([T`ふつう`, []]);
     sets[sets.length - 1][1].push([dir, l.replace(/^[@＠]\S*\s+/, "")]);
   }
   return sets.filter(s => s[0] && s[1].length);
@@ -5841,11 +6476,11 @@ function setOf(sample) {
 
 // ---------- the persona list, like a character select ----------
 let selectedPerson = null;
-const peopleLook = tilesLook($("pl-look"), $("tiles"), "people", [["name", "名前"], ["changed", "更新した日"]], () => paintPeople());
+const peopleLook = tilesLook($("pl-look"), $("tiles"), "people", [["name", T`名前`], ["changed", T`更新した日`]], () => paintPeople());
 function paintPeople() {
   if (!state) return;
   const box = $("tiles");
-  $("pl-count").textContent = `${state.personas.length}人`;
+  $("pl-count").textContent = T`${state.personas.length}人`;
   if (!selectedPerson || !persona(selectedPerson)) selectedPerson = state.personas[0] ? state.personas[0].name : null;
   const all = [...state.personas].sort(peopleLook.sort === "changed" ? (a, b) => (b.changed || 0) - (a.changed || 0) : (a, b) => byName(a.name, b.name));
   redrawn(box, [all, isDark(), peopleLook.look], () => peopleTiles(box, all));
@@ -5869,17 +6504,17 @@ function peopleTiles(box, all) {
     // Kept while the voice is the same, so a drawing again does not take it from under the hand.
     let pb = t.querySelector(".pic > .pb");
     if (pb && pb.dataset.url !== p.voice_url) { pb.remove(); pb = null; }
-    if (!pb && p.voice_url) t.querySelector(".pic").appendChild(playButton(p.voice_url, "声を再生"));
+    if (!pb && p.voice_url) t.querySelector(".pic").appendChild(playButton(p.voice_url, T`声を再生`));
     out.push(t);
   }
   const add = el("button", "tile add");
-  add.innerHTML = `<span class="pic">${svg("plus")}</span><span class="t-name">新しいペルソナ</span>`;
+  add.innerHTML = `<span class="pic">${svg("plus")}</span><span class="t-name">${T`新しいペルソナ`}</span>`;
   add.onclick = () => newPerson();
   return [...out, add];
 }
 async function duplicatePerson(name) {
   const r = await send("POST", personApi(name, "duplicate"));
-  if (!r.ok) { flash(await r.text()); return; }
+  if (!r.ok) { flash(await said(r)); return; }
   const x = await r.json();
   await refresh(false);
   location.hash = personPage(x.name);
@@ -5913,7 +6548,7 @@ async function openPerson(name) {
   asksFor = null;
   const res = await fetch(personApi(name));
   if (res.status === 404) {
-    const ok = confirm(`「${name}」というペルソナはありません。作成しますか？`);
+    const ok = confirm(T`「${name}」というペルソナはありません。作成しますか？`);
     if (!ok) { history.back(); return; }
     if (!await api("POST", "/api/personas", { name })) return;
     await refresh(false);
@@ -5942,7 +6577,7 @@ const modelInfo = (h, m) => {
   m = m || (h && h.models[0]);
   return (h && h.by_model && h.by_model[m]) || (h && h.ok ? h : null);
 };
-const INPUT_WHY = info => info ? null : "音声エンジンに接続していないため、表示できません";
+const INPUT_WHY = info => info ? null : T`音声エンジンに接続していないため、表示できません`;
 function paintPerson(fillInputs) {
   const p = person;
   const h = state && state.health;
@@ -5969,7 +6604,7 @@ function paintPerson(fillInputs) {
   // Known, but its server does not answer; or a model nobody here has.
   const off = new Set((h && h.groups || []).filter(([, , up]) => !up).flatMap(([, ms]) => ms));
   const can = m => models.includes(m) && !off.has(m);
-  const missing = "（使用できません）";
+  const missing = T`（使用できません）`;
   sel.dataset.chosen = chosen;
   sel.models = opts.map(m => [m, can(m) ? m : m + missing]);
   // The model chooses the software that makes the voice: grouped by it, and named beside it.
@@ -5977,11 +6612,11 @@ function paintPerson(fillInputs) {
   const groups = has.length > 1 ? has : null;
   sel.groups = groups;
   const by = groups && (groups.find(([, ms]) => ms.includes(chosen)) || [])[0];
-  const called = `<span>${esc(opts.length ? (can(chosen) ? chosen : chosen + missing) : "音声エンジンに未接続")}</span>${by ? `<span class="by">${esc(by)}</span>` : ""}`;
+  const called = `<span>${esc(opts.length ? (can(chosen) ? chosen : chosen + missing) : T`音声エンジンに未接続`)}</span>${by ? `<span class="by">${esc(by)}</span>` : ""}`;
   inside(sel, called + svg("chev"));
-  sel.setAttribute("aria-label", `声を作るモデル：${chosen}`);
-  sel.dataset.tip = "声を作るモデル";
-  $("p-model-name").textContent = opts.length ? (can(p.model || chosen) ? p.model || chosen : (p.model || chosen) + missing) : "音声エンジンに未接続";
+  sel.setAttribute("aria-label", T`声を作るモデル：${chosen}`);
+  sel.dataset.tip = T`声を作るモデル`;
+  $("p-model-name").textContent = opts.length ? (can(p.model || chosen) ? p.model || chosen : (p.model || chosen) + missing) : T`音声エンジンに未接続`;
   sel.disabled = !opts.length;
   // reference voice
   const why = INPUT_WHY(info);
@@ -5990,9 +6625,9 @@ function paintPerson(fillInputs) {
   // The persona stays where it is; only what is beside it changes.
   $("p-cast").hidden = !casting(p);
   $("p-used-in").hidden = $("p-tune").hidden = casting(p);
-  $("p-hear").textContent = casting(p) ? "候補が話すセリフ" : "試聴";
+  $("p-hear").textContent = casting(p) ? T`候補が話すセリフ` : T`試聴`;
   $("p-change").style.visibility = casting(p) ? "hidden" : "";
-  inside($("p-change"), p.voice_url ? `${svg("wave")}声を変える` : `${svg("sparkles")}声を作る`);
+  inside($("p-change"), p.voice_url ? svg("wave") + T`声を変える` : svg("sparkles") + T`声を作る`);
   $("p-change").classList.toggle("main", !p.voice_url);
   // One way or the other: the switch changes all that is under it.
   const how = capOff ? "audio" : personHow.get(p.name) || (p.voice_file ? "audio" : "words");
@@ -6001,7 +6636,7 @@ function paintPerson(fillInputs) {
     b.classList.toggle("on", on);
     b.setAttribute("aria-selected", on);
     b.toggleAttribute("aria-disabled", capOff && !on);
-    b.dataset.tip = capOff && !on ? "このモデルでは、テキストから声を作れません" : "";
+    b.dataset.tip = capOff && !on ? T`このモデルでは、テキストから声を作れません` : "";
   }
   $("p-by-words").inert = how !== "words";
   $("p-by-audio").inert = how !== "audio";
@@ -6018,18 +6653,18 @@ function paintPerson(fillInputs) {
   paintMake();
   const lines = p.used.reduce((n, x) => n + x.lines, 0);
   paintPrep($("p-prep"), h);
-  const refused = (persona(p.name) || {}).refused;
-  $("p-voice-note").textContent = refused ? `このモデルでは、この声を使えませんでした（${refused}）` : "";
+  const refused = told((persona(p.name) || {}).refused);
+  $("p-voice-note").textContent = refused ? T`このモデルでは、この声を使えませんでした（${refused}）` : "";
   // One row under the box: why there is no voice, else what the voices below are.
-  const wrong = makeError || (h && h.preparing ? "" : p.error || why || "");
-  $("p-error").textContent = $("p-error").title = wrong || (capOff ? "このモデルでは、テキストから声を作れません" : "");
+  const wrong = makeError || (h && h.preparing ? "" : told(p.error) || why || "");
+  $("p-error").textContent = $("p-error").title = wrong || (capOff ? T`このモデルでは、テキストから声を作れません` : "");
   // The step after choosing says whose voice it becomes, and how far that reaches.
   const on = wornBy(p);
-  inside($("p-take"), `${svg("check")}${esc(p.name)}の声にする`);
+  inside($("p-take"), svg("check") + T`${esc(p.name)}の声にする`);
   $("p-take").disabled = !on;
   $("p-take").classList.toggle("main", !!on);
-  $("p-reach").textContent = !on ? "" : [on.model !== p.model && `モデルも ${on.model} になります`, lines && `台本の${lines}行が、この声になります`].filter(Boolean).join("　");
-  if (!casting(p)) paintParams(p, info && info.params ? info.params : [], why || "このモデルに調整できる項目はありません");
+  $("p-reach").textContent = !on ? "" : [on.model !== p.model && T`モデルも ${on.model} になります`, lines && T`台本の${lines}行が、この声になります`].filter(Boolean).join(T`　`);
+  if (!casting(p)) paintParams(p, info && info.params ? info.params : [], why || T`このモデルに調整できる項目はありません`);
   // the lines it speaks
   const cur = setOf(p.sample) || TRIAL_SETS[0];
   redrawn($("p-sets"), [p.name, cur[0]], () => TRIAL_SETS.map(s => {
@@ -6047,18 +6682,18 @@ function paintPerson(fillInputs) {
     const dir = dirOf(x.path);
     a.innerHTML = svg("file");
     if (dir) a.appendChild(el("span", "", `${dir}/`));
-    a.append(el("b", "", stemOf(x.path)), el("span", "", `${x.lines}行`));
+    a.append(el("b", "", stemOf(x.path)), el("span", "", T`${x.lines}行`));
     a.onclick = () => (x.path === currentRel ? (location.hash = "#/") : openScript(x.path));
     return a;
-  }) : [el("div", "note", "まだどの台本でも使われていません")]);
+  }) : [el("div", "note", T`まだどの台本でも使われていません`)]);
   refreshHoverSymbols();
 }
 // The one way back, named by where it goes: from choosing a voice to the persona, else to the page it
 // was opened from.
 const stepIn = () => changing === true && !fromScript;
 function paintBack() {
-  const from = cameFrom.startsWith("#/people") ? "ペルソナ" : cameFrom === "#/home" ? "ホーム"
-    : cameFrom.startsWith("#/folder/") ? baseOf(decodeURIComponent(cameFrom.slice(9))) || "台本" : currentRel ? stemOf(currentRel) : "台本";
+  const from = cameFrom.startsWith("#/people") ? T`ペルソナ` : cameFrom === "#/home" ? T`ホーム`
+    : cameFrom.startsWith("#/folder/") ? baseOf(decodeURIComponent(cameFrom.slice(9))) || T`台本` : currentRel ? stemOf(currentRel) : T`台本`;
   $("p-back").href = cameFrom;
   $("p-back-to").textContent = stepIn() ? person.name : from;
 }
@@ -6094,15 +6729,15 @@ function paramRow(name, d) {
   // The same field as the timeline's level, for a number typed.
   const f = numField({ k: d.key, value: d.default, min: d.min, max: d.max, step: d.step, dec, unit: "" }, at, put);
   Object.assign(s, { type: "range", min: d.min, max: d.max, step: d.step });
-  s.setAttribute("aria-label", d.label);
+  s.setAttribute("aria-label", told(d.label));
   s.oninput = () => { at(+s.value); f._show(+s.value); };
   s.onchange = () => put(+s.value);
   const reset = el("button", "tb sm");
   reset.appendChild(icon("undo"));
-  reset.setAttribute("aria-label", "既定に戻す");
-  reset.dataset.tip = `既定（${fmtParam(d.default, d)}）に戻す`;
+  reset.setAttribute("aria-label", T`既定に戻す`);
+  reset.dataset.tip = T`既定（${fmtParam(d.default, d)}）に戻す`;
   reset.onclick = () => { if (!reset.hasAttribute("aria-disabled")) put(null); };
-  r.append(el("span", "", d.label), f, reset, s);
+  r.append(el("span", "", told(d.label)), f, reset, s);
   r.show = have => {
     const set = have[d.key] !== undefined, x = set ? have[d.key] : d.default;
     f._show(x);
@@ -6137,7 +6772,7 @@ function paintMake() {
   const p = person;
   const again = p.candidates.length > 0 && !p.error && (p.drawn_from === null || p.drawn_from.trim() === $("p-caption").value.trim())
     && (p.drawn_model ?? p.model) === p.cast_model;
-  inside($("p-make"), again ? `${svg("shuffle")}シャッフル` : `${svg("sparkles")}声を作る`);
+  inside($("p-make"), again ? svg("shuffle") + T`シャッフル` : svg("sparkles") + T`声を作る`);
   // One black button at a time: with a voice on, the next step is to keep it.
   $("p-make").classList.toggle("main", !again && !wornBy(p));
   $("p-own-swap").classList.toggle("main", !p.candidates.some(c => c.seed !== p.chosen));
@@ -6193,7 +6828,7 @@ function sayCell(p, v, ln, words, press, after = []) {
   };
   const button = (cls, does) => {
     const b = el("button", cls);
-    b.setAttribute("aria-label", after.length ? v.label : `${v.label}、${ln.own ? "書いたセリフ" : ln.dir || ln.text}`);
+    b.setAttribute("aria-label", after.length ? v.label : T`${v.label}、${ln.own ? T`書いたセリフ` : ln.dir || ln.text}`);
     b.onclick = () => { press(); if (does) does(); };
     b.innerHTML = `<span class="play">${svg("play")}</span>`;
     if (words) {
@@ -6235,15 +6870,15 @@ function sayCell(p, v, ln, words, press, after = []) {
     if (c.done || c.busy) return true;
     c.busy = true;
     const turn = c.turn;
-    button("ask busy", null).append(el("span", "", "生成中…"));
+    button("ask busy", null).append(el("span", "", T`生成中…`));
     // Not `send`: 321CUE does not wait to end for a voice to be made.
     const r = await trial(ln);
     if (!c.isConnected || turn !== c.turn) return false;
     c.busy = false;
     if (!r.ok) {
       const b = button("ask failed", () => c.make(true));
-      b.append(el("span", "", "生成できませんでした"));
-      b.title = await r.text();
+      b.append(el("span", "", T`生成できませんでした`));
+      b.title = await said(r);
       return false;
     }
     const url = (await r.json()).url;
@@ -6289,7 +6924,7 @@ function paintSays(p, given) {
     }
   }
   paintSaid();
-  $("p-own-text").placeholder = p.voice_url || c ? `セリフを書くと、${p.name}の声で聴けます` : "セリフを書くと、候補の声で聴けます";
+  $("p-own-text").placeholder = p.voice_url || c ? T`セリフを書くと、${p.name}の声で聴けます` : T`セリフを書くと、候補の声で聴けます`;
 }
 // Which of the lines a candidate is speaking.
 function paintSaid() {
@@ -6318,8 +6953,8 @@ $("p-own-text").onkeydown = e => { if (e.key === "Enter" && !e.isComposing) { e.
 function paintOwnDir() {
   const b = $("p-own-dir");
   if (own.dir) b.replaceChildren(actingName(own.dir));
-  else b.innerHTML = `${svg("plus")}演技`;
-  b.setAttribute("aria-label", own.dir ? `演技：${own.dir}` : "演技を付ける");
+  else b.innerHTML = svg("plus") + T`演技`;
+  b.setAttribute("aria-label", own.dir ? T`演技：${own.dir}` : T`演技を付ける`);
 }
 loadPalette("acting").then(paintOwnDir);
 // The press is kept from the page, which would close the window before a second press on this does.
@@ -6336,7 +6971,7 @@ $("p-own-dir").onclick = e => {
   // Around the acting and its words together, so the window covers neither.
   const r = b.getBoundingClientRect();
   selbar.anchor = { left: r.left + 6, right: r.right, top: r.top, bottom: $("p-own-text").getBoundingClientRect().bottom };
-  candidatePicker(selbar, "acting", "このセリフの演技", c => done(c.label), own.dir ? () => done("") : null, own.dir, { alone: true, onFree: done, onCancel: close, onBack: close });
+  candidatePicker(selbar, "acting", T`このセリフの演技`, c => done(c.label), own.dir ? () => done("") : null, own.dir, { alone: true, onFree: done, onCancel: close, onBack: close });
 };
 function settleOwn() {
   if (!person) return;
@@ -6350,13 +6985,13 @@ function settleOwn() {
 // and its voice so far comes down where that was.
 function paintCandidates(p, ln, h) {
   const box = $("p-cands");
-  const wait = h && h.preparing ? "準備中" : "生成中…";
+  const wait = h && h.preparing ? T`準備中` : T`生成中…`;
   while (box.children.length < 4) box.append(el("div", "slot"));
   const none = !p.making.length && !p.candidates.some(c => c.seed !== p.chosen);
   box.classList.toggle("none", none);
   // Told apart only when voices of more than one model stand side by side.
   const mixed = new Set(p.candidates.filter(c => c.seed !== p.chosen).map(c => c.model)).size > 1;
-  box.dataset.say = none ? `ここに、${p.name}の声の候補が並びます` : "";
+  box.dataset.say = none ? T`ここに、${p.name}の声の候補が並びます` : "";
   for (let k = 0; k < 4; k++) {
     const making = p.making.includes(k);
     // Personas made before had the voice in use among the four as well.
@@ -6371,13 +7006,13 @@ function paintCandidates(p, ln, h) {
       slot.replaceChildren();
       if (making) slot.append(Object.assign(el("div", "cand wait"), { innerHTML: `<span>${wait}</span>` }));
       if (c) {
-        const v = { ...c, label: `候補${k + 1}` };
+        const v = { ...c, label: T`候補${k + 1}` };
         const cell = sayCell(p, v, ln[0], false, () => { worn = c.seed; paintPerson(false); }, ln.slice(1)), hold = el("button", "hold");
         cell.dataset.seed = c.seed;
         cell.onmouseenter = cell.onmouseleave = paintFace;
         hold.innerHTML = svg("pin");
-        hold.dataset.tip = "保留";
-        hold.setAttribute("aria-label", "保留");
+        hold.dataset.tip = T`保留`;
+        hold.setAttribute("aria-label", T`保留`);
         hold.onclick = async () => { await api("POST", personApi(p.name, "hold"), { seed: c.seed, on: hold.getAttribute("aria-pressed") !== "true" }); reloadPerson(); };
         cell.append(hold);
         slot.append(cell);
@@ -6460,7 +7095,7 @@ async function paintFaces() {
   for (const im of images) {
     const b = cell(cur === im.id, b => { const i = el("img"); i.src = im.url; i.alt = ""; b.appendChild(i); }, () => set({ image: cur === im.id ? "" : im.id }));
     const x = el("span", "x", "✕");
-    x.setAttribute("aria-label", "この画像を削除");
+    x.setAttribute("aria-label", T`この画像を削除`);
     x.onclick = async ev => {
       ev.stopPropagation();
       if (await api("DELETE", `/api/images/${encodeURIComponent(im.id.slice("images/".length))}`)) { await refresh(false); await reloadPerson(); paintFaces(); }
@@ -6470,7 +7105,7 @@ async function paintFaces() {
   }
   const add = el("button", "face add");
   add.innerHTML = svg("plus");
-  add.setAttribute("aria-label", "画像を追加");
+  add.setAttribute("aria-label", T`画像を追加`);
   add.onclick = () => $("p-image").click();
   mine.appendChild(add);
   const colors = el("div", "faces-colors");
@@ -6499,7 +7134,7 @@ $("pop").addEventListener("drop", e => {
 async function addFace(f) {
   if (!person) return;
   const r = await fetch(personApi(person.name, "image"), { method: "POST", headers: { "Content-Type": f.type }, body: f });
-  if (!r.ok) flash(await r.text());
+  if (!r.ok) flash(await said(r));
   await refresh(false);
   await reloadPerson();
   paintFaces();
@@ -6551,31 +7186,44 @@ async function renamePerson() {
   const name = $("p-name").textContent.trim();
   if (!name || name === old) { $("p-name").textContent = old; return; }
   const res = await send("POST", personApi(old, "rename"), { name });
-  if (!res.ok) { flash(await res.text()); $("p-name").textContent = old; return; }
+  if (!res.ok) { flash(await said(res)); $("p-name").textContent = old; return; }
   const r = await res.json();
-  const left = r.left.length ? `。${r.left.map(f => `「${stemOf(f)}」`).join("")}は読み込めず、変更していません` : "";
-  flash(`「${old}」を「${name}」に変更しました${r.lines ? `（台本${r.scripts}本の${r.lines}行も変更）` : ""}${left}`, left ? 8000 : undefined);
+  const left = r.left.length ? T`。${r.left.map(f => T`「${stemOf(f)}」`).join(LANG === "ja" ? "" : ", ")}は読み込めず、変更していません` : "";
+  flash(T`「${old}」を「${name}」に変更しました${r.lines ? T`（台本${r.scripts}本の${r.lines}行も変更）` : ""}${left}`, left ? 8000 : undefined);
   location.hash = personPage(name);
 }
 $("p-name").addEventListener("keydown", e => { if (!e.isComposing && e.key === "Enter") { e.preventDefault(); $("p-name").blur(); } if (e.key === "Escape") { $("p-name").textContent = person.name; $("p-name").blur(); } });
 $("p-name").addEventListener("blur", renamePerson);
 $("p-delete").onclick = async () => {
   if (!person) return;
-  if (!confirm(`「${person.name}」を削除しますか？\n声のファイルは保管され、台本の行もそのまま残ります。`)) return;
+  if (!confirm(T`「${person.name}」を削除しますか？\n声のファイルは保管され、台本の行もそのまま残ります。`)) return;
   if (await api("DELETE", personApi(person.name))) location.hash = "#/people";
 };
 // Help with writing the voice: words to put in the field, by kind, in the order Irodori's guide
 // (docs/inference.md, "Voice caption") names them by weight. How it is spoken (feelings, pace) is
 // not the voice's, and is left out, as the guide asks. [what stands in the menu, what is written].
-const VOICE_WORDS = [
+// In the page's language: the model takes a description in either.
+const VOICE_WORDS = LANG === "ja" ? [
   ["性別", ["女性", "男性", "中性的"].map(w => [w, w])],
   ["年齢", ["子ども", "若い", "大人", "中年", "年配"].map(w => [w, w])],
   ["高さ", [["高い", "高い声"], ["やや高い", "やや高い声"], ["中くらい", "中くらいの高さ"], ["やや低い", "やや低い声"], ["低い", "低い声"], ["とても低い", "とても低い声"]]],
   ["響き", ["明るい", "軽い", "空気を含んだ", "細い", "温かい", "豊かな", "暗い", "鼻にかかった", "胸に響く", "頭に響く"].map(w => [w, w.endsWith("響く") ? `${w}声` : `${w}響き`])],
   ["質感", [["澄んだ", "澄んだ声"], ["なめらか", "なめらかな声"], ["やわらかい", "やわらかい声"], ["息まじり", "息まじりの声"], ["ハスキー", "ハスキーな声"], ["かすれた", "かすれた声"], ["ざらついた", "ざらついた声"], ["張りつめた", "少し張りつめた声"]]],
+] : [
+  ["Gender", ["Woman", "Man", "Androgynous"].map(w => [w, w])],
+  ["Age", ["Child", "Young", "Adult", "Middle-aged", "Elderly"].map(w => [w, w])],
+  ["Pitch", ["High", "Mid-high", "Mid", "Low-to-mid", "Low", "Deep"].map(w => [w, `${w.toLowerCase()} pitch`])],
+  ["Resonance", ["Bright", "Light", "Airy", "Thin", "Warm", "Full", "Dark", "Nasal", "Chest", "Head"].map(w => [w, `${w.toLowerCase()} resonance`])],
+  ["Texture", ["Clear", "Smooth", "Soft", "Breathy", "Husky", "Raspy", "Gravelly", "Slightly strained"].map(w => [w, `${w.toLowerCase()} texture`])],
 ];
-// 性別 and 年齢 make one word between them: 若い女性, 少年, 大人の声.
+const [[SEX, [[WOMAN], [MAN], [NEITHER]]], [AGE, [[CHILD]]], [PITCH]] = VOICE_WORDS;
+// 性別 and 年齢 make one word between them: 若い女性, 少年, 大人の声; young woman, boy, adult voice.
 function whoWord(sex, age) {
+  if (LANG !== "ja") {
+    if (!sex && !age) return "";
+    if (age === CHILD) return sex === WOMAN ? "girl" : sex === MAN ? "boy" : sex ? "androgynous child" : "child";
+    return [sex === NEITHER && sex, age, sex === WOMAN || sex === MAN ? sex : "voice"].filter(Boolean).join(" ").toLowerCase();
+  }
   const a = !age ? "" : age === "若い" ? age : `${age}の`;
   if (!sex) return age && `${a}声`;
   if (sex === "中性的") return `中性的な${a}声`;
@@ -6583,44 +7231,45 @@ function whoWord(sex, age) {
 }
 // Every word that can be written, to its kind (性別 and 年齢 are one, 1) and the buttons it lights.
 const VOICE_KIND = new Map(VOICE_WORDS.slice(2).flatMap(([kind, ws], k) => ws.map(([b, w]) => [w, { at: k + 2, on: { [kind]: b } }])));
-for (const [sex] of [[""], ...VOICE_WORDS[0][1]]) for (const [age] of [[""], ...VOICE_WORDS[1][1]]) if (sex || age) VOICE_KIND.set(whoWord(sex, age), { at: 1, on: { 性別: sex, 年齢: age } });
-const CAPTION_SEP = /([、。,，\s]+)/;
+for (const [sex] of [[""], ...VOICE_WORDS[0][1]]) for (const [age] of [[""], ...VOICE_WORDS[1][1]]) if (sex || age) VOICE_KIND.set(whoWord(sex, age), { at: 1, on: { [SEX]: sex, [AGE]: age } });
+const CAPTION_SEP = LANG === "ja" ? /([、。,，\s]+)/ : /(\s*[,.](?:\s+|$))/, CAPTION_AND = LANG === "ja" ? "、" : ", ";
 // A 性別 inside a sentence written by hand: 二十代の女性の声.
-const SEX_BY_HAND = /(女性|男性|少女|少年)(の?)/, SEX_OF = { 女性: "女性", 少女: "女性", 男性: "男性", 少年: "男性" };
+const SEX_BY_HAND = LANG === "ja" ? /(女性|男性|少女|少年)(の?)/ : /\b(woman|man|girl|boy)\b()/, SEX_OF = { 女性: "女性", 少女: "女性", 男性: "男性", 少年: "男性", woman: "Woman", girl: "Woman", man: "Man", boy: "Man" };
+const NEITHER_BY_HAND = LANG === "ja" ? no => (no ? "中性的な" : "中性的な声") : () => "androgynous person";
 const sexByHand = text => !text.split(CAPTION_SEP).some(w => VOICE_KIND.has(w) && VOICE_KIND.get(w).at === 1) && text.match(SEX_BY_HAND);
 // The words standing in a description, each as "kind word".
 function voiceWordsIn(text) {
   const own = sexByHand(text);
-  return new Set([...(own ? [`性別 ${SEX_OF[own[1]]}`] : []), ...text.split(CAPTION_SEP).flatMap(w => (VOICE_KIND.has(w) ? Object.entries(VOICE_KIND.get(w).on).map(x => x.join(" ")) : []))]);
+  return new Set([...(own ? [`${SEX} ${SEX_OF[own[1]]}`] : []), ...text.split(CAPTION_SEP).flatMap(w => (VOICE_KIND.has(w) ? Object.entries(VOICE_KIND.get(w).on).map(x => x.join(" ")) : []))]);
 }
 // The description with a button pressed: its word put in its kind's place, or taken out if it is
 // there. A voice has one 性別, one 年齢 and one 高さ, so another takes the place of the one there.
 function pressVoiceWord(text, kind, button) {
   // Written by hand, it is changed where it stands, and never taken out of its sentence.
-  if (kind === "性別" && sexByHand(text)) return text.replace(SEX_BY_HAND, (all, word, no) => (SEX_OF[word] === button ? all : button === "中性的" ? (no ? "中性的な" : "中性的な声") : whoWord(button, word.startsWith("少") ? "子ども" : "") + no));
+  if (kind === SEX && sexByHand(text)) return text.replace(SEX_BY_HAND, (all, word, no) => (SEX_OF[word] === button ? all : button === NEITHER ? NEITHER_BY_HAND(no) : whoWord(button, /^(少|girl|boy)/.test(word) ? CHILD : "") + no));
   const parts = text.trim().split(CAPTION_SEP), find = f => parts.findIndex(w => VOICE_KIND.has(w) && f(VOICE_KIND.get(w)));
   let at, word, k;
-  if (kind === "性別" || kind === "年齢") {
+  if (kind === SEX || kind === AGE) {
     at = 1;
     k = find(x => x.at === 1);
-    const now = k < 0 ? { 性別: "", 年齢: "" } : { ...VOICE_KIND.get(parts[k]).on };
+    const now = k < 0 ? { [SEX]: "", [AGE]: "" } : { ...VOICE_KIND.get(parts[k]).on };
     now[kind] = now[kind] === button ? "" : button;
-    word = whoWord(now.性別, now.年齢);
+    word = whoWord(now[SEX], now[AGE]);
   } else {
     word = VOICE_WORDS.find(x => x[0] === kind)[1].find(x => x[0] === button)[1];
     at = VOICE_KIND.get(word).at;
-    k = kind === "高さ" ? find(x => x.at === at) : parts.indexOf(word);
+    k = kind === PITCH ? find(x => x.at === at) : parts.indexOf(word);
     if (parts[k] === word) word = "";
   }
   if (k >= 0) {
     if (word) parts[k] = word;
     else parts.splice(k, 2);
-    return parts.join("").replace(/^[、。,，\s]+|[、,，\s]+$/g, "");
+    return parts.join("").replace(/^[、。,，.\s]+|[、,，\s]+$/g, "");
   }
   const before = parts.findLastIndex(w => VOICE_KIND.has(w) && VOICE_KIND.get(w).at <= at), after = find(x => x.at > at);
-  if (before >= 0) parts.splice(before + 1, 0, "、", word);
-  else if (after >= 0) parts.splice(after, 0, word, "、");
-  else return text.trim() + (/[^、。,，\s]\s*$/.test(text) ? "、" : "") + word;
+  if (before >= 0) parts.splice(before + 1, 0, CAPTION_AND, word);
+  else if (after >= 0) parts.splice(after, 0, word, CAPTION_AND);
+  else return text.trim() + (/[^、。,，.\s]\s*$/.test(text) ? CAPTION_AND : LANG !== "ja" && text.trim() ? " " : "") + word;
   return parts.join("");
 }
 // ^ tools/voice_words_check.mjs reads down to here.
@@ -6643,7 +7292,7 @@ for (const [kind, ws] of VOICE_WORDS) {
         captionWritten();
         savePersonFields();
         // Of 響き and 質感 there can be several.
-        if (kind === "響き" || kind === "質感") fill(menu); else hidePop();
+        if (kind !== SEX && kind !== AGE && kind !== PITCH) fill(menu); else hidePop();
       }, { tick: on.has(`${kind} ${word}`) });
     };
     const menu = showMenu(b.getBoundingClientRect(), fill);
@@ -6700,11 +7349,11 @@ async function bringVoice(file) {
     try { buf = await ctx.decodeAudioData(await file.arrayBuffer()); } finally { ctx.close(); }
     const { blob, cut } = wavFrom(buf);
     const r = await fetch(personApi(name, "voice"), { method: "POST", headers: { "Content-Type": "audio/wav", "X-File-Name": encodeURIComponent(file.name) }, body: blob });
-    if (!r.ok) throw new Error(await r.text());
-    if (cut) flash(`最初の${OWN_MAX_SECONDS}秒だけを使用します`);
+    if (!r.ok) throw new Error(await said(r));
+    if (cut) flash(T`最初の${OWN_MAX_SECONDS}秒だけを使用します`);
     reloadPerson();
   } catch (e) {
-    makeError = e instanceof DOMException || e.name === "EncodingError" ? "この音声ファイルは読み込めません" : String(e.message || e);
+    makeError = e instanceof DOMException || e.name === "EncodingError" ? T`この音声ファイルは読み込めません` : String(e.message || e);
     if (person && person.name === name) paintPerson(false);
   } finally {
     drop.classList.remove("busy");
@@ -6718,12 +7367,12 @@ $("p-own-swap").onclick = () => $("p-audio-file").click();
 $("p-make").onclick = async () => {
   if (!await savePersonFields()) return;
   const res = await send("POST", personApi(person.name, "candidates"), {});
-  makeError = res.ok ? "" : await res.text();
+  makeError = res.ok ? "" : await said(res);
   reloadPerson();
 };
 // ---------- home ----------
 function paintHome() {
-  redrawn($("home-recent"), recentScripts, () => recentScripts.length ? recentScripts.map(homeCard) : [el("div", "h-empty", "台本はまだありません")]);
+  redrawn($("home-recent"), recentScripts, () => recentScripts.length ? recentScripts.map(homeCard) : [el("div", "h-empty", T`台本はまだありません`)]);
   // Said only when it cannot speak or is being made ready; its place is kept, so the page does not move.
   const h = state && state.health;
   const b = $("home-backend");
@@ -6747,8 +7396,8 @@ function homeCard(r) {
   const foot = el("div", "c-foot");
   foot.appendChild(el("span", "", dirOf(r.path) || "　"));
   if (r.pending === null || r.pending === undefined) foot.appendChild(el("span", "done", ""));
-  else if (r.pending > 0) foot.appendChild(el("span", "pend", `未生成 ${r.pending}行`));
-  else foot.appendChild(el("span", "done", "生成済み"));
+  else if (r.pending > 0) foot.appendChild(el("span", "pend", T`未生成 ${r.pending}行`));
+  else foot.appendChild(el("span", "done", T`生成済み`));
   c.appendChild(foot);
   c.onclick = () => (r.path === currentRel ? (location.hash = "#/") : openScript(r.path));
   return c;
@@ -6762,6 +7411,7 @@ async function paintSettings() {
   $("set-cleanup-msg").textContent = "";
   paintChoice($("set-kagi"), "on", yesNo(kagiAsBracket));
   paintChoice($("set-theme"), "theme", theme);
+  paintChoice($("set-lang"), "lang", LANG);
   const cfg = await loadSettings();
   if (cfg) {
     const tk = $("set-takes");
@@ -6784,20 +7434,20 @@ async function paintSettings() {
     const h = state && state.health;
     const g = out && h && (h.groups.find(([name]) => name === "Irodori-TTS-Server") || [0, h.models, h.ok]);
     $("set-backend").classList.toggle("err", !!g && !g[2]);
-    $("set-backend").textContent = be.kind === "mock" ? "テスト用の仮の声で動いています（起動時の指定）"
-      : !g ? "" : g[2] ? `接続中。ペルソナのモデルで選べます：${g[1].join("、")}`
-      : "接続できません。このサーバーのモデルを使うペルソナは、声を生成できません";
+    $("set-backend").textContent = be.kind === "mock" ? T`テスト用の仮の声で動いています（起動時の指定）`
+      : !g ? "" : g[2] ? T`接続中。ペルソナのモデルで選べます：${g[1].join(T`、`)}`
+      : T`接続できません。このサーバーのモデルを使うペルソナは、声を生成できません`;
     const ta = $("set-samples");
-    if (document.activeElement !== ta && !ta.dataset.dirty) ta.value = samplesToText(cfg.samples || TRIAL_SETS);
+    if (document.activeElement !== ta && !ta.dataset.dirty) ta.value = samplesToText(TRIAL_SETS);
     // The scripts' and the personas' folders are typed in, kept on leaving the field,
     // or chosen by its folder button.
-    if (!$("set-paths").contains(document.activeElement)) $("set-paths").replaceChildren(...[["台本", "root", cfg.root], ["ペルソナ", "personas", cfg.personas]].map(([name, which, path]) => {
+    if (!$("set-paths").contains(document.activeElement)) $("set-paths").replaceChildren(...[[T`台本`, "root", cfg.root], [T`ペルソナ`, "personas", cfg.personas]].map(([name, which, path]) => {
       const [field, inp] = folderField(path);
       inp.onkeydown = e => { if (e.key === "Enter") inp.blur(); if (e.key === "Escape") { inp.value = path; inp.blur(); } };
       inp.onchange = async () => {
         $("set-paths-msg").textContent = "";
-        const r = await send("PATCH", "/api/settings", { [which]: inp.value });
-        if (!r.ok) { $("set-paths-msg").textContent = await r.text(); inp.value = path; return; }
+        const r = await send("PATCH", "/api/settings", { [which]: inp.value, untitled: T`無題` });
+        if (!r.ok) { $("set-paths-msg").textContent = await said(r); inp.value = path; return; }
         // Another folder of scripts: the sidebar and the open script are all new.
         if (which === "root") location.reload(); else paintSettings();
       };
@@ -6809,15 +7459,15 @@ async function paintSettings() {
   }
   const st = state && state.acting_status;
   $("set-acting").textContent = !st || st.state === "ready" ? ""
-    : st.state === "loading" ? `一覧にない演技の言葉は、準備が終わるまで使えません（${st.detail}）`
-    : `一覧にない演技の言葉は使えません（${st.detail}）`;
+    : st.state === "loading" ? T`一覧にない演技の言葉は、準備が終わるまで使えません（${told(st.detail)}）`
+    : T`一覧にない演技の言葉は使えません（${told(st.detail)}）`;
 }
 // What acting can be said depends on the voice software and on 🔞: asked again after a change.
 function forgetPalettes() { for (const k of Object.keys(palettes)) delete palettes[k]; }
 async function setBackend(body) {
   $("set-url-msg").textContent = "";
   const r = await send("PATCH", "/api/settings", { backend: body });
-  if (!r.ok) { $("set-url-msg").textContent = await r.text(); return; }
+  if (!r.ok) { $("set-url-msg").textContent = await said(r); return; }
   forgetPalettes();
   paintSettings();
 }
@@ -6825,6 +7475,14 @@ $("set-url-save").onclick = () => setBackend({ kind: "irodori", url: $("set-url"
 $("set-url-off").onclick = () => setBackend({ kind: "speech" });
 $("set-url").addEventListener("keydown", e => { if (e.key === "Enter") $("set-url-save").click(); });
 onChoice($("set-theme"), "theme", setTheme);
+onChoice($("set-lang"), "lang", l => {
+  if (l === LANG) return;
+  localStorage.setItem("cue.lang", l);
+  sessionStorage.setItem("cue.settings", "1");
+  location.reload();
+});
+// Back in the settings, now in the other language.
+addEventListener("load", () => { if (sessionStorage.getItem("cue.settings")) { sessionStorage.removeItem("cue.settings"); openSettings(); } });
 onChoice($("set-kagi"), "on", on => {
   kagiAsBracket = on === "1";
   localStorage.setItem("cue.kagi", on);
@@ -6839,14 +7497,14 @@ $("set-samples").oninput = () => { $("set-samples").dataset.dirty = "1"; $("set-
 // Kept when the field is left, as every other setting is kept the moment it is changed.
 $("set-samples").onchange = async () => {
   const sets = textToSamples($("set-samples").value);
-  if (!sets.length) { $("set-samples-msg").textContent = "サンプルセリフが1つもないため、保存していません"; return; }
+  if (!sets.length) { $("set-samples-msg").textContent = T`サンプルセリフが1つもないため、保存していません`; return; }
   const r = await send("PATCH", "/api/settings", { samples: sets });
-  if (!r.ok) { $("set-samples-msg").textContent = await r.text(); return; }
+  if (!r.ok) { $("set-samples-msg").textContent = await said(r); return; }
   delete $("set-samples").dataset.dirty;
   paintSettings();
 };
 $("set-samples-reset").onclick = async () => {
-  if (!confirm("サンプルセリフを既定の5組に戻しますか？")) return;
+  if (!confirm(T`サンプルセリフを既定の5組に戻しますか？`)) return;
   await api("PATCH", "/api/settings", { samples: [] });
   delete $("set-samples").dataset.dirty;
   paintSettings();
@@ -6854,15 +7512,15 @@ $("set-samples-reset").onclick = async () => {
 $("set-cleanup").onclick = async () => {
   // What would go is counted first and told before anything is taken away.
   const pre = await send("POST", "/api/cleanup?dry=true");
-  if (!pre.ok) { $("set-cleanup-msg").textContent = await pre.text(); return; }
+  if (!pre.ok) { $("set-cleanup-msg").textContent = await said(pre); return; }
   const n = await pre.json();
-  if (!n.files) { $("set-cleanup-msg").textContent = "削除できるテイクはありません"; return; }
+  if (!n.files) { $("set-cleanup-msg").textContent = T`削除できるテイクはありません`; return; }
   const mb = b => `${(b / 1e6).toFixed(1)} MB`;
-  if (!confirm(`採用していないテイク ${n.takes}本（${mb(n.bytes)}）を削除しますか？\n採用中のテイクと、今のセリフのテイクは残ります。削除すると元に戻せません。`)) return;
+  if (!confirm(T`採用していないテイク ${n.takes}本（${mb(n.bytes)}）を削除しますか？\n採用中のテイクと、今のセリフのテイクは残ります。削除すると元に戻せません。`)) return;
   const r = await send("POST", "/api/cleanup");
-  if (!r.ok) { $("set-cleanup-msg").textContent = await r.text(); return; }
+  if (!r.ok) { $("set-cleanup-msg").textContent = await said(r); return; }
   const x = await r.json();
-  $("set-cleanup-msg").textContent = `テイク ${x.takes}本を削除しました（${mb(x.bytes)}）`;
+  $("set-cleanup-msg").textContent = T`テイク ${x.takes}本を削除しました（${mb(x.bytes)}）`;
 };
 // Ends 321CUE. In its own window the × calls it, and there is no button for it here.
 $("set-quit").closest(".f").hidden = !!window.ipc;
@@ -6881,10 +7539,10 @@ async function leave() {
     await personSaving;
     while (sending.size) await Promise.allSettled([...sending]);
   } catch { refused = true; }
-  if (refused && !confirm("保存できなかった変更があります。321CUE を終了しますか？")) { stay(); return; }
-  if (state && state.lines_generating && !confirm("生成中のテイクは保存されません。321CUE を終了しますか？")) { stay(); return; }
+  if (refused && !confirm(T`保存できなかった変更があります。321CUE を終了しますか？`)) { stay(); return; }
+  if (state && state.lines_generating && !confirm(T`生成中のテイクは保存されません。321CUE を終了しますか？`)) { stay(); return; }
   const r = await send("POST", "/api/quit").catch(() => null);
-  if (!r || !r.ok) { $("set-quit-msg").textContent = "終了できませんでした"; stay(); return; }
+  if (!r || !r.ok) { $("set-quit-msg").textContent = T`終了できませんでした`; stay(); return; }
   es.close();
   for (const n of document.body.children) n.inert = true;
   $("ended").hidden = false;
@@ -6895,9 +7553,9 @@ function paintGen() {
   if (!state) return;
   const typed = rows.some(r => r.dirty);
   const n = state.auto ? 0 : state.lines_waiting;
-  $("gen-go").querySelector("span").textContent = state.auto ? "自動生成" : n ? `生成 ${n}行` : "生成";
+  $("gen-go").querySelector("span").textContent = state.auto ? T`自動生成` : n ? T`生成 ${n}行` : T`生成`;
   $("gen-go").disabled = !state.auto && !typed && !n;
-  $("gen-go").dataset.tip = state.auto ? "行を離れると生成します。クリックすると、入力中の行もすぐに生成します" : "クリックで生成";
+  $("gen-go").dataset.tip = state.auto ? T`行を離れると生成します。クリックすると、入力中の行もすぐに生成します` : T`クリックで生成`;
 }
 $("gen-go").onclick = async () => {
   const open = floating();
@@ -6947,9 +7605,9 @@ aimRows($("export"), hasTake);
 $("gen-mode").onclick = () => {
   if (floating()) { hidePop(); return; }
   showMenu($("gen").getBoundingClientRect(), menu => {
-    for (const [on, label, note] of [[true, "自動", "行を離れたときに生成"], [false, "手動", "「生成」を押したときに生成"]]) {
+    for (const [on, label, note] of [[true, T`自動`, T`行を離れたときに生成`], [false, T`手動`, T`「生成」を押したときに生成`]]) {
       const b = opt(menu, label, async () => { hidePop(); await api("POST", "/api/auto", { on }); }, { note, tick: state.auto === on });
-      if (on && state.always_manual) { b.disabled = true; b.title = "設定で「常に手動で生成」がオンになっています"; }
+      if (on && state.always_manual) { b.disabled = true; b.title = T`設定で「常に手動で生成」がオンになっています`; }
     }
   }, { align: "right" });
 };
@@ -6962,7 +7620,7 @@ const exportWin = { split: false, dir: "" };
 function paintExport() {
   const split = exportWin.split;
   paintChoice($("ex-kind"), "split", yesNo(split));
-  $("ex-kind-note").textContent = split ? "行ごとの音声と、タイムライン" : "すべてをまとめた1本の音声";
+  $("ex-kind-note").textContent = split ? T`行ごとの音声と、タイムライン` : T`すべてをまとめた1本の音声`;
   const dest = $("ex-dest");
   dest.textContent = "";
   const [field, inp] = folderField(exportWin.dir);
@@ -6973,7 +7631,7 @@ function paintExport() {
   const spoken = state ? state.lines.filter(l => l.kind === "dialogue" && plainWords(parseRaw(l.raw).body).trim()) : [];
   const none = spoken.filter(l => !l.adopted && !(l.takes || []).some(Boolean)).length;
   const sounds = state && state.timeline ? state.timeline.sounds.length : 0;
-  $("ex-what").textContent = `セリフ ${spoken.length - none}行` + (none ? `（音声のない${none}行は書き出されません）` : "") + (sounds ? `、効果音 ${sounds}個` : "");
+  $("ex-what").textContent = T`セリフ ${spoken.length - none}行` + (none ? T`（音声のない${none}行は書き出されません）` : "") + (sounds ? T`、効果音 ${sounds}個` : "");
 }
 $("export").onclick = async () => {
   const r = await fetch("/api/export");
@@ -6996,15 +7654,15 @@ $("ex-go").onclick = async () => {
     const write = replace => send("POST", "/api/export", { ...exportWin, replace });
     let res = await write(false);
     if (res.status === 409) {
-      if (!confirm(`${await res.text()}。置き換えますか？`)) return;
+      if (!confirm(T`${await said(res)}。置き換えますか？`)) return;
       res = await write(true);
     }
-    if (!res.ok) { msg.textContent = await res.text(); return; }
+    if (!res.ok) { msg.textContent = await said(res); return; }
     const x = await res.json();
-    const left = [x.missing.length && `音声のない${x.missing.length}行`, x.missing_sounds.length && `ファイルが見つからない音${x.missing_sounds.length}個`].filter(Boolean);
-    const miss = left.length ? `（${left.join("と、")}を除く）` : "";
+    const left = [x.missing.length && T`音声のない${x.missing.length}行`, x.missing_sounds.length && T`ファイルが見つからない音${x.missing_sounds.length}個`].filter(Boolean);
+    const miss = left.length ? T`（${left.join(T`と、`)}を除く）` : "";
     closeModal($("view-export"));
-    flashAct(`${x.lines - x.missing.length}行を書き出しました${miss}：${exportWin.split ? x.dir : x.path}`, "フォルダを開く", () => api("POST", "/api/reveal"));
+    flashAct(T`${x.lines - x.missing.length}行を書き出しました${miss}：${exportWin.split ? x.dir : x.path}`, T`フォルダを開く`, () => api("POST", "/api/reveal"));
   } finally {
     b.disabled = false;
   }
@@ -7021,6 +7679,8 @@ function refresh(forceRebuild, given) {
 async function refreshNow(given) {
   const my = ++refreshSeq;
   const s = given || await getJson("/api/state").catch(err => { if (my === refreshSeq) rebuildDue = false; throw err; });
+  if (s.health) s.health.detail = told(s.health.detail);
+  for (const l of s.lines) if (l.error) l.error = told(l.error);
   // Overtaken: who waits for it waits for the one after it.
   if (my !== refreshSeq) return newest;
   // Nor one from before a move on the timeline that is still being told: another comes after it.
@@ -7056,12 +7716,12 @@ async function refreshNow(given) {
   if (s.health && s.health.preparing) {
     // Said in its own place, under the bar.
   } else if (s.health && !s.health.ok) {
-    const x = el("span", "idle", s.health.switchable ? s.health.detail : "音声エンジンが停止しています");
+    const x = el("span", "idle", s.health.switchable ? s.health.detail : T`音声エンジンが停止しています`);
     x.title = x.textContent;
     st.appendChild(x);
   } else if (s.auto) {
-    if (s.lines_generating || s.lines_waiting) st.appendChild(el("span", "busy", `生成中 ${s.lines_generating + s.lines_waiting}行`));
-  } else if (s.lines_generating) st.appendChild(el("span", "busy", `生成中 ${s.lines_generating}行`));
+    if (s.lines_generating || s.lines_waiting) st.appendChild(el("span", "busy", T`生成中 ${s.lines_generating + s.lines_waiting}行`));
+  } else if (s.lines_generating) st.appendChild(el("span", "busy", T`生成中 ${s.lines_generating}行`));
   // The voice software set to wait for "生成": manual, and 自動 cannot be chosen.
   paintChoice($("set-mode"), "auto", yesNo(s.auto));
   $("set-mode").querySelector('[data-auto="1"]').disabled = s.always_manual;
@@ -7109,7 +7769,7 @@ function rebuildInPlace() {
 // Saved: the version of what was sent is what is on the screen; others' changes come with the refresh.
 async function saved(res) {
   const x = await res.json();
-  if (x.lost.length) flash(`同じ行がAIなどにも編集されていたため、あなたの編集を残しました：${x.lost.map(l => l.trim()).filter(Boolean).join("、").slice(0, 80)}`, 8000);
+  if (x.lost.length) flash(T`同じ行がAIなどにも編集されていたため、あなたの編集を残しました：${x.lost.map(l => l.trim()).filter(Boolean).join(T`、`).slice(0, 80)}`, 8000);
   return x.version;
 }
 let noticeTimer = null;
@@ -7232,23 +7892,23 @@ function plainMarks(line, judge) {
     set(L, N, "m"); set(N, A, "n"); set(A, B, "a");
     const conv = (state && state.acting) || null;
     const name = m[2], act = m[3].replace(/[ 　\t]+$/, "");
-    if (OPEN(act[0]) && closingParen(act, 0) < 0) wrong(A, A + act.length, "かっこが閉じていません");
+    if (OPEN(act[0]) && closingParen(act, 0) < 0) wrong(A, A + act.length, T`かっこが閉じていません`);
     if (state && name) {
-      if (!persona(name)) wrong(N, A, "ペルソナがまだありません");
-      else if (personaMissing(name)) wrong(N, A, "声が設定されていません");
+      if (!persona(name)) wrong(N, A, T`ペルソナがまだありません`);
+      else if (personaMissing(name)) wrong(N, A, T`声が設定されていません`);
     }
-    if (conv && p.acting && !conv.acting[p.acting]) wrong(A, A + act.length, "演技タグに変換できません");
+    if (conv && p.acting && !conv.acting[p.acting]) wrong(A, A + act.length, T`演技タグに変換できません`);
     const body = p.body;
     for (const x of body.matchAll(/(\[|\]|[(（][^)）]*[)）])/g)) set(B + x.index, B + x.index + x[0].length, x[0].length > 1 ? "a" : "m");
     // A bracket never closed: from it to the end of the line.
     for (let i = 0; i < body.length; i++) {
       const c = body[i];
       if (c === "\\" && i + 1 < body.length && isEsc(body[i + 1])) { i++; continue; }
-      if ((c === "[" && closingAt(body, i) < 0) || (OPEN(c) && closingParen(body, i) < 0)) { wrong(B + i, n, "かっこが閉じていません"); break; }
+      if ((c === "[" && closingAt(body, i) < 0) || (OPEN(c) && closingParen(body, i) < 0)) { wrong(B + i, n, T`かっこが閉じていません`); break; }
     }
     if (conv) for (const q of pieces(body)) {
-      if (q.t === "point" && !conv.sound[q.w]) wrong(B + q.o, B + q.o + q.len, "演技タグに変換できません");
-      if (q.t === "range" && !conv.acting[q.acting]) wrong(B + q.to + q.wl + 1, B + q.o + q.len, "演技タグに変換できません");
+      if (q.t === "point" && !conv.sound[q.w]) wrong(B + q.o, B + q.o + q.len, T`演技タグに変換できません`);
+      if (q.t === "range" && !conv.acting[q.acting]) wrong(B + q.to + q.wl + 1, B + q.o + q.len, T`演技タグに変換できません`);
     }
   }
   return { cls, bad };
@@ -7386,6 +8046,10 @@ acEl.hidden = true;
 document.body.appendChild(acEl);
 let acCtx = null, acList = [], acHot = -1, acShut = null, acSeq = 0;
 // The line being edited in the rich view: its words only, the name and line acting being apart.
+// What stands before the caret in an acting or a sound begun. An English name has spaces in it:
+// (cheerful, an|
+const NAME_BEGUN = LANG === "ja" ? "([^ 　\\t()（）\\[\\]\\\\]*)$" : "((?:[A-Za-z,] |[^ 　\\t()（）\\[\\]\\\\])*)$";
+const IN_ACTING = new RegExp(`\\][(（]${NAME_BEGUN}`), IN_SOUND = new RegExp(`(^|[^\\\\\\]])[(（]${NAME_BEGUN}`), IN_HEAD = new RegExp(`^[ 　\\t]*[@＠][^ 　\\t()（）\\[\\]]+[(（]${NAME_BEGUN}`);
 function richContext() {
   const t = document.activeElement;
   const row = t && t.classList.contains("text") && rows.find(r => r.el.contains(t));
@@ -7396,8 +8060,8 @@ function richContext() {
   if (at <= headLen(body)) return null;
   const before = body.slice(0, at), after = body.slice(at);
   let m;
-  if ((m = /\][(（]([^ 　\t()（）\[\]\\]*)$/.exec(before))) return { want: "acting", q: m[1], from: at - m[1].length, at, after, row, t };
-  if ((m = /(^|[^\\\]])[(（]([^ 　\t()（）\[\]\\]*)$/.exec(before))) return { want: "sound", q: m[2], from: at - m[2].length, at, after, row, t };
+  if ((m = IN_ACTING.exec(before))) return { want: "acting", q: m[1], from: at - m[1].length, at, after, row, t };
+  if ((m = IN_SOUND.exec(before))) return { want: "sound", q: m[2], from: at - m[2].length, at, after, row, t };
   return null;
 }
 function plainContext() {
@@ -7409,11 +8073,11 @@ function plainContext() {
   const before = v.slice(ls, at), after = v.slice(at, le);
   let m;
   if ((m = /^[ 　\t]*[@＠]([^ 　\t()（）\[\]]*)$/.exec(before))) return { want: "name", q: m[1], from: at - m[1].length, at, after };
-  if ((m = /^[ 　\t]*[@＠][^ 　\t()（）\[\]]+[(（]([^ 　\t()（）\[\]\\]*)$/.exec(before))) return { want: "acting", head: true, q: m[1], from: at - m[1].length, at, after };
+  if ((m = IN_HEAD.exec(before))) return { want: "acting", head: true, q: m[1], from: at - m[1].length, at, after };
   // In the words of a line someone says (after its head).
   if (!/^[ 　\t]*[@＠][^ 　\t]*[ 　\t]/.test(before)) return null;
-  if ((m = /\][(（]([^ 　\t()（）\[\]\\]*)$/.exec(before))) return { want: "acting", q: m[1], from: at - m[1].length, at, after };
-  if ((m = /(^|[^\\\]])[(（]([^ 　\t()（）\[\]\\]*)$/.exec(before))) return { want: "sound", q: m[2], from: at - m[2].length, at, after };
+  if ((m = IN_ACTING.exec(before))) return { want: "acting", q: m[1], from: at - m[1].length, at, after };
+  if ((m = IN_SOUND.exec(before))) return { want: "sound", q: m[2], from: at - m[2].length, at, after };
   return null;
 }
 async function acCandidates(ctx) {
@@ -7425,13 +8089,13 @@ async function acCandidates(ctx) {
   const pal = await loadPalette(ctx.want);
   const seen = new Set(), out = [];
   for (const c of [...usedInScript(ctx.want, pal).map(([c]) => c), ...pal.items]) {
-    if (seen.has(c.label) || !c.label.includes(ctx.q)) continue;
+    if (seen.has(c.label) || !c.label.includes(ctx.q.toLowerCase())) continue;
     seen.add(c.label);
     out.push({ label: c.label, group: c.group });
   }
   // Then the nearest in meaning, as the window's search finds them.
   if (ctx.q) {
-    const r = await fetch(`/api/acting?want=${ctx.want}&q=${encodeURIComponent(ctx.q)}`).then(r => r.json()).catch(() => null);
+    const r = await actingLike(ctx.want, ctx.q);
     for (const c of (r && r.items) || []) if (!seen.has(c.label)) { seen.add(c.label); out.push({ label: c.label, group: c.group }); }
   }
   return out;
@@ -7456,8 +8120,9 @@ function plainCaretRect(at, root = plainBack) {
   }
   return root.getBoundingClientRect();
 }
+const acContext = () => (view === "text" ? (document.activeElement === plain ? plainContext() : null) : richContext());
 async function acUpdate() {
-  const ctx = view === "text" ? (document.activeElement === plain ? plainContext() : null) : richContext();
+  const ctx = acContext();
   const key = ctx && `${ctx.want}:${ctx.from}`;
   // Shut with Esc, it stays shut while that mark is typed in; a mark typed anew opens it again.
   if (!ctx) acShut = null;
@@ -7500,7 +8165,8 @@ function acPaintHot() {
 // Taken: the typed part becomes the name or label; a bracket is closed (once: one already there
 // is stepped over), and a line's head gets the space before its words.
 function acPick(k) {
-  const ctx = acCtx, c = acList[k];
+  // What was typed since the list was made goes too: an answer may be slower than the hand.
+  const now = acContext(), ctx = now && acCtx && now.want === acCtx.want && now.from === acCtx.from ? now : acCtx, c = acList[k];
   if (!ctx || !c) return;
   acHide();
   (ctx.t || plain).focus();
@@ -7695,42 +8361,42 @@ const asking = () => selbar.classList.contains("asking") || !$("pop").hidden;
 const besideWindow = () => (asking() ? "above" : "below");
 const GUIDE = [
   { at: () => $("tl-play"), side: "above", pass: () => !layoutTimeline().some(x => x.url),
-    say: () => scene ? "再生しています。下のタイムラインには、声が話す順に並んでいます。" : "まず、全部を聴いてみましょう。ここを押してください。",
+    say: () => scene ? T`再生しています。下のタイムラインには、声が話す順に並んでいます。` : T`まず、全部を聴いてみましょう。ここを押してください。`,
     done: () => { if (scene) guideHalf = true; return guideHalf && !scene; } },
   { typed: true, at: () => guideRow.el.querySelector(".text"),
-    say: () => rewritten() && !state.auto ? `声を作りましょう。${state.health.loaded ? "" : "最初の1回だけ、約2GBをダウンロードします。"}` : "このセリフを押して、好きな言葉に書きかえてください。",
-    act: () => (rewritten() && !state.auto ? ["声を作る", async () => { for (const r of rows) commitRow(r); await saving; await api("POST", "/api/auto", { on: true }); }] : null),
+    say: () => rewritten() && !state.auto ? T`声を作りましょう。${state.health.loaded ? "" : T`最初の1回だけ、約2GBをダウンロードします。`}` : T`このセリフを押して、好きな言葉に書きかえてください。`,
+    act: () => (rewritten() && !state.auto ? [T`声を作る`, async () => { for (const r of rows) commitRow(r); await saving; await api("POST", "/api/auto", { on: true }); }] : null),
     done: () => { const x = rewritten(); if (x) guideRow = x.r; return x && state.auto; } },
   { at: () => guideRow.el.querySelector(".who"), side: besideWindow,
-    say: () => asking() ? "話す人を選んでください。" : "話す人を変えてみましょう。名前を押してください。",
+    say: () => asking() ? T`話す人を選んでください。` : T`話す人を変えてみましょう。名前を押してください。`,
     done: () => !asking() && guideDid("who") },
   { at: () => guideRow.el.querySelector(".lineact"), side: besideWindow,
-    say: () => asking() ? "言い方を選んでください。" : "セリフ全体の言い方を変えてみましょう。ここを押してください。",
+    say: () => asking() ? T`言い方を選んでください。` : T`セリフ全体の言い方を変えてみましょう。ここを押してください。`,
     done: () => !asking() && guideDid("line") },
   { drag: true, at: () => guideRow.el.querySelector(".text"), side: besideWindow,
-    say: () => guideDid("part") ? "付きました。ほかの場所を押すと、一覧が閉じます。" : asking() ? "言い方を選んでください。"
-      : selbar.hidden ? "一部だけ変えることもできます。お手本のように、押したまま文字をなぞってください。" : "上に出た「演技」を押してください。",
+    say: () => guideDid("part") ? T`付きました。ほかの場所を押すと、一覧が閉じます。` : asking() ? T`言い方を選んでください。`
+      : selbar.hidden ? T`一部だけ変えることもできます。お手本のように、押したまま文字をなぞってください。` : T`上に出た「演技」を押してください。`,
     done: () => selbar.hidden && guideDid("part") },
   { typed: true, at: () => (rows[focusedIndex()] || (asking() && selTarget ? selTarget.row : guideRow)).el.querySelector(".text"), side: besideWindow,
-    say: () => asking() ? "入れたいものを選んでください。" : guideHalf ? "セリフの終わりに出る「＋」を押すと、ため息や笑いなどのフィラーを入れられます。"
-      : spoken().length > guideFrom.count ? "続きのセリフを書いてください。" : "行を足しましょう。セリフの終わりで Enter を押してください。",
+    say: () => asking() ? T`入れたいものを選んでください。` : guideHalf ? T`セリフの終わりに出る「＋」を押すと、ため息や笑いなどのフィラーを入れられます。`
+      : spoken().length > guideFrom.count ? T`続きのセリフを書いてください。` : T`行を足しましょう。セリフの終わりで Enter を押してください。`,
     done: () => { if (rested() && spoken().filter(wordsOf).length > guideFrom.written) guideHalf = true; return !asking() && guideDid("fillers"); } },
   // With no voice asked for, a line that came with one is there to be heard.
   { at: () => guideRow.el.querySelector(".side"), align: "right", prep: true, press: ".cell.ready",
     pass: () => { if (!state.auto && !guideTakes()) guideRow = rows.find(guideTakes) || guideRow; return !state.auto && !guideTakes(); },
-    say: () => guideTakes() ? `${state.auto ? "声ができました。" : ""}数字にカーソルをのせると、その声を聴けます。気に入った数字を押してください。`
-      : (lineState(rows.indexOf(guideRow)) || {}).error ? "声を作れませんでした。" : "声を作っています。",
+    say: () => guideTakes() ? T`${state.auto ? T`声ができました。` : ""}数字にカーソルをのせると、その声を聴けます。気に入った数字を押してください。`
+      : (lineState(rows.indexOf(guideRow)) || {}).error ? T`声を作れませんでした。` : T`声を作っています。`,
     done: () => guideChose },
   { at: () => clipEls.get(`l${guideRow.id}`), side: "above",
-    say: () => "この行の声は、タイムラインではここにあります。左右にドラッグすると、前のセリフとの間を変えられます。",
+    say: () => T`この行の声は、タイムラインではここにあります。左右にドラッグすると、前のセリフとの間を変えられます。`,
     done: () => guideDid("gaps") },
-  { at: () => $("export"), align: "right", say: () => "ガイドはここまでです。できあがった音声は、「書き出し」からファイルに保存できます。新しい声を作るときは、左の「ペルソナ」を開いてください。" },
+  { at: () => $("export"), align: "right", say: () => T`ガイドはここまでです。できあがった音声は、「書き出し」からファイルに保存できます。新しい声を作るときは、左の「ペルソナ」を開いてください。` },
 ];
 const onPersonas = () => /^#\/(people|person\/)/.test(location.hash);
 const hasVoices = () => person && (person.generating > 0 || person.candidates.some(c => c.seed !== person.chosen));
 // As it is seen: while others are made in its place, the one put on is not there.
 const chosenVoice = () => person && wornBy(person) && $("p-cands").querySelector(".say.on");
-const firstLoad = () => (state.health.loaded ? "" : "最初の1回だけ、約2GBをダウンロードします。");
+const firstLoad = () => (state.health.loaded ? "" : T`最初の1回だけ、約2GBをダウンロードします。`);
 // A new persona is made, given a voice, and told where that is changed. What only the reader can
 // decide (hand) has no 次へ.
 const makes = { at: () => $("p-how").parentElement, till: () => ($("p-error").textContent ? $("p-error") : $("p-how")).parentElement };
@@ -7740,24 +8406,24 @@ const besideLines = () => $("p-hear").getBoundingClientRect().left - $("view-per
 const picks = { hand: true, till: () => $("p-lines"), near: () => $(besideLines() ? "p-hear" : "p-own"), side: () => (besideLines() ? "left" : "over") };
 const VOICE_GUIDE = [
   { at: () => $("tiles").querySelector(".add"), pass: () => location.hash.startsWith("#/person/"),
-    say: () => "ペルソナは、セリフを話す人です。1人作ってみましょう。「新しいペルソナ」を押してください。",
+    say: () => T`ペルソナは、セリフを話す人です。1人作ってみましょう。「新しいペルソナ」を押してください。`,
     go: () => newPerson(), done: () => !$("view-person").hidden },
   { at: () => person && casting(person) && $("p-name"), pass: () => document.activeElement !== $("p-name"),
-    say: () => "名前を付けて、Enter を押してください。",
+    say: () => T`名前を付けて、Enter を押してください。`,
     go: () => $("p-name").blur(), done: () => document.activeElement !== $("p-name") },
   { ...makes, press: "#p-how [data-how]", pass: () => hasVoices() || makeError || person && person.error,
-    say: () => "声の作り方は2つあります。どんな声かを文章で書く方法と、録音した声をまねる方法（ボイスクローン）です。どちらかを選んでください。",
+    say: () => T`声の作り方は2つあります。どんな声かを文章で書く方法と、録音した声をまねる方法（ボイスクローン）です。どちらかを選んでください。`,
     done: () => guideChose || hasVoices() || $("p-caption").value !== guideFrom.caption },
   { ...makes, hand: true, pass: hasVoices,
-    say: () => ($("p-by-audio").inert ? "性別や年齢、声の高さや響きを書いて、「声を作る」を押してください。たとえば「二十代の女性の声。やや高めで、明るく澄んだ声質。」のように書きます。" : "録音を入れてください。その人の声で、どんなセリフも話せるようになります。自分の声か、使う許可のある声を使ってください。") + firstLoad(),
+    say: () => ($("p-by-audio").inert ? T`性別や年齢、声の高さや響きを書いて、「声を作る」を押してください。たとえば「二十代の女性の声。やや高めで、明るく澄んだ声質。」のように書きます。` : T`録音を入れてください。その人の声で、どんなセリフも話せるようになります。自分の声か、使う許可のある声を使ってください。`) + firstLoad(),
     done: hasVoices },
   { ...picks, at: () => hasVoices() && $("p-cands"), prep: true,
-    say: () => { const n = $("p-cands").querySelectorAll(".say").length, told = "「候補が話すセリフ」を上から順に話します。"; return !n ? `声を作っています。できた声は、${told}` : n > 1 || person.generating ? `声ができました。どの声も、${told}聴きくらべて、気に入った声を押してください。` : `声ができました。押すと、${told}`; },
+    say: () => { const n = $("p-cands").querySelectorAll(".say").length, order = T`「候補が話すセリフ」を上から順に話します。`; return !n ? T`声を作っています。できた声は、${order}` : n > 1 || person.generating ? T`声ができました。どの声も、${order}聴きくらべて、気に入った声を押してください。` : T`声ができました。押すと、${order}`; },
     done: chosenVoice },
   { ...picks, at: () => chosenVoice() && $("p-cands"),
-    say: () => `この声でよければ、「${person.name}の声にする」を押してください。`,
+    say: () => T`この声でよければ、「${person.name}の声にする」を押してください。`,
     done: () => !casting(person) && person.voice_url !== guideFrom.voice },
-  { at: () => $("p-change"), say: () => `${person.name}の声が決まりました。あとで変えたくなったら、ここから変えられます。` },
+  { at: () => $("p-change"), say: () => T`${person.name}の声が決まりました。あとで変えたくなったら、ここから変えられます。` },
 ];
 let steps = GUIDE;
 document.addEventListener("click", e => { const s = steps[guideAt]; if (s && s.press && e.target.closest(s.press)) guideChose = true; }, true);
@@ -7772,10 +8438,10 @@ function paintGuide() {
   const foot = el("div", "g-foot"), last = guideAt === steps.length - 1;
   const button = (cls, label, fn) => { const b = el("button", cls, label); b.onclick = fn; foot.appendChild(b); };
   foot.append(el("span", "g-n", last ? "" : `${guideAt + 1} / ${steps.length - 1}`));
-  if (last) button("btn small main", "閉じる", endGuide);
+  if (last) button("btn small main", T`閉じる`, endGuide);
   else {
-    button("g-skip", "ガイドを終える", endGuide);
-    if (!s.hand) button("btn small", "次へ", s.go || (() => stepGuide(guideAt + 1)));
+    button("g-skip", T`ガイドを終える`, endGuide);
+    if (!s.hand) button("btn small", T`次へ`, s.go || (() => stepGuide(guideAt + 1)));
     if (act) button("btn small main", act[0], act[1]);
   }
   box.appendChild(foot);
@@ -7872,7 +8538,7 @@ function endGuide() {
 }
 async function startGuide() {
   if (!$("view-settings").hidden) closeSettings();
-  await openScript("321CUEへようこそ！", true);
+  await openScript(T`321CUEへようこそ！`, true);
   if (view !== "rich") await setView("rich");
   guideRow = guideFirst();
   runGuide(GUIDE);

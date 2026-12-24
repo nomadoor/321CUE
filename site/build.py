@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Puts 321CUE's own page into the site: site/app/{index.html,app.js,style.css,data.js},
-and the version of the latest release under the download buttons of site/index.html.
+the version of the latest release under the download buttons of site/index.html, and the same page
+in English at site/en/index.html, with the words of site/en.json.
 
 Run again after web/ changes:  python3 site/build.py
 """
@@ -21,7 +22,7 @@ def put(old, new):
     assert html.count(old) == 1, old
     html = html.replace(old, new)
 put('<link rel="stylesheet" href="/style.css">', '<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="embed.css">')
-put('<script src="/theme.js"></script>', '<script>document.documentElement.dataset.theme = "dark";</script>')
+put('<script src="/theme.js"></script>', '<script>document.documentElement.dataset.theme = "dark"; document.documentElement.lang = parent.document.documentElement.lang;</script>')
 put('<script src="/app.js"></script>', "".join(f'<script src="{s}.js"></script>' for s in ("voices", "data", "fake", "app", "demo")))
 
 # The acting words that have voices here, in the app's order and groups.
@@ -34,12 +35,12 @@ items = []
 for e in preset["entries"]:
     for w in e["ja"]:
         if e["kind"] != "event" and w in {x for l in written for x in l.split("、")}:
-            items.append({"group": e["group"], "label": w, "scoped": False, "tag": e.get("tag", "")})
+            items.append({"group": e["group"], "label": w, "scoped": False, "tag": e.get("tag", ""), "en": e.get("tag", "").strip("[]<>")})
 # The sounds that have voices here.
-sounds = [{"group": e["group"], "label": e["ja"][0], "scoped": False, "tag": e["tag"]} for e in preset["entries"] if e["kind"] == "event" and f"({e['ja'][0]})" in voices]
+sounds = [{"group": e["group"], "label": e["ja"][0], "scoped": False, "tag": e["tag"], "en": e["tag"].strip("[]<>")} for e in preset["entries"] if e["kind"] == "event" and f"({e['ja'][0]})" in voices]
 sounds.sort(key=lambda s: s["label"] != "あくび")   # the one with a voice here comes first
 # Two put together (眠そうに、ゆっくり) stand under the first one's color.
-items += [{**next(i for i in items if i["label"] == l.split("、")[0]), "label": l} for l in sorted(written) if "、" in l]
+items += [{**next(i for i in items if i["label"] == l.split("、")[0]), "label": l, "en": ", ".join(i["en"] for w in l.split("、") for i in items if i["label"] == w)} for l in sorted(written) if "、" in l]
 assert written <= {i["label"] for i in items}, written - {i["label"] for i in items}
 (app / "data.js").write_text(f"const ACTING = {json.dumps({'acting': {'groups': list(KINDS.items()), 'items': [i for i in items if i['label'] in voiced]}, 'known': items, 'sound': {'groups': list(KINDS.items()), 'items': sounds}}, ensure_ascii=False)};\n")
 
@@ -56,4 +57,15 @@ def stamp(text, want):
     assert n == want, n
     return text
 (app / "index.html").write_text(stamp(html, 7))
-(site / "index.html").write_text(stamp(page, 2))
+page = stamp(page, 2)
+(site / "index.html").write_text(page)
+
+# In English. A longer phrase goes first, as it may hold a shorter one.
+for ja, en in sorted(json.loads((site / "en.json").read_text()).items(), key=lambda x: -len(x[0])):
+    assert ja in page, f"not in site/index.html any more: {ja}"
+    page = page.replace(ja, en)
+page = re.sub(r'((?:href|src)=")(style\.css|site\.js|favicon\.ico)', r"\1../\2", page)
+left = [l for l in re.sub(r'lang="ja"[^<]*<|<!--.*?-->', "", page).split("\n") if re.search("[ぁ-んァ-ヶ一-龥]", l)]
+assert not left, f"no English in site/en.json: {left}"
+(site / "en").mkdir(exist_ok=True)
+(site / "en/index.html").write_text(page)

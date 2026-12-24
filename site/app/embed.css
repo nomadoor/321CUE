@@ -36,3 +36,9 @@
   .tl-names { width: 46px; }
   .tl-keys { width: auto; }
 }
+/* The acting's English names are longer. */
+:root:lang(en) { --act: 140px; }
+@media (max-width: 560px) {
+  :lang(en) > body :is(#selbar.picker, #pop.pk) { width: 300px; }
+  :lang(en) #ac.wide { grid-template-columns: repeat(2, 160px); }
+}

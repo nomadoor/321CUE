@@ -96,7 +96,7 @@
 
   const SHOW = {
     async write({ rest, until, press, type, key, hear, cells, spot, glide }) {
-      say("セリフを書く");
+      say(L("セリフを書く", "Write a line: “You could have woken me up, you know.”"));
       const t = rows[3].el.querySelector(".text");
       await press(t, .55, .7);
       placeCaret(t, t.textContent.length);
@@ -104,16 +104,16 @@
       await rest(450);
       await type("ていうか、起こしてよ。");
       await rest(450);
-      say("改行すると、声が4つできる");
+      say(L("改行すると、声が4つできる", "Press Enter, and four takes are made"));
       key("Enter");
       await glide(spot(rows[4].el.querySelector(".side"), .3, 1.6));
       await until(() => cells(4).length === 4);
       await rest(350);
-      say("カーソルをのせると聴ける");
+      say(L("カーソルをのせると聴ける", "Rest the pointer on a take to hear it"));
       await hear(cells(4)[0]);
       await hear(cells(4)[1]);
       await hear(cells(4)[2]);
-      say("押すと、そのテイクに決まる");
+      say(L("押すと、そのテイクに決まる", "Click a take to use it"));
       await press(cells(4)[2], .55, .8);
       await rest(900);
     },
@@ -130,13 +130,13 @@
         await until(() => rows[0].raw.includes(`(${word})`) && cells(0).length === 4 && cells(0)[0].dataset.url.includes(CUE.voicesOf(rows[0].raw)[0].f));
       };
       const text = () => rows[0].el.querySelector(".text");
-      say("演技をつけない声");
+      say(L("演技をつけない声", "With no acting: “Fine, do what you want. But do come home, okay?”"));
       await hear(cells(0)[0]);
-      say("行全体に「怒って」をつける");
+      say(L("行全体に「怒って」をつける", "Add “furious, shouting” to the whole line"));
       await press(rows[0].el.querySelector(".lineact > .in"), .5);
-      await pick("anger", "怒って");
+      await pick("anger", named("怒って"));
       await hear(cells(0)[0]);
-      say("後半だけを選んで、「泣きそうに」をつける");
+      say(L("後半だけを選んで、「泣きそうに」をつける", "Select the second half and add “tearful, trembling”"));
       closeSelbar(true);
       await rest(200);
       const all = text().textContent, from = all.indexOf("でも"), to = all.lastIndexOf("。");
@@ -148,31 +148,31 @@
       await glide(at(to - 1, .95), 1, 1.8);
       await rest(200);
       up();
-      const button = () => !selbar.hidden && [...selbar.querySelectorAll("button")].find(b => b.textContent === "演技" && !b.disabled);
+      const button = () => !selbar.hidden && [...selbar.querySelectorAll("button")].find(b => b.textContent === T`演技` && !b.disabled);
       await until(button);
       await rest(400);
       await press(button());
-      await pick("sadness", "泣きそうに");
+      await pick("sadness", named("泣きそうに"));
       await hear(cells(0)[0]);
       await rest(400);
     },
     async filler({ rest, until, press, type, hear, cells, glide, spot }) {
       const t = rows[0].el.querySelector(".text");
-      say("フィラーを入れる前の声");
+      say(L("フィラーを入れる前の声", "Before the filler: “Sorry, I was asleep.”"));
       await hear(cells(0)[0]);
-      say("（ を打って、「あくび」を選ぶ");
+      say(L("（ を打って、「あくび」を選ぶ", "Type ( and choose “yawning”"));
       await press(t, .1);
       placeCaret(t, 0);
       await rest(300);
       await type("(");
-      const yawn = () => [...document.querySelectorAll(".ac-item")].find(b => b.textContent === "あくび");
+      const yawn = () => [...document.querySelectorAll(".ac-item")].find(b => b.textContent === named("あくび"));
       await until(yawn);
       await rest(600);
       await press(yawn(), .3);
       await rest(300);
       await type("ふわあ……");
       await rest(300);
-      say("あくびをしてから、話しだす");
+      say(L("あくびをしてから、話しだす", "Now there is a yawn before the words"));
       document.activeElement.blur();
       await glide(spot(rows[0].el.querySelector(".side"), .3, 1.6));
       await until(() => cells(0).length === 4 && cells(0)[0].dataset.url.includes(CUE.voicesOf(rows[0].raw)[0].f));
@@ -181,7 +181,7 @@
     },
     async timeline({ rest, until, press, glide, spot, down, up }) {
       const clip = () => document.querySelectorAll("#tl-canvas .clip")[1];
-      say("2つのセリフを聴いてみる");
+      say(L("2つのセリフを聴いてみる", "Listen to two lines"));
       await press($("tl-play"));
       await until(() => scene && scene.at, 8000);
       // Stopped in the quiet at the end of the second, before a sound of the third.
@@ -190,7 +190,7 @@
       await until(() => !scene || sceneTime() > end - .35, 15000);
       await press($("tl-stop"));
       await rest(400);
-      say("2つめを右へずらして、間を空ける");
+      say(L("2つめを右へずらして、間を空ける", "Move the second to the right to leave a pause"));
       const p = spot(clip(), .5);
       await glide(p);
       await rest(150);
@@ -200,7 +200,7 @@
       await rest(500);
       up();
       await rest(600);
-      say("もう一度聴くと、間が変わっている");
+      say(L("もう一度聴くと、間が変わっている", "Listen again, and the pause is longer"));
       await press($("tl-play"));
       await until(() => scene && scene.at, 8000);
       await until(() => !scene, 30000);

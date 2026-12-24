@@ -4,21 +4,26 @@
 const FIG = (window.frameElement && frameElement.dataset.fig) || "write";
 document.documentElement.dataset.fig = FIG;
 localStorage.setItem("cue.theme", "dark");
+// In the language of the page this stands in (build.py puts it on <html>). The acting and the sounds
+// have their English names there; the lines and their voices are the same.
+const L = (ja, en) => (document.documentElement.lang === "en" ? en : ja);
+const named = ja => L(ja, ([...ACTING.known, ...ACTING.sound.items].find(c => c.label === ja) || { en: ja }).en);
+const inNames = text => text.replace(/\(([^)]+)\)/g, (_, w) => `(${named(w)})`);
 if (!location.hash) location.hash = "#/";
 {
-  const SCENE = "# 通話中\n@ニナ(眠そうに、ゆっくり) (あくび)ふわあ……ごめん、いま寝てた。\n@イチ(呆れて) 知ってる。寝息、聞こえてたし。\n@ニナ(慌てて) えっ、うそ。いつから？\n";
-  const START = {
+  const NAME = L("通話中", "On the phone");
+  const SCENE = `# ${NAME}\n@ニナ(眠そうに、ゆっくり) (あくび)ふわあ……ごめん、いま寝てた。\n@イチ(呆れて) 知ってる。寝息、聞こえてたし。\n@ニナ(慌てて) えっ、うそ。いつから？\n`;
+  const START = inNames({
     write: SCENE,
     acting: "@ニナ もういい、勝手にして。でも、ちゃんと帰ってきてね。\n",
     filler: "@ニナ(ゆっくり) ごめん、いま寝てた。\n",
     timeline: SCENE + "@ニナ ていうか、起こしてよ。\n",
-  }[FIG];
-  const NAME = "通話中";
-  const NONE = "このページの見本には、この声がありません。アプリでは、どのセリフも声になります";
+  }[FIG]);
+  const NONE = L("このページの見本には、この声がありません。アプリでは、どのセリフも声になります", "This demo has no voice for this line. In the app, every line gets one");
   // A space between the marks and the words changes nothing in the voice, nor does a 。 chosen with them.
   const bare = raw => raw.replace(/[\s　]+/g, "").replace(/。(\]\([^)]*\))/g, "$1。");
-  const BY = Object.fromEntries(Object.entries(VOICES).map(([k, v]) => [bare(k), v]));
-  const why = raw => /\(あくび\)/.test(raw) ? "あくびのあとに「ふわあ……」と文字でも書くと、声になります" : NONE;
+  const BY = Object.fromEntries(Object.entries(VOICES).map(([k, v]) => [bare(inNames(k)), v]));
+  const why = raw => raw.includes(inNames("(あくび)")) ? L("あくびのあとに「ふわあ……」と文字でも書くと、声になります", "Write “ふわあ……” after the yawn, and this line gets its voice") : NONE;
   const voicesOf = raw => BY[bare(raw)] || null;
   const COLOR = { ニナ: 0, イチ: 1 };
   const people = ["ニナ", "イチ"].map(name =>
@@ -66,19 +71,19 @@ if (!location.hash) location.hash = "#/";
       path: `C:/台本/${NAME}.txt`, version: String(version), text, lines, queued: 0, running: busy,
       health: { software: "speech.cpp", ok: true, model: "", detail: "", preparing: false, models: [], loaded: "", switchable: true, by_model: {}, inputs: {}, params: [], groups: [] },
       takes_per_line: 4, personas: people, lines_waiting: 0, lines_generating: busy, auto, always_manual: false, can_pick: false,
-      acting: { acting: Object.fromEntries(ACTING.known.map(c => [c.label, c])), sound: Object.fromEntries(ACTING.sound.items.map(c => [c.label, c])) },
+      acting: { acting: Object.fromEntries(ACTING.known.map(c => [named(c.label), c])), sound: Object.fromEntries(ACTING.sound.items.map(c => [named(c.label), c])) },
       acting_status: "", video: null, timeline: tl,
     };
   }
   const line = i => tl.lines[i] ||= {};
-  const NOT_HERE = "このページの見本では使えません";
+  const NOT_HERE = L("このページの見本では使えません", "Not available in this demo");
   const answers = {
     "GET /api/state": state,
     "GET /api/scripts": () => ({ root: "C:/台本", current: `${NAME}.txt`, scripts: [`${NAME}.txt`, "雨宿り.txt", "ラジオ/第1回.txt", "ラジオ/第2回.txt"], changed: {}, dirs: ["ラジオ"], order: {}, recent: [] }),
     "GET /api/settings": () => ({ guide: false, nsfw: false, auto, always_manual: null, samples: [], backend: { kind: "speech", models: [] }, personas: "", root: "" }),
     "GET /api/acting": (_, q) => {
       const all = ACTING[q.get("want")], w = q.get("q");
-      return w ? { groups: all.groups, items: all.items.filter(c => c.label.includes(w)) } : all;
+      return w ? { groups: all.groups, items: all.items.filter(c => named(c.label).includes(w)) } : all;
     },
     "PUT /api/script": b => {
       const was = spokenRaws(), old = tl.lines, picks = chosen;
@@ -119,7 +124,7 @@ if (!location.hash) location.hash = "#/";
   window.CUE = { reset, voicesOf, showing: () => false };
   // Only the script's own screen is here: the ways out of it say so instead.
   addEventListener("click", e => {
-    if (!e.target.closest("a, #to-settings, #export, #new-script, #new-folder, #scripts, #title-edit, #search-ico, #tv-empty, .redo") && !/(のページを開く|のペルソナを作る)$/.test((e.target.closest(".pk-free") || {}).textContent)) return;
+    if (!e.target.closest("a, #to-settings, #export, #new-script, #new-folder, #scripts, #title-edit, #search-ico, #tv-empty, .redo") && !/(のページを開く|のペルソナを作る)$|^(Open the page of|Create the persona) /.test((e.target.closest(".pk-free") || {}).textContent)) return;
     e.preventDefault(); e.stopImmediatePropagation();
     flash(NOT_HERE);
   }, true);
