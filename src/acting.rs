@@ -2,8 +2,9 @@
 //! adds to it for a stretch, and `(あくび)` is a sound at one point. A backend reads its own
 //! vocabulary, so each word is turned into the closest entry of the backend's palette.
 //!
-//! A word that is exactly one of an entry's Japanese names needs no model. Anything else is
-//! matched by sentence embeddings, so it waits until the model is loaded.
+//! A word that is exactly one of an entry's Japanese names, or its English one, needs no model.
+//! Anything else is matched by sentence embeddings, so it waits until the model is loaded.
+//! Both languages are read always, whatever the page is shown in, and make the same tag.
 
 use crate::embed::{Embeddings, Status};
 use serde::{Deserialize, Serialize};
@@ -32,6 +33,13 @@ struct Entry {
     group: String,
     tag: String,
     ja: Vec<String>,
+}
+
+impl Entry {
+    /// The English name: the words of the tag itself.
+    fn en(&self) -> &str {
+        self.tag.trim_matches(['[', ']', '<', '>'])
+    }
 }
 
 #[derive(Deserialize)]
@@ -65,6 +73,8 @@ pub struct Choice {
     pub tag: String,
     /// The entry's Japanese name.
     pub label: String,
+    /// Its English name.
+    pub en: String,
     /// `<whisper>` and the like: they close after the range instead of the base coming back.
     pub scoped: bool,
     /// The group it is shown in (喜, 怒, … for acting; 笑う, 息, … for sounds).
@@ -130,7 +140,7 @@ impl Acting {
 
     fn choice(&self, i: usize) -> Choice {
         let e = &self.entries[i];
-        Choice { tag: e.tag.clone(), label: e.ja[0].clone(), scoped: e.kind == Kind::Scoped, group: e.group.clone() }
+        Choice { tag: e.tag.clone(), label: e.ja[0].clone(), en: e.en().into(), scoped: e.kind == Kind::Scoped, group: e.group.clone() }
     }
 
     pub fn set_nsfw(&self, on: bool) {
@@ -171,7 +181,20 @@ impl Acting {
     }
 
     fn exact(&self, word: &str, want: Want) -> Option<usize> {
-        (0..self.entries.len()).find(|&i| want.takes(self.entries[i].kind) && self.entries[i].ja.iter().any(|j| j == word))
+        (0..self.entries.len()).find(|&i| want.takes(self.entries[i].kind) && (self.entries[i].ja.iter().any(|j| j == word) || self.entries[i].en().eq_ignore_ascii_case(word)))
+    }
+
+    /// Actings put together, each on its own: 得意げに,早口で (、 and ， too, as the IME types them).
+    /// An English name may hold a comma itself (`cheerful, animated`): the longest one is taken whole.
+    fn parts(&self, w: &str) -> Vec<String> {
+        let ps: Vec<&str> = w.split([',', '、', '，']).map(str::trim).filter(|p| !p.is_empty()).collect();
+        let (mut out, mut i) = (Vec::new(), 0);
+        while i < ps.len() {
+            let n = (2..=ps.len() - i).rev().find(|n| self.entries.iter().any(|e| e.en().eq_ignore_ascii_case(&ps[i..i + n].join(", ")))).unwrap_or(1);
+            out.push(ps[i..i + n].join(", "));
+            i += n;
+        }
+        out
     }
 
     /// Gives every name its vector, once the model is loaded: many seconds of the CPU, so it is
@@ -243,9 +266,9 @@ impl Acting {
         if let Some(i) = self.exact(&w, want) {
             return Ok(self.choice(i));
         }
-        // Actings put together: 得意げに,早口で (、 and ， too, as the IME types them). Each is
-        // turned on its own and they are read as one description, the scoped one (<whisper>) last.
-        let parts: Vec<&str> = w.split([',', '、', '，']).map(str::trim).filter(|p| !p.is_empty()).collect();
+        // Put together, each is turned on its own and they are read as one description, the scoped
+        // one (<whisper>) last.
+        let parts = self.parts(&w);
         if want == Want::Acting && parts.len() > 1 {
             let cs = parts.iter().map(|p| self.convert(p, want)).collect::<Result<Vec<_>, _>>()?;
             let plain: Vec<&str> = cs.iter().filter(|c| !c.scoped).map(|c| c.tag.trim_matches(['[', ']'])).collect();
@@ -257,6 +280,7 @@ impl Acting {
             return Ok(Choice {
                 tag,
                 label: cs.iter().map(|c| c.label.as_str()).collect::<Vec<_>>().join("、"),
+                en: cs.iter().map(|c| c.en.as_str()).collect::<Vec<_>>().join(", "),
                 scoped: scoped.is_some(),
                 group: cs[0].group.clone(),
             });
@@ -284,14 +308,17 @@ impl Acting {
         if w.is_empty() {
             return self.palette(want).into_iter().take(k).collect();
         }
+        // English names that hold the letters typed come before those near in meaning.
+        let en = w.to_ascii_lowercase();
         if self.ready()
-            && let Ok(r) = self.ranked(&w, want)
+            && let Ok(mut r) = self.ranked(&w, want)
         {
+            r.sort_by_key(|(i, _)| (self.entries[*i].en() != en, !self.entries[*i].en().contains(&en)));
             return r.into_iter().filter(|(i, _)| self.shown(*i)).take(k).map(|(i, _)| self.choice(i)).collect();
         }
         (0..self.entries.len())
             .filter(|&i| {
-                want.takes(self.entries[i].kind) && self.shown(i) && self.entries[i].ja.iter().any(|j| j.contains(&w) || w.contains(j.as_str()))
+                want.takes(self.entries[i].kind) && self.shown(i) && (self.entries[i].en().contains(&en) || self.entries[i].ja.iter().any(|j| j.contains(&w) || w.contains(j.as_str())))
             })
             .take(k)
             .map(|i| self.choice(i))
@@ -349,6 +376,26 @@ mod tests {
         assert_eq!((w.open(), w.close()), ("<whisper>".to_string(), "</whisper>".to_string()));
         assert!(a.convert("宇宙人のように", Want::Acting).is_err());
         assert!(a.candidates("笑", Want::Sound, 5).iter().any(|c| c.tag == "[laughing]"));
+        assert_eq!(a.candidates("Yawn", Want::Sound, 5)[0].tag, "[yawning]");
+    }
+
+    /// A line says the same to the voice in either language, so its takes are found under one key.
+    #[test]
+    fn english_names_make_the_same_tags_as_japanese_ones() {
+        let a = off();
+        for want in [Want::Acting, Want::Sound] {
+            for e in a.entries.iter().filter(|e| want.takes(e.kind)) {
+                assert_eq!(a.convert(e.en(), want).unwrap().tag, e.tag, "{}", e.en());
+                assert_eq!(a.convert(&e.ja[0], want).unwrap().tag, e.tag, "{}", e.ja[0]);
+            }
+        }
+        for (ja, en) in [
+            ("明るく、声をひそめて", "cheerful, animated, hushed, tense"),
+            ("慌てて、恥ずかしそうに", "Flustered, stammering, hesitant, shy"),
+            ("声をひそめて、ささやいて", "whisper, hushed, tense"),
+        ] {
+            assert_eq!(a.convert(ja, Want::Acting).unwrap().tag, a.convert(en, Want::Acting).unwrap().tag);
+        }
     }
 
     #[test]
