@@ -829,5 +829,5 @@ const VOICES = {
 }
 ]
 };
-// Four voices made from the words, by their places, each with the three lines of the ふつう set (the files 6<place><line>).
-const CASTING = { name: "店長", caption: "二十代の女性の声。やや低めで、落ち着いた、澄んだ声質。", seeds: [866910, 866911, 866912, 866913], model: "irodori-tts-v5", sample: "おはよう、今日は雨だって" };
+// Four of the voices made from the words, by their places (the last figure of the seed), each with the three lines of the ふつう set (the files 7<place><line>).
+const CASTING = { name: "店長", caption: "明るく華やかな若い女性の声。高めの音域で、張りのあるクリアな声質。息の音が少なく、言葉の一つひとつがはっきり聞こえる。", seeds: [10, 11, 12, 13], model: "irodori-tts-v5", sample: "おはよう、今日は雨だって" };

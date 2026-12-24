@@ -116,6 +116,7 @@ figcaption { display: flex; align-items: center; gap: 16px; min-height: 44px; pa
   section { margin-top: 84px; }
   figure { margin-inline: -10px; }
   [data-fig="write"] .frame { height: 400px; }
+  [data-fig="voice"] .frame { height: 608px; }
   figcaption { padding: 0 10px; }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .mark svg, .btn, .ver svg { transition: none; } }

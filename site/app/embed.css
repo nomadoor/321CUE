@@ -41,4 +41,5 @@
   [data-fig="voice"] .person { padding-left: 14px; padding-right: 8px; }
   .p-self { margin-bottom: 20px; }
   .p-avatar { width: 96px; }
+  #p-caption { height: 86px; font-size: 13px; }
 }

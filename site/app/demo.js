@@ -2,7 +2,7 @@
 "use strict";
 {
   // The voices here are files of the site's own: whose they are is told by their names.
-  personaOfUrl = url => /^voices\/6/.test(url || "") ? CASTING.name : null;
+  personaOfUrl = url => /^voices\/7/.test(url || "") ? CASTING.name : null;
   // The persona's face follows the voice under the hand: the drawn one too.
   $("p-cands").querySelector = function (s) { return Element.prototype.querySelector.call(this, on ? s.replace(":hover", ".demo-over") : s); };
   const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -90,7 +90,7 @@
       captured = null;
     };
     async function press(n, fx, fy) { await glide(spot(n, fx, fy)); await rest(120); down(); await rest(90); const t = under; up(); fire(t.isConnected ? t : under, MouseEvent, "click"); await rest(60); }
-    async function type(s) { for (const c of s) { document.execCommand("insertText", false, c); await rest(/[。、]/.test(c) ? 230 : 95); } }
+    async function type(s, ms = 95) { for (const c of s) { document.execCommand("insertText", false, c); await rest(/[。、]/.test(c) ? 230 : ms); } }
     const key = k => fire(document.activeElement, KeyboardEvent, "keydown", { key: k });
     // The take is rested on until it has been said.
     async function hear(n) { await glide(spot(n, .55, .8)); await until(() => current && !audio.paused, 3000).catch(e => { if (e === GONE) throw e; }); await until(() => audio.paused || audio.ended, 9000); await rest(250); }
@@ -217,7 +217,7 @@
       await press($("p-caption"), .3, .4);
       $("p-caption").focus();
       await rest(300);
-      await type(CASTING.caption);
+      await type(CASTING.caption, 55);
       await rest(500);
       say("声の候補が4つできる");
       await press($("p-make"));
