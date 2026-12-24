@@ -20,13 +20,16 @@ function told(s) {
   if (!words || !s) return s;
   // Its own words only: a group may be called constructor.
   if (Object.hasOwn(words, s)) return words[s];
+  // More than one thing said, each on its line.
+  if (s.includes("\n")) return s.split("\n").map(told).join("\n");
   serverForms ||= Object.keys(words).filter(k => k.includes("{0}")).sort((a, b) => b.length - a.length)
     .map(k => [new RegExp(`^${k.split(/\{\d\}/).map(x => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("([^]*?)")}$`), words[k], [...k.matchAll(/(.?)\{\d\}/g)].map(m => m[1] === "「")]);
   for (const [form, to, names] of serverForms) {
     const m = form.exec(s);
     if (m) return putIn(to, m.slice(1).map((x, k) => (names[k] ? x : told(x))));
   }
-  for (const by of ["\n", ": "]) { const k = s.indexOf(by); if (k >= 0) return told(s.slice(0, k)) + by + told(s.slice(k + by.length)); }
+  const k = s.indexOf(": ");
+  if (k >= 0) return told(s.slice(0, k)) + ": " + told(s.slice(k + 2));
   return s;
 }
 const said = async res => told(await res.text());
@@ -450,7 +453,6 @@ WORDS.en = {
 SERVER.en = {
 "アップデートを確認できませんでした": "Could not check for updates",
 "ダウンロードできませんでした（{0}）": "Could not download it ({0})",
-"SHA-256 が一致しません": "its SHA-256 does not match",
 "321CUE を入れ替えられませんでした（{0}）": "Could not replace 321CUE ({0})",
 "321CUE を「アプリケーション」に入れて開き直してから、アップデートしてください": "Move 321CUE to the Applications folder and reopen it, then update",
 "話す速さ": "Speaking speed",
@@ -2421,7 +2423,8 @@ function offsetOf(text, node, at) {
 // The letters of a line chosen from one place in it to the one the hand is at.
 function chooseTo(text, from, e) {
   const b = text.getBoundingClientRect();
-  const f = offsetAtPoint(text, e.clientX, Math.max(b.top + 1, Math.min(b.bottom - 1, e.clientY)));
+  // Beside the line it is at that end of it.
+  const f = offsetAtPoint(text, Math.max(b.left + 1, Math.min(b.right - 1, e.clientX)), Math.max(b.top + 1, Math.min(b.bottom - 1, e.clientY)));
   const s = f === null ? null : rangeAt(text, from, from), t = s && rangeAt(text, f, f);
   if (t) getSelection().setBaseAndExtent(s.startContainer, s.startOffset, t.startContainer, t.startOffset);
 }
@@ -6423,8 +6426,9 @@ function paintSpeaking() {
   if (!speaking || speaking.name !== now || speaking.url !== current.url) {
     const same = speaking && speaking.name === now;
     if (speaking && !same) { speaking.mix = 0; showSpeaking(0); }
-    const me = speaking = { name: now, url: current.url, env: null, mix: same ? speaking.mix : 0, last: performance.now() };
-    envelopeOf(me.url).then(e => { me.env = e; });
+    const me = speaking = { name: now, url: current.url, env: same ? speaking.env : null, mix: same ? speaking.mix : 0, last: performance.now() };
+    // Until the next line's is read, it is drawn on with the last one's.
+    envelopeOf(me.url).then(e => { if (e) me.env = e; });
   }
   speaking.stopped = 0;
   speaking.t = audio.currentTime;
@@ -7055,17 +7059,20 @@ async function flyVoice() {
   const a = w.getBoundingClientRect(), z = $("p-avatar").getBoundingClientRect();
   await w.animate([{ transform: "none" }, { transform: `translate(${z.left + z.width / 2 - a.left - a.width / 2}px, ${z.top + z.height / 2 - a.top - a.height / 2}px) scale(.5)`, opacity: .2 }], { duration: 200, easing: "ease-in" }).finished.catch(() => {});
 }
+let taking = false;   // the chosen voice is being put on: until it is seen on the persona, none is chosen
 $("p-take").onclick = async () => {
   const p = person, c = p && wornBy(p);
   if (!c) return;
-  $("p-take").disabled = true;
-  if (!await api("POST", personApi(p.name, "fix"), { seed: c.seed })) { $("p-take").disabled = false; return; }
-  await flyVoice();
-  if (!person || person.name !== p.name) return;
-  changing = false;
-  worn = null;
-  if (fromScript) { location.hash = "#/"; showChanged(p.name); }
-  else reloadPerson();
+  $("p-take").disabled = taking = true;
+  try {
+    if (!await api("POST", personApi(p.name, "fix"), { seed: c.seed })) { $("p-take").disabled = false; return; }
+    await flyVoice();
+    if (!person || person.name !== p.name) return;
+    changing = false;
+    worn = null;
+    if (fromScript) { location.hash = "#/"; showChanged(p.name); }
+    else await reloadPerson();
+  } finally { taking = false; }
 };
 const fmtParam = (v, d) => (d.step >= 1 ? String(Math.round(v)) : Number(v).toFixed(2));
 // The models as a menu under the button, the one in use ticked.
@@ -8486,9 +8493,9 @@ const VOICE_GUIDE = [
   { ...picks, at: () => hasVoices() && $("p-cands"), prep: true,
     say: () => { const n = $("p-cands").querySelectorAll(".say").length, order = T`「候補が話すセリフ」を上から順に話します。`; return !n ? T`声を作っています。できた声は、${order}` : n > 1 || person.generating ? T`声ができました。どの声も、${order}聴きくらべて、気に入った声を押してください。` : T`声ができました。押すと、${order}`; },
     done: chosenVoice },
-  { ...picks, at: () => chosenVoice() && $("p-cands"),
+  { ...picks, at: () => (taking || chosenVoice()) && $("p-cands"),
     say: () => T`この声でよければ、「${person.name}の声にする」を押してください。`,
-    done: () => !casting(person) && person.voice_url !== guideFrom.voice },
+    done: () => !casting(person) && person.voice_url !== guideFrom.voice && $("p-change").offsetParent },
   { at: () => $("p-change"), say: () => T`${person.name}の声が決まりました。あとで変えたくなったら、ここから変えられます。` },
 ];
 let steps = GUIDE;

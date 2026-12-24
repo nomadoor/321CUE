@@ -12,15 +12,15 @@ const named = ja => L(ja, ([...ACTING.known, ...ACTING.sound.items].find(c => c.
 const inNames = text => text.replace(/\(([^)]+)\)/g, (_, w) => `(${named(w)})`);
 if (!location.hash) location.hash = "#/";
 {
-  const NAME = L("通話中", "On the phone");
+  const NAME = { text: L("終電", "Last train"), agent: L("鍵がない", "The lost key") }[FIG] || L("通話中", "On the phone");
   const SCENE = `# ${NAME}\n@ニナ(眠そうに、ゆっくり) (あくび)ふわあ……ごめん、いま寝てた。\n@イチ(呆れて) 知ってる。寝息、聞こえてたし。\n@ニナ(慌てて) えっ、うそ。いつから？\n`;
   const START = inNames({
     write: SCENE,
     acting: "@ニナ もういい、勝手にして。でも、ちゃんと帰ってきてね。\n",
     filler: "@ニナ(ゆっくり) ごめん、いま寝てた。\n",
     timeline: SCENE + "@ニナ ていうか、起こしてよ。\n",
-    text: SCENE + "@ニナ もういい、勝手にして。[でも、ちゃんと帰ってきてね](泣きそうに)。\n",
-    agent: SCENE,
+    text: `# ${NAME}\n@ニナ(慌てて) 待って、乗ります！\n@イチ(冷静に) もう出たよ。今のが最後。\n@ニナ (深いため息)うそでしょ。[どうやって帰ろう](泣きそうに)。\n@イチ(優しく) 歩く？　三駅だけど。\n@ニナ じゃあ、歩こっか。\n`,
+    agent: `# ${NAME}\n@イチ(焦って) ごめん、鍵なくした。\n@ニナ(呆れて) また？　今月、三回目だよ。\n@イチ(申し訳なさそうに) ちゃんと、ポケットに入れたはずなんだけど。\n`,
   }[FIG]);
   const NONE = L("このページの見本には、この声がありません。アプリでは、どのセリフも声になります", "This demo has no voice for this line. In the app, every line gets one");
   // A space between the marks and the words changes nothing in the voice, nor does a 。 chosen with them.
@@ -132,7 +132,7 @@ if (!location.hash) location.hash = "#/";
   };
   // Only the script's own screen is here: the ways out of it say so instead.
   addEventListener("click", e => {
-    if (!e.target.closest("a, #to-settings, #export, #new-script, #new-folder, #scripts, #title-edit, #search-ico, #tv-empty, .redo") && !/(のページを開く|のペルソナを作る)$|^(Open the page of|Create the persona) /.test((e.target.closest(".pk-free") || {}).textContent)) return;
+    if (!e.target.closest("a, #to-settings, #export, #new-script, #new-folder, #scripts, #title-edit, #search-ico, #tv-empty, .redo") && !/(のページを開く|のペルソナを作る|'s page)$|^Create the persona /.test((e.target.closest(".pk-free") || {}).textContent)) return;
     e.preventDefault(); e.stopImmediatePropagation();
     flash(NOT_HERE);
   }, true);
