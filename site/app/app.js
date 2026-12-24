@@ -3090,7 +3090,7 @@ function paintTakes(i, side) {
         c.textContent = "!";
         c.title = `${ls.error}\n${T`クリックで作り直す`}`;
         c.onclick = () => api("POST", "/api/generate", { raw: row.raw });
-      } else if (any || (ls && ls.generating)) {
+      } else if (!(ls && ls.again) && (any || (ls && ls.generating))) {
         c.classList.add("queued");
         c.textContent = String(k + 1);
         c.title = T`生成待ち`;
@@ -3487,10 +3487,10 @@ function speakerNear(i) {
 // A script as it is usually written, 名前「セリフ」 or 名前：セリフ (its acting in parens after the name),
 // as lines of this one. A name no persona has is taken for one when it comes twice, or when every line
 // is written 名前「セリフ」: 注：… or 私は思った「…」 alone is not somebody speaking.
-const CAST = /^[ 　\t]*([^ 　\t「」『』（）()：:、。，．,.!?！？…[\]\\/*"<>|@＠#＃]{1,20})(?:[ 　\t]*[（(]([^（）()]*)[）)])?[ 　\t]*(?:(?:[：:][ 　\t]*)?「(.*)」|[：:](?!\/\/)(.+))[ 　\t]*$/;
+const CAST = /^[ 　\t]*([^ 　\t「」『』（）()：:、。，．,.!?！？…[\]\\/／*"<>＜＞|@＠#＃]{1,20})(?:[ 　\t]*[（(]([^（）()]*)[）)])?[ 　\t]*(?:(?:[：:][ 　\t]*)?「(.*)」|[：:](?!\/\/|\\)(.+))[ 　\t]*$/;
 function castLines(lines, known) {
   const found = lines.map(l => { const m = CAST.exec(l); return m && !/^\d+$/.test(m[1]) ? m : null; });   // 12:30
-  const every = lines.length > 1 && lines.every((l, i) => (found[i] && found[i][3] !== undefined) || !l.trim());
+  const every = found.filter(Boolean).length > 1 && lines.every((l, i) => (found[i] && found[i][3] !== undefined) || !l.trim());
   return lines.map((l, i) => {
     if (!found[i]) return l;
     const [, who, acting = "", quoted, open] = found[i];
