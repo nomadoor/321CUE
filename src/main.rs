@@ -29,7 +29,6 @@ use futures::Stream;
 use serde::Deserialize;
 use std::{convert::Infallible, path::PathBuf, sync::Arc, time::Duration};
 use tokio_stream::{StreamExt, wrappers::BroadcastStream};
-use tower_http::services::ServeDir;
 
 /// 321CUE: write a script, hear it as you write.
 #[derive(Parser)]
@@ -82,6 +81,8 @@ struct Hub {
     quit: Arc<tokio::sync::Notify>,
     /// Its own window, when it has one.
     window: Option<window::Handle>,
+    /// This start's own (see key_file).
+    key: String,
 }
 
 struct Settings {
@@ -174,6 +175,15 @@ fn data_dir() -> PathBuf {
     }
 }
 
+/// Makes a folder if it is not there: on a Mac and Linux for this person only, as Windows keeps the
+/// folders of a person's own.
+fn own_folder(p: &std::path::Path) -> std::io::Result<()> {
+    let mut b = std::fs::DirBuilder::new();
+    #[cfg(unix)]
+    std::os::unix::fs::DirBuilderExt::mode(&mut b, 0o700);
+    b.recursive(true).create(p)
+}
+
 fn main() -> std::process::ExitCode {
     let alone = !desktop::attach();
     let args = Args::parse();
@@ -202,10 +212,36 @@ fn main() -> std::process::ExitCode {
     }
 }
 
-/// Whether what answers on the port is a 321CUE.
-async fn is_running(url: &str) -> bool {
-    let get = async { reqwest::Client::new().get(url).timeout(Duration::from_secs(10)).send().await?.text().await };
-    get.await.is_ok_and(|t| t.contains("<title>321CUE</title>"))
+/// For asking what runs on this computer: never by way of a proxy set for the web, which would
+/// read the script.
+pub(crate) fn here() -> reqwest::Client {
+    reqwest::Client::builder().no_proxy().build().expect("http client")
+}
+
+/// Written anew at each start, in a folder only this person can read: by it the 321CUE already
+/// running is known from another person's, and from a program that took its port.
+fn key_file(port: u16) -> PathBuf {
+    data_dir().join(format!("running-{port}"))
+}
+fn new_key() -> String {
+    use std::hash::{BuildHasher, RandomState};
+    // Keyed by the system's random numbers.
+    (0..4).map(|k| format!("{:016x}", RandomState::new().hash_one(k))).collect()
+}
+fn answer_to(key: &str, ask: &str) -> String {
+    speech::hex(&<sha2::Sha256 as sha2::Digest>::digest(format!("{key} {ask}")))
+}
+
+/// Asks the 321CUE already running to come forward. None when what answers is not this person's 321CUE;
+/// false when it has no window.
+async fn come_forward(page: &str, port: u16) -> Option<bool> {
+    let ask = new_key();
+    let r = here().post(format!("{page}api/front?ask={ask}")).timeout(Duration::from_secs(10)).send().await.ok()?;
+    let window = r.status().is_success();
+    let said = r.text().await.ok()?;
+    // Read after the answer: the other may have started only now.
+    let key = std::fs::read_to_string(key_file(port)).ok()?;
+    (said == answer_to(&key, &ask)).then_some(window)
 }
 
 /// `window`: started from the Start menu or by a double click, so the page is shown in a window of its own.
@@ -216,23 +252,31 @@ async fn run(args: Args, window: Option<window::Handle>) -> anyhow::Result<()> {
     let page = format!("http://{addr}/");
     let listener = match tokio::net::TcpListener::bind(addr).await {
         Ok(l) => l,
-        Err(_) if alone && is_running(&page).await => {
-            desktop::let_front();
-            let front = reqwest::Client::new().post(format!("{page}api/front")).send().await;
-            // The first was started from a terminal, with no window: its page in the browser.
-            return if front.is_ok_and(|r| r.status().is_success()) { Ok(()) } else { Ok(desktop::browse(&page)?) };
+        Err(e) => {
+            if alone {
+                desktop::let_front();
+                match come_forward(&page, args.port).await {
+                    Some(true) => return Ok(()),
+                    // The first was started from a terminal, with no window: its page in the browser.
+                    Some(false) => return Ok(desktop::browse(&page)?),
+                    None => {}
+                }
+            }
+            return Err(anyhow::Error::new(e).context(format!("ポート {} は、ほかのソフトが使用しています", args.port)));
         }
-        Err(e) => return Err(anyhow::Error::new(e).context(format!("ポート {} は、ほかのソフトが使用しています", args.port))),
     };
     let data = data_dir();
+    own_folder(&data)?;
+    let key = new_key();
+    std::fs::write(key_file(args.port), &key)?;
     // Given on the command line, used this time only; else the settings page's choice.
     let personas = args.personas.clone().or_else(|| saved_dir(&data, "personas")).unwrap_or_else(|| data.join("personas"));
-    std::fs::create_dir_all(&personas)?;
+    own_folder(&personas)?;
     let script = match &args.script {
         Some(s) => std::path::absolute(s)?,
         None => {
             let r = std::path::absolute(args.root.clone().or_else(|| saved_dir(&data, "root")).unwrap_or_else(|| if alone { home().join("321CUE") } else { ".".into() }))?;
-            std::fs::create_dir_all(&r)?;
+            own_folder(&r)?;
             // Nothing written and nothing set yet: the very first start opens on the sample, with the
             // guide. No voice is made until it is asked for, as that begins a download of 2 GB.
             if !data.join("settings.json").exists() && library::list(&r).is_empty() && persona::Personas::new(personas.clone()).names().is_empty() {
@@ -272,7 +316,7 @@ async fn run(args: Args, window: Option<window::Handle>) -> anyhow::Result<()> {
     let script_shown = script.clone();
     let engine = set.start(script)?;
     let quit = Arc::new(tokio::sync::Notify::new());
-    let hub = Arc::new(Hub { cur: std::sync::RwLock::new(engine), port: args.port, set, acting, quit: quit.clone(), window: window.clone() });
+    let hub = Arc::new(Hub { cur: std::sync::RwLock::new(engine), port: args.port, set, acting, quit: quit.clone(), window: window.clone(), key });
     let app = Router::new()
         .route("/", get(index))
         .route("/app.js", get(app_js))
@@ -339,7 +383,7 @@ async fn run(args: Args, window: Option<window::Handle>) -> anyhow::Result<()> {
         .route("/api/search", get(search))
         .route("/takes/{*path}", get(take_file))
         .route("/api/acting", get(acting_candidates))
-        .nest("/personas", Router::new().fallback(persona_file))
+        .route("/personas/{*path}", get(persona_file))
         .layer(axum::middleware::from_fn(local_only))
         .with_state(hub.clone());
 
@@ -357,11 +401,16 @@ async fn run(args: Args, window: Option<window::Handle>) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// 321CUE was started a second time: the window of this first one comes forward.
-async fn front(State(h): State<App>) -> StatusCode {
-    let Some(w) = &h.window else { return StatusCode::NOT_FOUND };
+#[derive(Deserialize)]
+struct FrontQuery {
+    ask: String,
+}
+/// 321CUE was started a second time: the window of this first one comes forward. It says which 321CUE it is (see key_file).
+async fn front(State(h): State<App>, Query(q): Query<FrontQuery>) -> Response {
+    let proof = answer_to(&h.key, &q.ask);
+    let Some(w) = &h.window else { return (StatusCode::NOT_FOUND, proof).into_response() };
     w.ask(window::Ask::Front);
-    StatusCode::NO_CONTENT
+    proof.into_response()
 }
 
 async fn quit_app(State(h): State<App>) -> StatusCode {
@@ -1251,9 +1300,9 @@ async fn set_gap(State(h): State<App>, Json(b): Json<GapBody>) -> Response {
 /// Whether a request is this app's own: its Host is local (else a site whose name was pointed at
 /// 127.0.0.1 could read everything), and its Origin, sent by browsers, is that very host and port
 /// (else any open page could post here, another program's page on this computer too). What a browser
-/// says comes from another page is refused, but for a link followed to here. Agents and command
-/// lines send neither.
-fn from_here(headers: &axum::http::HeaderMap) -> bool {
+/// says comes from another page is refused, but for a link followed to the page itself. Agents and
+/// command lines send neither.
+fn from_here(headers: &axum::http::HeaderMap, page: bool) -> bool {
     let local = |a: &str| {
         let host = a.rsplit_once(':').filter(|(_, p)| p.bytes().all(|b| b.is_ascii_digit())).map_or(a, |(h, _)| h);
         ["127.0.0.1", "localhost", "[::1]"].iter().any(|l| host.eq_ignore_ascii_case(l))
@@ -1263,12 +1312,12 @@ fn from_here(headers: &axum::http::HeaderMap) -> bool {
     host.is_none_or(local)
         && said("origin").is_none_or(|o| o.strip_prefix("http://").is_some_and(|o| host.is_some_and(|h| o.eq_ignore_ascii_case(h))))
         && (matches!(said("sec-fetch-site"), None | Some("same-origin" | "none"))
-            || (said("sec-fetch-mode") == Some("navigate") && said("sec-fetch-dest") == Some("document")))
+            || (page && said("sec-fetch-mode") == Some("navigate") && said("sec-fetch-dest") == Some("document")))
 }
 
 async fn local_only(req: axum::extract::Request, next: axum::middleware::Next) -> Response {
     let page = req.uri().path() == "/";
-    let mut r = if from_here(req.headers()) { next.run(req).await } else { fail(StatusCode::FORBIDDEN, "origin") };
+    let mut r = if from_here(req.headers(), page) { next.run(req).await } else { fail(StatusCode::FORBIDDEN, "origin") };
     let h = r.headers_mut();
     for (k, v) in [("x-content-type-options", "nosniff"), ("cross-origin-resource-policy", "same-origin"), ("referrer-policy", "no-referrer")] {
         h.insert(k, axum::http::HeaderValue::from_static(v));
@@ -2013,11 +2062,21 @@ async fn open_script(State(h): State<App>, Json(b): Json<NameBody>) -> Response 
 /// A take, served as a file: the player can ask for a part of it (Range) and ask whether it changed
 /// (Last-Modified), so playing a take again does not read and send the whole file again.
 /// A persona's voice, candidate or picture, from the folder the personas are in now.
-async fn persona_file(State(h): State<App>, req: axum::extract::Request) -> Response {
-    match ServeDir::new(&h.set.personas().dir).try_call(req).await {
+/// Sounds and pictures only, and none that a link in the folder leads out to: that folder can be any.
+async fn persona_file(State(h): State<App>, Path(path): Path<String>, req: axum::extract::Request) -> Response {
+    let Some(file) = persona_path(&h.set.personas().dir, &path) else { return StatusCode::NOT_FOUND.into_response() };
+    match tower_http::services::ServeFile::new(file).try_call(req).await {
         Ok(r) => r.into_response(),
         Err(_) => StatusCode::NOT_FOUND.into_response(),
     }
+}
+fn persona_path(dir: &std::path::Path, path: &str) -> Option<PathBuf> {
+    let ext = path.rsplit_once('.')?.1.to_ascii_lowercase();
+    if !path.split('/').all(persona::plain_file) || !(ext == "wav" || persona::IMAGE_EXTS.contains(&ext.as_str())) {
+        return None;
+    }
+    let file = dir.join(path).canonicalize().ok()?;
+    (file.starts_with(dir.canonicalize().ok()?) && file.is_file()).then_some(file)
 }
 
 async fn take_file(State(h): State<App>, Path(path): Path<String>, req: axum::extract::Request) -> Response {
@@ -2097,7 +2156,7 @@ mod tests {
             if let Some(o) = origin {
                 h.insert(header::ORIGIN, o.parse().unwrap());
             }
-            from_here(&h)
+            from_here(&h, false)
         };
         assert!(ask("127.0.0.1:3210", None));
         assert!(ask("localhost:3210", Some("http://localhost:3210")));
@@ -2112,12 +2171,36 @@ mod tests {
         assert!(!ask("127.0.0.1:3210", Some("null")));
         let fetch = |site: &str, mode: &str, dest: &str| {
             let h = [("host", "127.0.0.1:3210"), ("sec-fetch-site", site), ("sec-fetch-mode", mode), ("sec-fetch-dest", dest)];
-            from_here(&h.into_iter().map(|(k, v)| (k.parse::<header::HeaderName>().unwrap(), v.parse().unwrap())).collect())
+            from_here(&h.into_iter().map(|(k, v)| (k.parse::<header::HeaderName>().unwrap(), v.parse().unwrap())).collect(), true)
         };
         assert!(fetch("same-origin", "cors", "empty") && fetch("none", "navigate", "document"));
         assert!(fetch("cross-site", "navigate", "document"), "a link to here");
         assert!(!fetch("cross-site", "no-cors", "image") && !fetch("same-site", "no-cors", "script"));
         assert!(!fetch("cross-site", "navigate", "iframe"));
+    }
+
+    /// The folder of the personas can be any the settings say: only sounds and pictures in it are shown.
+    #[test]
+    fn only_sounds_and_pictures_of_the_personas_folder_are_served() {
+        let dir = std::env::temp_dir().join(format!("321cue-served-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let own = dir.join("personas");
+        std::fs::create_dir_all(own.join("ニナ.candidates")).unwrap();
+        for f in ["ニナ.wav", "ニナ.json", "ニナ.candidates/12.wav", "絵.PNG", "名簿.xlsx", ".env", "../外.wav"] {
+            std::fs::write(own.join(f), "x").unwrap();
+        }
+        for f in ["ニナ.wav", "ニナ.candidates/12.wav", "絵.PNG"] {
+            assert!(persona_path(&own, f).is_some(), "{f}");
+        }
+        for f in ["ニナ.json", "名簿.xlsx", ".env", "../外.wav", "/etc/hostname", "無い.wav", r"..\外.wav", "", "ニナ.candidates/../ニナ.wav"] {
+            assert_eq!(persona_path(&own, f), None, "{f}");
+        }
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink(dir.join("外.wav"), own.join("道.wav")).unwrap();
+            assert_eq!(persona_path(&own, "道.wav"), None, "a link out of the folder");
+        }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// A change to how acting is said to the voice moves the keys: the sample's takes are then made anew.

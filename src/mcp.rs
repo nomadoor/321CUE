@@ -198,7 +198,7 @@ fn arg_line(args: &Value) -> Result<u64, String> {
 }
 
 async fn call(port: u16, name: &str, args: &Value) -> Result<Value, String> {
-    let api = Api { base: format!("http://127.0.0.1:{port}"), client: reqwest::Client::new() };
+    let api = Api { base: format!("http://127.0.0.1:{port}"), client: crate::here() };
     match name {
         "status" => Ok(status_of(&api.get("/api/state").await?)),
         "script_read" => api.get("/api/script").await,

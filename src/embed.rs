@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, RwLock};
 
 pub const REPO: &str = "cl-nagoya/ruri-v3-130m";
-/// The version downloaded, and its files with their SHA-256: another put in their place is not read.
+/// The version downloaded, and the SHA-256 each file is checked against as it comes.
 const REVISION: &str = "e3114c6ee10dbab8b4b235fbc6dcf9dd4d5ac1a6";
 const FILES: [(&str, &str); 3] = [
     ("config.json", "d1dd6fc1235582f38e4d6820d4ca5b4e8e7a118320a9e346dffec162c2793284"),

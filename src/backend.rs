@@ -181,10 +181,12 @@ pub enum Backend {
 
 impl Backend {
     pub fn irodori(url: &str, cmds: Option<ServerCommands>) -> Self {
-        let client = reqwest::Client::builder()
-            .timeout(Duration::from_secs(600))
-            .build()
-            .expect("http client");
+        let mut client = reqwest::Client::builder().timeout(Duration::from_secs(600));
+        // On this computer: not by way of a proxy set for the web, which would read the lines.
+        if ["127.0.0.1", "localhost", "[::1]"].iter().any(|h| url.contains(&format!("//{h}"))) {
+            client = client.no_proxy();
+        }
+        let client = client.build().expect("http client");
         let server = cmds.filter(|c| !c.models.is_empty() && !c.start.trim().is_empty()).map(|cmds| Server {
             cmds,
             lock: tokio::sync::Mutex::new(()),

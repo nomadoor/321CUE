@@ -96,7 +96,22 @@ pub struct Sidecar {
 
 /// Where two lists hold the same things in the same order: the longest such run of (place in a, place in b).
 pub fn meet<A, B>(a: &[A], b: &[B], eq: impl Fn(&A, &B) -> bool) -> Vec<(usize, usize)> {
+    // What is the same from the top and from the bottom needs no table: an edit is small, a script may not be.
+    let head = a.iter().zip(b).take_while(|(x, y)| eq(x, y)).count();
+    let (ra, rb) = (&a[head..], &b[head..]);
+    let tail = ra.iter().rev().zip(rb.iter().rev()).take_while(|(x, y)| eq(x, y)).count();
+    let mut same: Vec<_> = (0..head).map(|i| (i, i)).collect();
+    same.extend(meet_between(&ra[..ra.len() - tail], &rb[..rb.len() - tail], eq).into_iter().map(|(i, j)| (head + i, head + j)));
+    same.extend((0..tail).rev().map(|k| (a.len() - 1 - k, b.len() - 1 - k)));
+    same
+}
+
+fn meet_between<A, B>(a: &[A], b: &[B], eq: impl Fn(&A, &B) -> bool) -> Vec<(usize, usize)> {
     let (n, m) = (a.len(), b.len());
+    // shortcut: over 4000 lines rewritten at once into 4000 others, none is taken for the same (64 MB of table); a linear-space diff if that is ever met.
+    if n.saturating_mul(m) > 16_000_000 {
+        return Vec::new();
+    }
     // dp[i][j] = length of the longest run of a[i..] and b[j..]
     let mut dp = vec![vec![0u32; m + 1]; n + 1];
     for i in (0..n).rev() {
@@ -181,6 +196,19 @@ mod tests {
     }
     fn s(v: &[&str]) -> Vec<String> {
         v.iter().map(|x| x.to_string()).collect()
+    }
+
+    #[test]
+    fn a_long_script_is_compared_without_a_table_of_all_its_lines() {
+        let a: Vec<u32> = (0..200_000).collect();
+        let mut b = a.clone();
+        b[100_000] = 7;
+        b.insert(100_001, 8);
+        let same = meet(&a, &b, |x, y| x == y);
+        assert_eq!((same.len(), same[99_999], same[100_000]), (199_999, (99_999, 99_999), (100_001, 100_002)));
+        assert_eq!(meet(&[1, 1], &[1], |x, y| x == y), [(0, 0)]);
+        assert_eq!(meet(&[2, 1, 3], &[1, 3, 4, 3], |x, y| x == y), [(1, 0), (2, 3)]);
+        assert!(meet(&a, &a.iter().map(|x| x + 1_000_000).collect::<Vec<_>>(), |x, y| x == y).is_empty());
     }
 
     #[test]

@@ -812,7 +812,7 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
 /* In the words' own cell, so it is placed with no measuring: over the first letter, as a range's name. */
 .row > .handle, .row > .who, .row > .text, .row > .side { grid-row: 1; }
 /* None yet: a faint hint over the head of the words of the line being typed, taking no room. */
-/* Round buttons with Tabler icons, as Panorama Studio's; the timeline's bar makes them larger below. */
+/* Round buttons with Tabler icons; the timeline's bar makes them larger below. */
 .tl-head { gap: 2px; }
 .tb { width: 32px; height: 32px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; color: var(--fg2); background: none; transition: background 120ms; }
 .tb:hover { background: var(--fill); color: var(--fg); }
@@ -826,7 +826,7 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
 .tl-head .now { font-size: 14px; }
 .tl-head .tl-time .dim { font-size: 12px; }
 .tl-sep { height: 18px; }
-/* Zoom: a line with a knob between the two magnifiers, as Panorama Studio's sliders. */
+/* Zoom: a line with a knob between the two magnifiers. */
 /* As wide as its button, right over it, no ring. The strip below lets the hand cross to it. */
 .menu.vol { display: flex; flex-direction: column; align-items: center; width: 44px; min-width: 0; padding: 10px 0 6px; border-radius: 12px; }
 .menu.vol { transition: opacity 180ms ease-out; }
@@ -1009,7 +1009,7 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; } }
 
-/* Popovers come in with a short fade, as Panorama Studio's do; they go at once. */
+/* Popovers come in with a short fade; they go at once. */
 @keyframes popIn { from { opacity: 0; } to { opacity: 1; } }
 #pop:not([hidden]), #rowbar:not([hidden]), .menu, .submenu { animation: popIn 120ms ease-out; }
 #notice:not([hidden]) { animation: fadeIn 140ms ease-out; }
