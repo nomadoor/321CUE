@@ -929,6 +929,8 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
 .p-tune { grid-area: tune; margin-top: 40px; }
 #p-params { display: grid; row-gap: 14px; }
 .param { display: grid; grid-template-columns: 1fr auto 24px; align-items: center; column-gap: 2px; }
+/* The guide's box stands there while it leads to a first voice. */
+body:has(#guide:not([hidden])) .p-tune { display: none; }
 .param > span:first-child { color: var(--sub); }
 .param .fld { height: 24px; padding: 0 6px; font-weight: 500; }
 .param .tb { margin-right: -11px; }

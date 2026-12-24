@@ -1183,6 +1183,8 @@ struct TrialBody {
     /// Read in this candidate's voice; none for the persona's own.
     seed: Option<u64>,
     #[serde(default)]
+    /// The adjustments tried on the page; none for the persona's own.
+    params: Option<serde_json::Value>,
     direction: String,
     text: String,
 }
@@ -1191,6 +1193,7 @@ struct TrialBody {
 struct TrialsBody {
     seed: Option<u64>,
     /// (direction, words) of each trial line.
+    params: Option<serde_json::Value>,
     lines: Vec<(String, String)>,
 }
 
@@ -1198,7 +1201,7 @@ struct TrialsBody {
 async fn persona_trials(State(h): State<App>, Path(name): Path<String>, Json(b): Json<TrialsBody>) -> Response {
     let e = h.cur();
     if let Err(r) = check_name(&name) { return r; }
-    let have: Vec<Option<String>> = b.lines.iter().map(|(d, t)| e.trial_made(&name, b.seed, d, t)).collect();
+    let have: Vec<Option<String>> = b.lines.iter().map(|(d, t)| e.trial_made(&name, b.seed, b.params.clone(), d, t)).collect();
     Json(serde_json::json!({ "have": have })).into_response()
 }
 
@@ -1207,7 +1210,7 @@ async fn persona_trial(State(h): State<App>, Path(name): Path<String>, Json(b): 
     let e = h.cur();
     if let Err(r) = check_name(&name) { return r; }
     // Goes on though the page that asked is closed: left halfway, it would hold the queue for good.
-    match tokio::spawn(async move { e.trial(&name, b.seed, &b.direction, &b.text).await }).await.unwrap_or_else(|e| Err(e.to_string())) {
+    match tokio::spawn(async move { e.trial(&name, b.seed, b.params, &b.direction, &b.text).await }).await.unwrap_or_else(|e| Err(e.to_string())) {
         Ok(url) => Json(serde_json::json!({ "url": url })).into_response(),
         Err(why) => fail(StatusCode::SERVICE_UNAVAILABLE, why),
     }
@@ -1217,11 +1220,13 @@ async fn persona_trial(State(h): State<App>, Path(name): Path<String>, Json(b): 
 struct FixBody {
     seed: u64,
 }
+    /// The adjustments tried with it, to go with it: as a persona's are changed.
+    params: Option<serde_json::Value>,
 
 async fn persona_fix(State(h): State<App>, Path(name): Path<String>, Json(b): Json<FixBody>) -> Response {
     let e = h.cur();
     if let Err(r) = check_name(&name) { return r; }
-    match e.personas.fix(&name, b.seed) {
+    match e.personas.fix(&name, b.seed).and_then(|()| e.personas.update(&name, None, None, None, b.params, None)) {
         Ok(()) => { e.personas_changed(); StatusCode::NO_CONTENT.into_response() }
         Err(err) => fail(StatusCode::BAD_REQUEST, format!("{err:#}")),
     }

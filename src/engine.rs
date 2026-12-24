@@ -946,7 +946,8 @@ impl Engine {
     /// The request of a trial line, and where what it made is kept and heard. It is kept beside
     /// the persona (`<名前>.trial/<key>.wav`, the key of everything that decides how it sounds), so
     /// what a candidate (`seed`) has read stays read once it is made the voice.
-    fn trial_file(&self, name: &str, seed: Option<u64>, direction: &str, text: &str) -> Result<(Request, PathBuf, String), String> {
+    /// `params`: tried on the page, in place of the persona's own.
+    fn trial_file(&self, name: &str, seed: Option<u64>, params: Option<Value>, direction: &str, text: &str) -> Result<(Request, PathBuf, String), String> {
         let text = text.trim();
         if text.is_empty() {
             return Err("読み上げる文がありません".into());
@@ -958,7 +959,7 @@ impl Engine {
             Some(s) => Some(self.personas.candidate_voice(name, s).ok_or("候補が見つかりません")?),
             None => None,
         };
-        let (req, blocked) = {
+        let (mut req, blocked) = {
             let mut g = self.inner.lock().unwrap();
             self.request_in(&mut g, &line, voice)?
         };
@@ -971,14 +972,14 @@ impl Engine {
     }
 
     /// The address of a trial line already made, if it is.
-    pub fn trial_made(&self, name: &str, seed: Option<u64>, direction: &str, text: &str) -> Option<String> {
-        let (_, path, url) = self.trial_file(name, seed, direction, text).ok()?;
+    pub fn trial_made(&self, name: &str, seed: Option<u64>, params: Option<Value>, direction: &str, text: &str) -> Option<String> {
+        let (_, path, url) = self.trial_file(name, seed, params, direction, text).ok()?;
         path.is_file().then_some(url)
     }
 
     /// A trial line, made the first time it is asked for. Returns its address.
-    pub async fn trial(&self, name: &str, seed: Option<u64>, direction: &str, text: &str) -> Result<String, String> {
-        let (req, path, url) = self.trial_file(name, seed, direction, text)?;
+    pub async fn trial(&self, name: &str, seed: Option<u64>, params: Option<Value>, direction: &str, text: &str) -> Result<String, String> {
+        let (req, path, url) = self.trial_file(name, seed, params, direction, text)?;
         if path.is_file() {
             return Ok(url);
         }
@@ -1002,6 +1003,9 @@ impl Engine {
         match model_for(g.health.as_ref(), &g.failed, name, chosen.as_deref())? {
             (m, None) => Ok(m),
             (_, Some(why)) => Err(why),
+        if let Some(p) = params.filter(Value::is_object) {
+            req.params = p;
+        }
         }
     }
 
