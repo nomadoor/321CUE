@@ -6,13 +6,10 @@
 <title>321CUE</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23111'/%3E%3Ctext x='32' y='40' font-family='sans-serif' font-weight='700' font-size='24' fill='%23fff' text-anchor='middle'%3E321%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="/style.css">
-<script>
-// The theme chosen is put on before the page is drawn, so a dark page never shows white first.
-(function () { var t = localStorage.getItem("cue.theme"); document.documentElement.dataset.theme = t === "light" || t === "dark" ? t : matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"; })();
-</script>
+<script src="/theme.js"></script>
 </head>
 <body class="loading">
-<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<svg id="icons" width="0" height="0" aria-hidden="true">
   <defs>
     <symbol id="i-panel" viewBox="0 0 24 24" stroke-width="1.75"><path d="M4 6a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2z"/><path d="M9 4l0 16"/></symbol>
     <symbol id="i-search" viewBox="0 0 24 24" stroke-width="1.75"><path d="M3 10a7 7 0 1 0 14 0a7 7 0 1 0 -14 0"/><path d="M21 21l-6 -6"/></symbol>
