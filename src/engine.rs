@@ -496,18 +496,18 @@ impl Engine {
         let _ = self.save_sidecar(g);
     }
 
+    /// The present key of a dialogue line.
+    fn key_at(&self, g: &mut Inner, dialogue: usize) -> Option<String> {
+        let line = script::parse(&g.text).into_iter().filter(|l| l.kind == Kind::Dialogue).nth(dialogue)?;
+        self.request_for(g, &line, dialogue).ok().map(|(req, _)| Self::key_of(&req))
+    }
+
     pub fn adopt(&self, dialogue: usize, take: Option<String>) -> Result<()> {
         {
             let mut g = self.inner.lock().unwrap();
             // The line's present key: a take adopted under other conditions is kept as 旧
             // when another is chosen, so the line can go back to it.
-            let text = g.text.clone();
-            let key = script::parse(&text)
-                .into_iter()
-                .filter(|l| l.kind == Kind::Dialogue)
-                .nth(dialogue)
-                .and_then(|l| self.request_for(&mut g, &l).ok())
-                .map(|(req, _)| Self::key_of(&req));
+            let key = self.key_at(&mut g, dialogue);
             let e = g.sidecar.get_mut(dialogue).context("no such line")?;
             // A line put in above meanwhile makes the number another line's: its takes are not this one's.
             if let (Some(t), Some(key)) = (&take, &key) {
@@ -627,6 +627,32 @@ impl Engine {
         Ok(())
     }
 
+    /// How fast a line is spoken, times its persona's usual. The voice is made again for that line
+    /// alone; the take it had is kept as 旧, and is the line's again when the speed is put back.
+    pub fn set_line_speed(&self, dialogue: usize, speed: Option<f64>) -> Result<()> {
+        {
+            let mut g = self.inner.lock().unwrap();
+            // As far as its persona's own speed leaves room for.
+            let speaker = script::parse(&g.text).into_iter().filter(|l| l.kind == Kind::Dialogue).nth(dialogue).and_then(|l| l.speaker);
+            let usual = speaker.and_then(|n| self.personas.view(&n).params["speed"].as_f64()).filter(|x| *x > 0.0).unwrap_or(1.0);
+            let (min, max) = backend::SPEED;
+            g.sidecar.get_mut(dialogue).context("no such line")?.speed =
+                speed.filter(|x| *x != 1.0).map(|x| (x.clamp(min / usual, max / usual) * 100.0).round() / 100.0).filter(|x| *x != 1.0);
+            if let Some(key) = self.key_at(&mut g, dialogue) {
+                let e = &mut g.sidecar[dialogue];
+                let mine = |t: &Option<String>| t.as_ref().is_some_and(|t| t.starts_with(&format!("{key}/")));
+                if mine(&e.old) && !mine(&e.take) {
+                    std::mem::swap(&mut e.take, &mut e.old);
+                } else if e.take.is_some() && !mine(&e.take) {
+                    e.old = e.take.take();
+                }
+            }
+            self.save_sidecar(&g)?;
+        }
+        self.reconcile();
+        Ok(())
+    }
+
     /// The timeline put back as it was (undo): the sounds and lanes whole, and each line's entry
     /// where the line is the same as it was.
     pub fn set_timeline(&self, t: sidecar::Timeline) -> Result<()> {
@@ -638,7 +664,8 @@ impl Engine {
             g.lanes = t.lanes;
             self.save_sidecar(&g)?;
         }
-        self.notify();
+        // A speed put back asks for other takes.
+        self.reconcile();
         Ok(())
     }
 
@@ -701,7 +728,7 @@ impl Engine {
             let text = g.text.clone();
             let unsure = script::parse(&text)
                 .iter()
-                .filter(|l| l.kind == Kind::Dialogue && self.request_for(&mut g, l).is_err_and(|why| !why.is_empty()))
+                .filter(|l| l.kind == Kind::Dialogue && self.request_at(&mut g, l, None).is_err_and(|why| !why.is_empty()))
                 .map(|l| script::segments(&l.body).iter().map(|s| s.spoken().trim().to_string()).filter(|s| !s.is_empty()).collect())
                 .collect();
             (g.sidecar.iter().flat_map(|e| [e.take.clone(), e.old.clone()]).flatten().collect(), g.wanted.clone(), unsure)
@@ -785,11 +812,11 @@ impl Engine {
             g.failed.clear();
             let text = g.text.clone();
             let mut keys = Vec::new();
-            for line in script::parse(&text).iter().filter(|l| l.kind == Kind::Dialogue) {
+            for (d, line) in script::parse(&text).iter().filter(|l| l.kind == Kind::Dialogue).enumerate() {
                 if raw.is_some_and(|r| r != line.raw) {
                     continue;
                 }
-                if let Ok((req, _)) = self.request_for(&mut g, line) {
+                if let Ok((req, _)) = self.request_for(&mut g, line, d) {
                     keys.push(Self::key_of(&req));
                 }
             }
@@ -904,8 +931,19 @@ impl Engine {
 
     /// What a line sends, and why it cannot be sent now, if so. A line that cannot be sent
     /// for its model still has a key, so its takes stay shown.
-    fn request_for(&self, g: &mut Inner, line: &script::Line) -> Result<(Request, Option<String>), String> {
-        self.request_in(g, line, None)
+    fn request_for(&self, g: &mut Inner, line: &script::Line, dialogue: usize) -> Result<(Request, Option<String>), String> {
+        let speed = g.sidecar.get(dialogue).and_then(|e| e.speed);
+        self.request_at(g, line, speed)
+    }
+
+    fn request_at(&self, g: &mut Inner, line: &script::Line, speed: Option<f64>) -> Result<(Request, Option<String>), String> {
+        let (mut req, why) = self.request_in(g, line, None)?;
+        if let (Some(x), Some(p)) = (speed, req.params.as_object_mut()) {
+            let usual = p.get("speed").and_then(Value::as_f64).unwrap_or(1.0);
+            let (min, max) = backend::SPEED;
+            p.insert("speed".into(), json!(((usual * x).clamp(min, max) * 100.0).round() / 100.0));
+        }
+        Ok((req, why))
     }
 
     fn request_in(&self, g: &mut Inner, line: &script::Line, voice: Option<(PathBuf, Option<String>)>) -> Result<(Request, Option<String>), String> {
@@ -926,13 +964,15 @@ impl Engine {
     pub fn pending_in(&self, script: &Path) -> Option<usize> {
         let text = read_script(script).ok()?;
         let takes = script.with_extension("takes");
+        let side = std::fs::read(script.with_extension("json")).ok().and_then(|b| serde_json::from_slice::<Sidecar>(&b).ok()).unwrap_or_default().sane();
+        let side = sidecar::carry(&side.lines, &dialogue_raws(&text));
         let mut g = self.inner.lock().unwrap();
         let mut n = 0;
-        for line in script::parse(&text).iter().filter(|l| l.kind == Kind::Dialogue) {
+        for (d, line) in script::parse(&text).iter().filter(|l| l.kind == Kind::Dialogue).enumerate() {
             if script::written_words(&line.body).is_empty() {
                 continue;
             }
-            let Ok((req, _)) = self.request_for(&mut g, line) else { n += 1; continue };
+            let Ok((req, _)) = self.request_at(&mut g, line, side.get(d).and_then(|e| e.speed)) else { n += 1; continue };
             let made = std::fs::read_dir(takes.join(Self::key_of(&req)))
                 .map(|rd| rd.flatten().any(|f| f.file_name().to_string_lossy().ends_with(".wav")))
                 .unwrap_or(false);
@@ -963,6 +1003,9 @@ impl Engine {
             let mut g = self.inner.lock().unwrap();
             self.request_in(&mut g, &line, voice)?
         };
+        if let Some(p) = params.filter(Value::is_object) {
+            req.params = p;
+        }
         if let Some(why) = blocked {
             return Err(why);
         }
@@ -1003,9 +1046,6 @@ impl Engine {
         match model_for(g.health.as_ref(), &g.failed, name, chosen.as_deref())? {
             (m, None) => Ok(m),
             (_, Some(why)) => Err(why),
-        if let Some(p) = params.filter(Value::is_object) {
-            req.params = p;
-        }
         }
     }
 
@@ -1065,8 +1105,8 @@ impl Engine {
             let mut blocked = HashSet::new();
             let mut fresh: Vec<Job> = Vec::new();
             g.errors.clear();
-            for (pos, line) in lines.iter().enumerate().filter(|(_, l)| l.kind == Kind::Dialogue) {
-                let (req, why) = match self.request_for(&mut g, line) {
+            for (d, (pos, line)) in lines.iter().enumerate().filter(|(_, l)| l.kind == Kind::Dialogue).enumerate() {
+                let (req, why) = match self.request_for(&mut g, line, d) {
                     Ok(r) => r,
                     Err(msg) => {
                         if !msg.is_empty() {
@@ -1563,7 +1603,7 @@ impl Engine {
                 view.at = g.sidecar.get(d).and_then(|e| e.at);
                 d += 1;
                 view.sent = compose(&self.cfg.acting, &line).ok();
-                if let Ok((req, why)) = self.request_for(&mut g, &line) {
+                if let Ok((req, why)) = self.request_for(&mut g, &line, d - 1) {
                     if why.is_some() {
                         held.insert(lines.len());
                     }
@@ -2264,6 +2304,33 @@ mod model_tests {
             assert!(e.state().lines[0].key.is_none(), "{r}");
             assert_eq!(e.personas.view("A").voice_url, None);
         }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn a_line_spoken_faster_is_made_again_alone_and_finds_its_take_again() {
+        let (dir, e) = setup("speed", 1);
+        std::fs::write(dir.join("personas/A.json"), r#"{"params":{"speed":1.2}}"#).unwrap();
+        e.refresh_health().await;
+        let keys = || e.state().lines.iter().map(|l| l.key.clone().unwrap()).collect::<Vec<_>>();
+        let sent = || { let mut g = e.inner.lock().unwrap(); e.request_for(&mut g, &script::parse("@A こんにちは")[0], 0).unwrap().0.params };
+        let was = keys();
+        let take = Some(format!("{}/1", was[0]));
+        e.adopt(0, take.clone()).unwrap();
+        let undo = e.state().timeline;
+        e.set_line_speed(0, Some(1.05)).unwrap();
+        let now = keys();
+        assert!(now[0] != was[0] && now[1..] == was[1..], "that line alone");
+        assert_eq!(sent(), json!({ "speed": 1.26 }), "times the persona's own");
+        let line = || e.state().timeline.lines[0].clone();
+        assert_eq!((line().take, line().old), (None, take.clone()));
+        e.set_line_speed(0, Some(1.0)).unwrap();
+        assert_eq!((keys(), line().take, line().speed), (was.clone(), take.clone(), None));
+        e.set_line_speed(0, Some(9.0)).unwrap();
+        assert_eq!(line().speed, Some((backend::SPEED.1 / 1.2 * 100.0).round() / 100.0), "no faster than a model goes");
+        assert!(sent()["speed"].as_f64().unwrap() <= backend::SPEED.1);
+        e.set_timeline(undo).unwrap();
+        assert_eq!((keys(), line().take), (was, take));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

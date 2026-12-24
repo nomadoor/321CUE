@@ -383,6 +383,7 @@ async fn run(args: Args, window: Option<window::Handle>) -> anyhow::Result<bool>
         .route("/api/sounds/{id}", axum::routing::patch(patch_sound).delete(delete_sound))
         .route("/api/lane", post(set_lane))
         .route("/api/linegain", post(set_line_gain))
+        .route("/api/linespeed", post(set_line_speed))
         .route("/api/timeline", put(set_timeline))
         .route("/media", get(media_file))
         .route("/api/video", post(put_video).delete(drop_video))
@@ -1182,9 +1183,9 @@ async fn persona_clear(State(h): State<App>, Path(name): Path<String>) -> Respon
 struct TrialBody {
     /// Read in this candidate's voice; none for the persona's own.
     seed: Option<u64>,
-    #[serde(default)]
     /// The adjustments tried on the page; none for the persona's own.
     params: Option<serde_json::Value>,
+    #[serde(default)]
     direction: String,
     text: String,
 }
@@ -1192,8 +1193,8 @@ struct TrialBody {
 #[derive(Deserialize)]
 struct TrialsBody {
     seed: Option<u64>,
-    /// (direction, words) of each trial line.
     params: Option<serde_json::Value>,
+    /// (direction, words) of each trial line.
     lines: Vec<(String, String)>,
 }
 
@@ -1219,9 +1220,9 @@ async fn persona_trial(State(h): State<App>, Path(name): Path<String>, Json(b): 
 #[derive(Deserialize)]
 struct FixBody {
     seed: u64,
-}
     /// The adjustments tried with it, to go with it: as a persona's are changed.
     params: Option<serde_json::Value>,
+}
 
 async fn persona_fix(State(h): State<App>, Path(name): Path<String>, Json(b): Json<FixBody>) -> Response {
     let e = h.cur();
@@ -1599,6 +1600,19 @@ struct LineGainBody {
 
 async fn set_line_gain(State(h): State<App>, Json(b): Json<LineGainBody>) -> Response {
     match h.cur().set_line_gain(b.dialogue, b.gain) {
+        Ok(()) => StatusCode::NO_CONTENT.into_response(),
+        Err(err) => fail(StatusCode::BAD_REQUEST, format!("{err:#}")),
+    }
+}
+
+#[derive(Deserialize)]
+struct LineSpeedBody {
+    dialogue: usize,
+    speed: Option<f64>,
+}
+
+async fn set_line_speed(State(h): State<App>, Json(b): Json<LineSpeedBody>) -> Response {
+    match h.cur().set_line_speed(b.dialogue, b.speed) {
         Ok(()) => StatusCode::NO_CONTENT.into_response(),
         Err(err) => fail(StatusCode::BAD_REQUEST, format!("{err:#}")),
     }
