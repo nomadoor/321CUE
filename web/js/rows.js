@@ -763,7 +763,8 @@ function paintMarks() {
   thumb.hidden = total <= editor.clientHeight;
   thumb.style.top = `${(editor.scrollTop / total) * h}px`;
   thumb.style.height = `${Math.min(1, editor.clientHeight / total) * h}px`;
-  const near = [];
+  // Put in all at once at the end: one put in between makes the page be laid out again for each line.
+  const near = [], marks = [];
   rows.forEach((row, i) => {
     const ls = lineState(i);
     if (!ls || !ls.key) return;
@@ -777,10 +778,11 @@ function paintMarks() {
     const m = el("i", busy ? "busy" : "");
     m.style.top = `${(row.el.offsetTop / total) * h}px`;
     m.style.height = `${Math.max(3, (row.el.offsetHeight / total) * h)}px`;
-    bar.appendChild(m);
+    marks.push(m);
   });
   readAhead(near);
 }
+  bar.append(...marks);
 // A press on a row beside its words (between its columns): the caret goes into the words at the
 // nearest place to the hand, not where the browser would put it (the head of the line).
 editor.addEventListener("mousedown", e => {
