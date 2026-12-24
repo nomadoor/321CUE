@@ -39,6 +39,7 @@ main { position: relative; max-width: 1080px; margin: 0 auto; padding: 0 24px 14
 header { padding: 72px 0 0; }
 h1, h2, .lead { text-wrap: balance; word-break: auto-phrase; }
 h1 { margin: 0 0 10px; font-size: 52px; line-height: 1.1; font-weight: 600; letter-spacing: -.035em; color: var(--head); }
+h1 svg { display: block; width: 191px; height: 40px; margin: 8px 0 9px; fill: currentColor; }
 .text .lead { margin-bottom: 20px; font-size: 19px; line-height: 1.6; font-weight: 700; color: var(--head); }
 section { margin-top: 112px; }
 header + section { margin-top: 80px; }
