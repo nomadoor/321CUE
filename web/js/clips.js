@@ -20,7 +20,6 @@ function laneLevel(key) {
   const l = laneOf(key);
   return l.mute || (solo && !l.solo) ? 0 : dbf(l.gain);
 }
-const lineSpeedOf = it => (it.dialogue != null && TL().lines[it.dialogue] && TL().lines[it.dialogue].speed) || 1;
 const lineGainOf = it => (it.dialogue != null && TL().lines[it.dialogue] && TL().lines[it.dialogue].gain) || 0;
 const mediaUrl = f => `/media?f=${encodeURIComponent(f)}`;
 // Chosen on the timeline: "l<row's id>" for a line (it keeps it wherever the line goes), "s<id>" for a sound.
@@ -337,10 +336,6 @@ function paintSelTools() {
   const gains = [...lines.map(lineGainOf), ...sounds.map(s => s.gain || 0)];
   // Only when it changes: a level may be being typed in it.
   redrawn($("tl-vol"), [lines.map(x => [x.key, x.dialogue]), sounds.map(s => s.id), gains], () => levelSeat(lines, sounds, gains));
-  // Only where a model takes a speed at all, as slow and as fast as it goes.
-  const h = state && state.health, d = h && [h, ...Object.values(h.by_model || {})].flatMap(m => m.params || []).find(d => d.key === "speed");
-  const speeds = lines.map(lineSpeedOf);
-  redrawn($("tl-speed"), [lines.map(x => [x.key, x.dialogue]), speeds, d], () => d ? speedSeat(lines, speeds, d) : []);
 }
 function levelSeat(lines, sounds, gains) {
   const none = !gains.length;
@@ -359,20 +354,6 @@ function levelSeat(lines, sounds, gains) {
   // Back to 0dB as a lane's level is: a double-click on the figure, not a button of its own.
   f.addEventListener("dblclick", e => { e.stopPropagation(); if (!none && gains.some(g => Math.abs(g) > 1e-6)) commit(0); });
   return [icon("vol"), f];
-}
-// Beside the level: how fast the chosen lines are spoken, times what is usual for their personas.
-function speedSeat(lines, speeds, { min, max }) {
-  const none = !speeds.length, same = speeds.every(x => x === speeds[0]);
-  const of = lines.map(rowOf).filter(Boolean);
-  $("tl-speed").classList.toggle("idle", none);
-  const commit = v => tlEdit(async number => {
-    for (const row of of) await api("POST", "/api/linespeed", { dialogue: number(row), speed: v });
-  });
-  const f = numField({ k: "speed", value: none || !same ? 1 : speeds[0], min, max, step: 0.01, dec: 2, unit: T`倍`, off: none }, () => {}, commit);
-  if (!none && !same) f.querySelector(".fld-v").textContent = "—";
-  f.dataset.tip = none ? T`話す速さ · セリフを選ぶと使えます` : T`選択中のセリフの話す速さ · 左右にドラッグで変更（Shift で微調整）、クリックで入力、ダブルクリックで 1.00倍`;
-  f.addEventListener("dblclick", e => { e.stopPropagation(); if (speeds.some(x => x !== 1)) commit(1); });
-  return [icon("speed"), f];
 }
 $("tl-pin").onclick = () => { if (!$("tl-pin").hasAttribute("aria-disabled")) togglePin(); };
 $("tl-trash").onclick = () => removeChosen();

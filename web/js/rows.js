@@ -471,15 +471,18 @@ function paintLineActing(row, p) {
   }
   // The whole height of the line answers the hand; what is drawn sits by the words, inside it.
   // Actings put together stand one under another, each pressed on its own.
-  lab.classList.toggle("none", !p.acting);
+  const spd = speedOf(row);
+  lab.classList.toggle("none", !p.acting && spd === 1);
   lab.textContent = "";
-  if (!p.acting) { lab.appendChild(el("span", "in", T`＋演技`)); lab.title = ""; lab.classList.remove("err"); return; }
+  if (!p.acting && spd === 1) { lab.appendChild(el("span", "in", T`＋演技`)); lab.title = ""; lab.classList.remove("err"); return; }
   const conv = state && state.acting && state.acting.acting;
-  const known = !!conv && (conv[p.acting] || actingKnown(p.acting));
-  lab.appendChild(el("span", "in")).appendChild(actingName(p.acting));
+  const known = !p.acting || !!conv && (conv[p.acting] || actingKnown(p.acting));
+  const to = lab.appendChild(el("span", "in"));
+  if (p.acting) to.appendChild(actingName(p.acting));
+  if (spd !== 1) to.appendChild(el("span", "spd", T`${spd}倍`));
   lab.classList.toggle("err", !!conv && !known);
   // Cut short when long: the whole is told to the hand on it.
-  lab.title = conv && !known ? T`演技タグに変換できません` : p.acting;
+  lab.title = conv && !known ? T`演技タグに変換できません` : p.acting || "";
 }
 // An acting as written, put together or not (得意げに、早口で): one name, its dot the first one's colour.
 function actingName(acting) {
@@ -502,6 +505,36 @@ function setLineActing(row, label) {
   dropPick();
   save();
 }
+// How fast a line is spoken, times what is usual for its persona. Kept on the row for the moment its
+// words are new and nothing is known of them yet.
+function speedOf(row) {
+  const ls = lineState(rows.indexOf(row));
+  if (ls && ls.dialogue != null) row.speed = (TL().lines[ls.dialogue] || {}).speed || 1;
+  return row.speed || 1;
+}
+// Set in the same window as the acting, for both are how the line is spoken: its voice is made again.
+function speedRow(row) {
+  const h = state && state.health, d = h && [h, ...Object.values(h.by_model || {})].flatMap(m => m.params || []).find(d => d.key === "speed");
+  if (!d) return null;   // no model at hand takes one
+  const p = persona(parseRaw(readRow(row)).speaker), usual = (p && p.speed) || 1;
+  // As far as the persona's own speed leaves room for, on the same steps.
+  const min = Math.ceil(d.min / usual / d.step - 1e-6) * d.step, max = Math.floor(d.max / usual / d.step + 1e-6) * d.step;
+  const r = el("div", "pk-set"), s = el("input", "range"), v = el("span");
+  Object.assign(s, { type: "range", min, max, step: d.step, value: speedOf(row) });
+  s.setAttribute("aria-label", told(d.label));
+  const now = () => Math.round(s.value * 100) / 100;
+  const show = () => { v.textContent = T`${now()}倍`; s.style.setProperty("--at", `${100 * (s.value - min) / (max - min)}%`); };
+  s.oninput = show;
+  s.onchange = () => {
+    const x = now(), i = rows.indexOf(row);
+    // Among chosen lines, every spoken one of them gets it.
+    const of = [i, ...pickedBesides(i)].map(j => rows[j]).filter(r => parseRaw(r.raw).kind === "dialogue");
+    tlEdit(async number => { for (const r of of) await api("POST", "/api/linespeed", { dialogue: number(r), speed: x }); });
+  };
+  r.append(el("span", "", told(d.label)), s, v);
+  show();
+  return r;
+}
 // The window for a line's own acting, under the place it was asked from.
 // typing: asked while typing the line, which is typed on at its head after the window closes.
 function lineActingPicker(row, r, typing, head, from) {
@@ -521,7 +554,7 @@ function lineActingPicker(row, r, typing, head, from) {
   const many = pickedBesides(rows.indexOf(row)).length > 0;
   const done = label => { closeSelbar(true); setLineActing(row, label); if (!many) after(); };
   candidatePicker(selbar, "acting", T`この行全体の演技`, c => done(c.label), cur ? () => done(null) : null, cur,
-    { onFree: q => done(q), onCancel: () => { closeSelbar(true); after(); }, onBack: () => { closeSelbar(true); after(); } });
+    { foot: speedRow(row), onFree: q => done(q), onCancel: () => { closeSelbar(true); after(); }, onBack: () => { closeSelbar(true); after(); } });
 }
 function openLineActing(row, lab, byKey) {
   const typing = row.el.classList.contains("focus");

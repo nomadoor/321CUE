@@ -446,7 +446,7 @@ function paintParams(p, params, none) {
   for (const r of box.children) if (r.show && !r.querySelector(".dragging, .editing, :active")) r.show(paramsOf(p));
 }
 function paramRow(name, d) {
-  const r = el("div", "param"), s = el("input");
+  const r = el("div", "param"), s = el("input", "range");
   const dec = d.step < 1 ? String(d.step).split(".")[1].length : 0;
   const put = async x => {
     if (x === d.default) x = null;   // the same as never set: the voices made so are found again

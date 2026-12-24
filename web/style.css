@@ -298,6 +298,10 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
 .row > .lineact { grid-column: 3; align-self: stretch; padding-top: 15px; cursor: pointer; user-select: none; min-width: 0; }
 .row > .lineact > .in { display: block; height: 22px; line-height: 22px; margin-right: 8px; padding: 0 6px; border-radius: 6px; font-size: 12px; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: background-color 120ms, color 120ms; }
 .acw::before { content: ""; display: inline-block; width: 6px; height: 6px; margin: 0 7px 1px 0; border-radius: 50%; vertical-align: middle; background: var(--acdot); }
+/* A long name is cut, not the speed after it. */
+.row > .lineact > .in:has(.spd) { display: flex; gap: 6px; }
+.in > .acw { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.in > .spd { flex-shrink: 0; }
 .row > .lineact > .in:hover { background: var(--seg); color: var(--fg); }
 .row > .lineact.none { opacity: 0; transition: opacity 120ms; }
 .row > .lineact.none > .in { color: var(--faint); }
@@ -519,6 +523,10 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
 .pk-item.hot { background: var(--fill); }
 .pk-item.cur { font-weight: 700; }
 .pk-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+/* Under the list: what else a line is spoken with, one row each. */
+.pk-set { display: flex; align-items: center; gap: 12px; height: 32px; margin: 4px 14px 0; font-size: 12px; color: var(--sub); --pc: var(--sub); --pf: var(--fg); --page: var(--raise); }
+.pk-set > input { flex: 1; min-width: 0; }
+.pk-set > span:last-child { min-width: 38px; text-align: right; color: var(--fg); font-weight: 500; }
 .pk-empty { grid-column: 1 / -1; padding: 12px 6px; color: var(--faint); }
 .pk-sw { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
 .pk-mark { width: 20px; text-align: center; font-size: 11px; color: var(--faint); flex-shrink: 0; }
@@ -599,7 +607,6 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
 #tl-pin.on { color: var(--red); }
 #tl-pin.on .ic { transform: none; }
 .tl-vol { display: inline-flex; align-items: center; gap: 4px; height: 32px; padding-left: 7px; flex-shrink: 0; }
-.tl-vol + .tl-vol { margin-left: 8px; }
 .tl-vol .fld { height: 28px; }
 .tl-vol .fld-v { color: var(--fg); }
 .tl-vol.idle { color: var(--dim); pointer-events: none; }
@@ -609,8 +616,7 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
 .tl-note .k { color: var(--faint); margin-right: 8px; }
 .tl-note code { font-family: ui-monospace, "SFMono-Regular", Menlo, monospace; font-size: 11px; }
 .tl-zoom { display: flex; align-items: center; flex-shrink: 0; margin: 0 -8px 0 8px; }
-@media (max-width: 1200px) { .tl-zoom .slider { display: none; } .tl-time, .tl-group { margin-right: 8px; } }
-@media (max-width: 1040px) { .tl-vol .fld-u { display: none; } .tl-vol + .tl-vol, .tl-zoom { margin-left: 0; } #tl-total { min-width: 0; } }
+@media (max-width: 1100px) { .tl-zoom .slider { display: none; } .tl-time, .tl-group { margin-right: 8px; } }
 /* The timeline's scrollbar is also its zoom: the middle of the thumb moves the view, its ends stretch
    it (a shorter thumb is a closer look). */
 .tl-bar { position: relative; height: 10px; margin-bottom: 4px; flex-shrink: 0; cursor: pointer; }
@@ -936,10 +942,11 @@ body:has(#guide:not([hidden])) .p-tune { display: none; }
 .param > span:first-child { color: var(--sub); }
 .param .fld { height: 24px; padding: 0 6px; font-weight: 500; }
 .param .tb { margin-right: -11px; }
-.param > input { grid-column: 1 / -1; appearance: none; height: 20px; margin: 0; background: none; cursor: pointer; }
-.param > input::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--pc) var(--at), var(--seg) 0); }
-.param > input::-webkit-slider-thumb { appearance: none; width: 12px; height: 12px; margin-top: -4px; border-radius: 50%; background: var(--pf); box-shadow: 0 0 0 3px var(--page); transition: scale 120ms; }
-.param > input:active::-webkit-slider-thumb { scale: 1.2; }
+.param > input { grid-column: 1 / -1; }
+:is(.param, #selbar .pk-set) > input { appearance: none; height: 20px; margin: 0; padding: 0; background: none; cursor: pointer; }
+.range::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--pc) var(--at), var(--seg) 0); }
+.range::-webkit-slider-thumb { appearance: none; width: 12px; height: 12px; margin-top: -4px; border-radius: 50%; background: var(--pf); box-shadow: 0 0 0 3px var(--page); transition: scale 120ms; }
+.range:active::-webkit-slider-thumb { scale: 1.2; }
 @container from (max-width: 580px) { #p-by-words .from-foot { display: grid; grid-template-columns: minmax(0, 1fr) auto; } #p-words { grid-column: 1 / -1; } .from-foot .pick { justify-self: end; } }
 @container person (max-width: 1000px) { .cands { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @container person (max-width: 860px) {

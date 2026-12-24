@@ -174,6 +174,8 @@ pub struct PersonaItem {
     pub image_url: Option<String>,
     pub color: Option<u8>,
     pub voice_caption: String,
+    /// How fast it usually speaks: a line's own speed is times this.
+    pub speed: Option<f64>,
     /// The model refused this persona's voice: why, until the persona changes.
     pub refused: Option<String>,
     /// When it was last changed, in milliseconds.
@@ -1651,7 +1653,7 @@ impl Engine {
             .into_iter()
             .map(|name| {
                 let v = self.personas.view(&name);
-                PersonaItem { refused: g.refused.get(&name).cloned(), name, has_voice: v.voice_url.is_some(), voice_url: v.voice_url, image_url: v.image_url, color: v.color, voice_caption: v.voice_caption, changed: v.changed }
+                PersonaItem { refused: g.refused.get(&name).cloned(), speed: v.params["speed"].as_f64(), name, has_voice: v.voice_url.is_some(), voice_url: v.voice_url, image_url: v.image_url, color: v.color, voice_caption: v.voice_caption, changed: v.changed }
             })
             .collect();
         let lines_waiting = lines
