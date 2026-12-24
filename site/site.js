@@ -135,14 +135,15 @@ function looked() {
   const far = f => { const r = f.box.getBoundingClientRect(); return Math.abs(r.top + r.height / 2 - innerHeight / 2); };
   return figs.filter(f => f.inView).sort((a, b) => far(a) - far(b))[0];
 }
-let scrolled = 0;
+let scrolled = 0, deepest = 0;
 addEventListener("scroll", () => { scrolled = performance.now(); }, { passive: true });
 // Shown once each, when the page has come to rest on it; one still going on elsewhere gives way.
+// Back up the page nothing starts by itself: only the lowest one reached and those below it do.
 if (!still) setInterval(() => {
   if (ask.open || greeting || document.hidden || performance.now() - scrolled < 200) return;
   const f = looked(), on = figs.find(o => o.state === "show" || o.state === "leave");
-  if (!f || f === on || f.seen || !f.cue() || !f.cue().ready) return;
-  if (!on) f.show(); else if (on.state === "show") on.leave();
+  if (!f || f === on || f.seen || figs.indexOf(f) < deepest || !f.cue() || !f.cue().ready) return;
+  if (!on) { deepest = figs.indexOf(f); f.show(); } else if (on.state === "show") on.leave();
 }, 100);
 
 // ---------- the dots at the sides: still, until a voice spreads through them ----------
