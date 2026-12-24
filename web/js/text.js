@@ -311,16 +311,12 @@ function acPick(k) {
     if (ctx.head || ctx.want === "sound") { const nx = after[shut ? 1 : 0]; if (nx && SPACE(nx)) end += 1; put += nx === "　" ? "　" : " "; }
   }
   if (ctx.t) {
-    const body = ctx.t.textContent;
-    ctx.t.textContent = body.slice(0, ctx.from) + put + body.slice(end);
-    placeCaret(ctx.t, ctx.from + put.length);
-    ctx.row.dirty = true;
-    fitHead(ctx.row);
-    idleCommit(ctx.row);
-    paintThreads();
-    return;
-  }
-  plain.setSelectionRange(ctx.from, end);
+    const at = n => { placeCaret(ctx.t, n); return getSelection().getRangeAt(0).cloneRange(); };
+    const to = at(end), r = at(ctx.from);
+    r.setEnd(to.endContainer, to.endOffset);
+    getSelection().removeAllRanges();
+    getSelection().addRange(r);
+  } else plain.setSelectionRange(ctx.from, end);
   // Through the text's own typing, so its own undo (Ctrl+Z) takes it back.
   document.execCommand("insertText", false, put);
   acShut = null;
