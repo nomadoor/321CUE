@@ -82,8 +82,8 @@ function paintPortrait(box, name, image, voice, small) {
     }
     g.globalAlpha = 1;
     g.font = "600 15px " + getComputedStyle(document.body).fontFamily;
-    const letter = [...name][0] || "?", m = g.measureText(letter);
-    g.fillText(letter, X - (m.actualBoundingBoxRight - m.actualBoundingBoxLeft) / 2, Y + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2);
+    const letter = [...name][0] || "?", [dx, dy] = letterPlace(letter);
+    g.fillText(letter, X + dx * 15, Y + dy * 15);
   };
   draw(null);
   box.voice.draw = draw;

@@ -436,17 +436,24 @@ function persona(name) { return state && state.personas.find(p => p.name === nam
 // The first letter of a name, its own shape in the middle of what it stands in. Drawn, as a line of text
 // is put by the font's heights, in whole pixels, and ニ or イ hangs below the middle.
 const letterAt = new Map();   // letter -> where it begins from the middle, in em
+function letterPlace(letter) {
+  if (letterAt.has(letter)) return letterAt.get(letter);
+  // Read from the letter drawn: Safari measures one that stands clear of the baseline, 一, down to it.
+  const c = Object.assign(el("canvas"), { width: 200, height: 200 }), g = c.getContext("2d", { willReadFrequently: true });
+  g.font = "500 100px " + getComputedStyle(document.body).fontFamily;
+  g.fillText(letter, 50, 130);
+  const d = g.getImageData(0, 0, 200, 200).data, xs = [], ys = [];
+  for (let k = 0; k < 40000; k++) if (d[k * 4 + 3] > 127) { xs.push(k % 200); ys.push(k / 200 | 0); }
+  const middle = v => v.reduce((m, x) => [Math.min(m[0], x), Math.max(m[1], x + 1)], [200, 0]).reduce((a, b) => (a + b) / 2);
+  const at = xs.length ? [(50 - middle(xs)) / 100, (130 - middle(ys)) / 100] : [-.5, .38];
+  letterAt.set(letter, at);
+  return at;
+}
 function letterOf(name) {
   const letter = [...name][0] || "?";
-  if (!letterAt.has(letter)) {
-    const g = el("canvas").getContext("2d");
-    g.font = "500 100px " + getComputedStyle(document.body).fontFamily;
-    const m = g.measureText(letter);
-    letterAt.set(letter, [(m.actualBoundingBoxLeft - m.actualBoundingBoxRight) / 200, (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 200]);
-  }
   const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"), t = document.createElementNS(s.namespaceURI, "text");
   s.setAttribute("class", "letter");
-  letterAt.get(letter).forEach((v, k) => { t.setAttribute("xy"[k], "50%"); t.setAttribute(["dx", "dy"][k], `${v}em`); });
+  letterPlace(letter).forEach((v, k) => { t.setAttribute("xy"[k], "50%"); t.setAttribute(["dx", "dy"][k], `${v}em`); });
   t.textContent = letter;
   s.appendChild(t);
   return s;
