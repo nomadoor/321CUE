@@ -1,0 +1,22 @@
+321CUE
+
+1. Right-click this zip and choose "Extract All"
+2. Double-click install.cmd in the extracted folder
+3. If "Windows protected your PC" appears, click "More info", then "Run anyway" (the app has no developer signature)
+
+321CUE opens, and is added to the Start menu. No administrator rights are needed.
+To use it without installing, open 321cue.exe itself.
+
+The voices speak Japanese. The app is shown in English or Japanese, chosen in Settings.
+
+When first opened, it downloads a model for finding acting words (about 500 MB).
+When you first make a voice, it downloads the voice model (about 1.7 GB).
+It works without a GPU, but takes longer.
+
+To remove it, delete 321CUE from the Start menu, and these three folders:
+%LOCALAPPDATA%\Programs\321CUE
+%LOCALAPPDATA%\321cue (your personas, the engine that makes the voices, the settings)
+%LOCALAPPDATA%\speech.cpp (the voice model)
+Your scripts and voices stay in the 321CUE folder in your user folder.
+
+https://github.com/nomadoor/321CUE

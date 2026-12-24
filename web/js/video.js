@@ -89,10 +89,10 @@ async function putVideo(f) {
     v.onerror = () => res(null);
     v.src = URL.createObjectURL(f);
   });
-  flash(`「${f.name}」を配置しています…`, 0);
+  flash(T`「${f.name}」を配置しています…`, 0);
   const q = `name=${encodeURIComponent(f.name)}` + (seconds ? `&seconds=${seconds}` : "");
   const r = await fetch(`/api/video?${q}`, { method: "POST", body: f });
-  if (!r.ok) flash(await r.text(), 5000);
-  else flash(`「${f.name}」を配置しました`);
+  if (!r.ok) flash(await said(r), 5000);
+  else flash(T`「${f.name}」を配置しました`);
 }
 

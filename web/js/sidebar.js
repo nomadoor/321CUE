@@ -141,10 +141,10 @@ function tilesLook(bar, box, key, sorts, paint) {
 // The day it was last changed, for the list.
 function dayOf(ms) {
   if (!ms) return "";
-  const d = new Date(ms), y = d.getFullYear();
-  return `${y === new Date().getFullYear() ? "" : `${y}年`}${d.getMonth() + 1}月${d.getDate()}日`;
+  const d = new Date(ms);
+  return d.toLocaleDateString(LANG, { year: d.getFullYear() === new Date().getFullYear() ? undefined : "numeric", month: "short", day: "numeric" });
 }
-const folderLook = tilesLook($("fp-look"), $("fp-grid"), "folder", [["side", "サイドバーの順"], ["name", "名前"], ["changed", "更新した日"]], () => paintFolder());
+const folderLook = tilesLook($("fp-look"), $("fp-grid"), "folder", [["side", T`サイドバーの順`], ["name", T`名前`], ["changed", T`更新した日`]], () => paintFolder());
 const filesIn = dir => sortedFiles(dir, scriptList.filter(f => dirOf(f) === dir));
 const dirsIn = dir => scriptDirs.filter(d => dirOf(d) === dir).sort((a, b) => byName(baseOf(a), baseOf(b)));
 function saveOpenDirs() { localStorage.setItem("cue.openDirs", JSON.stringify([...openDirs])); }
@@ -222,8 +222,8 @@ function placeDir() {
 // A new script in a folder ("" the top), named 無題 (無題2, …), opened at once to be written in.
 function newScript(dir = "") {
   const taken = new Set(scriptList.filter(n => dirOf(n) === dir).map(stemOf));
-  let name = "無題";
-  for (let k = 2; taken.has(name); k++) name = `無題${k}`;
+  let name = T`無題`;
+  for (let k = 2; taken.has(name); k++) name = T`無題${k}`;
   if (dir) { openDirs.add(dir); saveOpenDirs(); }
   const rel = dir ? `${dir}/${name}` : name;
   sideSel = new Set([`f:${rel}.txt`]);
@@ -237,7 +237,7 @@ function newScript(dir = "") {
 async function dupScript(rel) {
   if (rel === currentRel) { for (const row of rows) commitRow(row); if (view === "text") await savePlain(); await saving; }
   const r = await send("POST", "/api/scripts/duplicate", { name: rel });
-  if (!r.ok) { flash(await r.text(), 5000); return; }
+  if (!r.ok) { flash(await said(r), 5000); return; }
   const { name } = await r.json(), dir = dirOf(rel);
   const names = filesIn(dir).map(baseOf);
   names.splice(names.indexOf(baseOf(rel)) + 1, 0, baseOf(name));
@@ -249,8 +249,8 @@ async function dupScript(rel) {
 // A new folder: made at once as 新しいフォルダ (…2, …), its name then typed in where it stands.
 async function newFolder(dir = "") {
   const taken = new Set(scriptDirs.filter(d => dirOf(d) === dir).map(baseOf));
-  let name = "新しいフォルダ";
-  for (let k = 2; taken.has(name); k++) name = `新しいフォルダ${k}`;
+  let name = T`新しいフォルダ`;
+  for (let k = 2; taken.has(name); k++) name = T`新しいフォルダ${k}`;
   const full = dir ? `${dir}/${name}` : name;
   if (!await api("POST", "/api/folders", { name: full })) return;
   if (dir) { openDirs.add(dir); saveOpenDirs(); }
@@ -289,7 +289,7 @@ function nameItem(n) {
     if (!keep || !name || name === was) { nm.textContent = was; if (isCur) { $("title").textContent = was; document.title = `${was} — 321CUE`; } return; }
     if (isCur) { for (const row of rows) commitRow(row); await saving; }
     const res = await send("POST", "/api/rename", { from, name, dir: isDir });
-    if (!res.ok) { flash(await res.text()); nm.textContent = was; scriptsKey = ""; paintScripts(); return; }
+    if (!res.ok) { flash(await said(res)); nm.textContent = was; scriptsKey = ""; paintScripts(); return; }
     const to = (dirOf(from) ? `${dirOf(from)}/` : "") + name + (isDir ? "" : ".txt");
     if (isDir) {
       const moved = d => d === from ? to : d.startsWith(`${from}/`) ? to + d.slice(from.length) : d;
@@ -317,14 +317,14 @@ async function trashSel(keys = [...sideSel]) {
   const items = keys.map(k => k.startsWith("d:") ? `${k.slice(2)}/` : k.slice(2));
   if (!items.length) return;
   if (items.some(i => i === currentRel || (i.endsWith("/") && currentRel.startsWith(i)))) { for (const row of rows) commitRow(row); await saving; }
-  const r = await send("POST", "/api/trash", { items });
-  if (!r.ok) { flash(await r.text(), 5000); await loadScripts(); return; }
+  const r = await send("POST", "/api/trash", { items, untitled: T`無題` });
+  if (!r.ok) { flash(await said(r), 5000); await loadScripts(); return; }
   const { id } = await r.json();
   sideSel = new Set();
-  const what = items.length === 1 ? `「${stemOf(items[0].replace(/\/$/, ""))}」` : `${items.length} 個`;
-  flashAct(`${what}を削除しました`, "元に戻す", async () => {
+  const what = items.length === 1 ? T`「${stemOf(items[0].replace(/\/$/, ""))}」` : T`${items.length} 個`;
+  flashAct(T`${what}を削除しました`, T`元に戻す`, async () => {
     const b = await send("POST", "/api/trash/restore", { id });
-    if (!b.ok) flash(await b.text(), 5000);
+    if (!b.ok) flash(await said(b), 5000);
     await loadScripts();
     if (folderPage !== null) paintFolder();
   });
@@ -351,13 +351,13 @@ function sideMenu(e, n) {
   if (n && !sideSel.has(keyOf(n))) { sideSel = new Set([keyOf(n)]); paintScripts(); n = $("scripts").querySelector(n.dataset.rel ? `.item[data-rel="${CSS.escape(n.dataset.rel)}"]` : `.item[data-dir="${CSS.escape(n.dataset.dir)}"]`); }
   const dir = !n ? "" : n.dataset.rel ? dirOf(n.dataset.rel) : n.dataset.dir;
   showMenu({ left: e.clientX, right: e.clientX, top: e.clientY, bottom: e.clientY }, menu => {
-    if (n && sideSel.size === 1) opt(menu, "名前を変更", () => { hidePop(); nameItem(n); }, { hint: "F2" });
-    if (n && n.dataset.rel && sideSel.size === 1) opt(menu, "複製", () => { hidePop(); dupScript(n.dataset.rel); });
-    opt(menu, "新しい台本", () => { hidePop(); newScript(dir); });
-    opt(menu, "新しいフォルダ", () => { hidePop(); newFolder(dir); });
+    if (n && sideSel.size === 1) opt(menu, T`名前を変更`, () => { hidePop(); nameItem(n); }, { hint: "F2" });
+    if (n && n.dataset.rel && sideSel.size === 1) opt(menu, T`複製`, () => { hidePop(); dupScript(n.dataset.rel); });
+    opt(menu, T`新しい台本`, () => { hidePop(); newScript(dir); });
+    opt(menu, T`新しいフォルダ`, () => { hidePop(); newFolder(dir); });
     if (n) {
       sep(menu);
-      opt(menu, sideSel.size > 1 ? `${sideSel.size} 個を削除` : "削除", () => { hidePop(); trashSel(); }, { cls: "red", hint: "Delete" });
+      opt(menu, sideSel.size > 1 ? T`${sideSel.size} 個を削除` : T`削除`, () => { hidePop(); trashSel(); }, { cls: "red", hint: MAC ? "Cmd+Delete" : "Del" });
     }
   }, { gap: 0 });
 }
@@ -378,9 +378,11 @@ document.addEventListener("pointerdown", e => {
 // has put its caret in its first line (the hand has not gone there).
 window.addEventListener("keydown", e => {
   // Written on: the hand is in the text now, and Delete is for its letters.
-  if (!["Delete", "F2", "Escape"].includes(e.key) && !e.target.closest("#side")) sideActive = false;
+  // A Mac's delete key is a Backspace, which is for letters; with Cmd it is the Finder's own way to the trash.
+  const del = e.key === "Delete" || (MAC && e.metaKey && e.key === "Backspace");
+  if (!del && !["F2", "Escape", "Meta"].includes(e.key) && !e.target.closest("#side")) sideActive = false;
   if (!sideActive || e.target.closest("input, textarea, .naming") || e.isComposing) return;
-  if (e.key === "Delete" && sideSel.size) { e.preventDefault(); e.stopImmediatePropagation(); trashSel(); }
+  if (del && sideSel.size) { e.preventDefault(); e.stopImmediatePropagation(); trashSel(); }
   else if (e.key === "F2" && sideSel.size === 1) {
     e.preventDefault(); e.stopImmediatePropagation();
     const k = [...sideSel][0];
@@ -465,11 +467,11 @@ async function sideDrop(moving, t) {
   }
   if (away.length) {
     const r = await send("POST", "/api/scripts/move", { items: away, to: dir });
-    if (!r.ok) flash(await r.text(), 5000);
+    if (!r.ok) flash(await said(r), 5000);
   }
   for (const d of awayDirs) {
     const r = await send("POST", "/api/folders/move", { from: d, to: dir });
-    if (!r.ok) flash(await r.text(), 5000);
+    if (!r.ok) flash(await said(r), 5000);
   }
   await api("PUT", "/api/order", { dir, names });
   await loadScripts();
@@ -574,13 +576,13 @@ $("scripts").addEventListener("dblclick", e => { const n = e.target.closest(".it
 function paintFolder() {
   if (folderPage === null) return;
   const dir = folderPage;
-  $("fp-name").textContent = dir ? baseOf(dir) : "台本";
+  $("fp-name").textContent = dir ? baseOf(dir) : T`台本`;
   $("fp-path").textContent = dir && dir.includes("/") ? dirOf(dir).replace(/\//g, " / ") : "";
   const g = $("fp-grid");
   const subs = dirsIn(dir), files = filesIn(dir);
   if (folderLook.sort === "name") files.sort(byName);
   if (folderLook.sort === "changed") files.sort((a, b) => (scriptTimes[b] || 0) - (scriptTimes[a] || 0));
-  $("fp-count").textContent = [subs.length ? `フォルダ ${subs.length}` : "", files.length ? `台本 ${files.length}` : ""].filter(Boolean).join(" ・ ");
+  $("fp-count").textContent = [subs.length ? T`フォルダ ${subs.length}` : "", files.length ? T`台本 ${files.length}` : ""].filter(Boolean).join(" ・ ");
   const within = d => scriptList.filter(f => f.startsWith(`${d}/`)).length;
   // Not under the hand: a tile made again between a press and its end swallows the press.
   redrawn(g, [dir, subs.map(d => [d, within(d)]), files.map(f => [f, dayOf(scriptTimes[f])])], () => folderTiles(dir, subs, files, within));
@@ -592,7 +594,7 @@ function folderTiles(dir, subs, files, within) {
     t.innerHTML = `<span class="pic">${svg("folder", "ic fbig dir")}</span><span class="t-name"></span>`;
     t.querySelector(".t-name").textContent = baseOf(d);
     const n = within(d);
-    t.appendChild(el("span", "t-sub", n ? `台本 ${n}` : "空"));
+    t.appendChild(el("span", "t-sub", n ? T`台本 ${n}` : T`空`));
     t.onclick = () => { location.hash = `#/folder/${encodeURIComponent(d)}`; };
     g.push(t);
   }
@@ -605,10 +607,10 @@ function folderTiles(dir, subs, files, within) {
     g.push(t);
   }
   const ns = el("button", "tile ftile add");
-  ns.innerHTML = `<span class="pic">${svg("file-add", "ic")}</span><span class="t-name">新しい台本</span>`;
+  ns.innerHTML = `<span class="pic">${svg("file-add", "ic")}</span><span class="t-name">${T`新しい台本`}</span>`;
   ns.onclick = () => newScript(dir);
   const nf = el("button", "tile ftile add");
-  nf.innerHTML = `<span class="pic">${svg("folder-add", "ic")}</span><span class="t-name">新しいフォルダ</span>`;
+  nf.innerHTML = `<span class="pic">${svg("folder-add", "ic")}</span><span class="t-name">${T`新しいフォルダ`}</span>`;
   nf.onclick = () => newFolder(dir);
   return [...g, ns, nf];
 }
@@ -630,7 +632,7 @@ async function openScript(name, sample = false, line = null) {
   entering++;
   try {
     const r = await send("POST", "/api/scripts", { name, sample });
-    if (!r.ok) { currentRel = was; paintScripts(); flash(await r.text()); return; }
+    if (!r.ok) { currentRel = was; paintScripts(); flash(await said(r)); return; }
     await enterScript(line);
   } finally { entering--; }
 }
@@ -692,7 +694,7 @@ async function runSearch() {
   const hits = r.ok ? await r.json() : [];
   const sec = t => box.appendChild(Object.assign(el("div", "sec"), { innerHTML: `<span class="name">${esc(t)}</span>` }));
   if (people.length) {
-    sec("ペルソナ");
+    sec(T`ペルソナ`);
     for (const p of people) {
       const a = el("a", "item");
       a.href = personPage(p.name);
@@ -701,7 +703,7 @@ async function runSearch() {
       box.appendChild(a);
     }
   }
-  sec(hits.length ? "台本" : "台本には見つかりません");
+  sec(hits.length ? T`台本` : T`台本には見つかりません`);
   for (const h of hits) {
     const a = el("a", "item hit");
     a.href = "#/";
@@ -726,12 +728,14 @@ function jumpTo(line) {
 // ---------- sidebar folded to a narrow column of icons ----------
 function setNarrow(on) {
   document.body.classList.toggle("narrow", on);
-  $("fold").dataset.tip = on ? "サイドバーを開く" : "サイドバーを閉じる";
+  $("fold").dataset.tip = on ? T`サイドバーを開く` : T`サイドバーを閉じる`;
   $("fold").setAttribute("aria-label", $("fold").dataset.tip);
   localStorage.setItem("cue.narrow", on ? "1" : "");
   requestAnimationFrame(() => { paintMarks(); paintTimeline(); });
 }
 // One button, in the same top row whether the sidebar is open or folded.
+// The cat of the tab's icon, drawn once for both.
+$("cat").src = document.querySelector("link[rel=icon]").href;
 $("fold").onclick = () => setNarrow(!document.body.classList.contains("narrow"));
 // Drag the edge to change the width; double-click for the usual width.
 const SIDE_W = 200;
@@ -762,7 +766,7 @@ setNarrow(!!localStorage.getItem("cue.narrow"));
 window.addEventListener("focus", loadScripts);
 
 // A field and a ✓ beside it: what is written goes in with a press of the ✓, or with Enter.
-function withOk(inp, fn, title = "決定") {
+function withOk(inp, fn, title = T`決定`) {
   const row = el("div", "okrow");
   inp.replaceWith(row);
   const ok = el("button", "okbtn");
@@ -817,7 +821,7 @@ function withOk(inp, fn, title = "決定") {
     entering++;
     try {
       const r = await send("POST", "/api/scripts/rename", { name });
-      if (!r.ok) { flash(await r.text()); back(); return; }
+      if (!r.ok) { flash(await said(r)); back(); return; }
       // It keeps its place in the sidebar under the new name.
       const dir = dirOf(currentRel), o = scriptOrder[dir];
       if (o && o.includes(`${was}.txt`)) await api("PUT", "/api/order", { dir, names: o.map(n => n === `${was}.txt` ? `${name}.txt` : n) });
@@ -835,8 +839,8 @@ function withOk(inp, fn, title = "決定") {
 // Made at once under a name to change, and opened with the name ready to be written over.
 async function newPerson() {
   const taken = new Set((state ? state.personas : []).map(p => p.name));
-  let name = "新しいペルソナ";
-  for (let k = 2; taken.has(name); k++) name = `新しいペルソナ${k}`;
+  let name = T`新しいペルソナ${""}`;   // no space in it: a script could not have it after @
+  for (let k = 2; taken.has(name); k++) name = T`新しいペルソナ${k}`;
   if (!await api("POST", "/api/personas", { name })) return;
   await refresh(false);
   nameOnOpen = name;
@@ -845,7 +849,7 @@ async function newPerson() {
 let nameOnOpen = null;
 function askNewPerson(anchor, thenUse) {
   showPop(anchor, pop => {
-    pop.innerHTML = `<div class="cap">新しいペルソナの名前</div><input placeholder="例：あいこ">`;
+    pop.innerHTML = `<div class="cap">${T`新しいペルソナの名前`}</div><input placeholder="${T`例：あいこ`}">`;
     const inp = pop.querySelector("input");
     withOk(inp, async () => {
       const name = inp.value.trim();

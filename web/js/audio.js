@@ -100,7 +100,9 @@ document.addEventListener("pointerdown", e => {
 audio.addEventListener("pause", () => { refreshHoverSymbols(); paintSpeaking(); });
 audio.addEventListener("play", () => { refreshHoverSymbols(); startTicking(); });
 audio.addEventListener("ended", () => {
+  const { then, kept } = current || {};
   current = null; paintBars(); refreshHoverSymbols(); paintSpeaking();
+  if (then) then(kept);
 });
 // Only one bar is ever filled: the one under what sounds. The one filled before is emptied.
 let barShown = null;
@@ -136,7 +138,7 @@ function playButton(url, title) {
   b.innerHTML = svg("play");
   if (url) { b.dataset.url = url; b.onclick = e => { e.preventDefault(); e.stopPropagation(); toggleOrPlay(url, null); refreshHoverSymbols(); }; }
   else b.disabled = true;
-  b.title = title || (url ? "再生" : "音声はまだありません");
+  b.title = title || (url ? T`再生` : T`音声はまだありません`);
   return b;
 }
 

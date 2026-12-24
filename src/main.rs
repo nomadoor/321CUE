@@ -262,7 +262,7 @@ async fn run(args: Args, window: Option<window::Handle>) -> anyhow::Result<()> {
                     None => {}
                 }
             }
-            return Err(anyhow::Error::new(e).context(format!("ポート {} は、ほかのソフトが使用しています", args.port)));
+            return Err(anyhow::Error::new(e).context(format!("ポート {0} は、ほかのソフトが使用しています\nPort {0} is in use by another program", args.port)));
         }
     };
     let data = data_dir();
@@ -277,25 +277,26 @@ async fn run(args: Args, window: Option<window::Handle>) -> anyhow::Result<()> {
     // Given on the command line, used this time only; else the settings page's choice.
     let personas = args.personas.clone().or_else(|| saved_dir(&data, "personas")).unwrap_or_else(|| data.join("personas"));
     own_folder(&personas)?;
+    let mut folder = args.root.clone().or_else(|| saved_dir(&data, "root")).map(std::path::absolute).transpose()?;
     let script = match &args.script {
         Some(s) => std::path::absolute(s)?,
         None => {
-            let r = std::path::absolute(args.root.clone().or_else(|| saved_dir(&data, "root")).unwrap_or_else(|| if alone { home().join("321CUE") } else { ".".into() }))?;
+            // Kept as the folder below too: the script opened last may be in a folder of it.
+            let r = folder.get_or_insert(std::path::absolute(if alone { home().join("321CUE") } else { ".".into() })?).clone();
             own_folder(&r)?;
             // Nothing written and nothing set yet: the very first start opens on the sample, with the
             // guide. No voice is made until it is asked for, as that begins a download of 2 GB.
             if !data.join("settings.json").exists() && library::list(&r).is_empty() && persona::Personas::new(personas.clone()).names().is_empty() {
-                put_sample(&r, &personas)?;
+                put_sample(&r, &personas, SAMPLES[0])?;
                 write_setting(&data, "guide", true.into())?;
                 write_setting(&data, "auto", false.into())?;
             }
-            script_in(&r)
+            script_in(&r, UNTITLED)
         }
     };
-    let here = script.parent().map(PathBuf::from).unwrap_or_else(|| ".".into());
-    let root = match args.root.clone().or_else(|| saved_dir(&data, "root")).as_ref().map(std::path::absolute).transpose()? {
+    let root = match folder {
         Some(r) if script.starts_with(&r) => r,
-        _ => here,
+        _ => script.parent().map(PathBuf::from).unwrap_or_else(|| ".".into()),
     };
     let acting = acting::Acting::new(embed::Embeddings::start(data.clone(), !args.no_embed));
     acting.prepare(data.join("models").join("acting-words.bin"));
@@ -362,7 +363,6 @@ async fn run(args: Args, window: Option<window::Handle>) -> anyhow::Result<()> {
         )
         .route("/api/images", get(images_list))
         .route("/api/images/{file}", axum::routing::delete(image_remove))
-        .route("/faces/{file}", get(face))
         .route("/mcp", post(mcp_post).get(|| async { StatusCode::METHOD_NOT_ALLOWED }))
         .route("/api/pin", post(set_pin))
         // A song of some minutes, as the page sends it: a wav.
@@ -435,6 +435,8 @@ async fn index() -> impl IntoResponse {
 /// The page's script, one file for each part of the page, read as one: a name in any of them is
 /// known in all, and what runs at once runs in this order.
 const APP_JS: &str = concat!(
+    include_str!("../web/js/lang.js"),
+    include_str!("../web/js/en.js"),
     include_str!("../web/js/base.js"),
     include_str!("../web/js/audio.js"),
     include_str!("../web/js/sidebar.js"),
@@ -459,12 +461,6 @@ async fn app_js() -> impl IntoResponse {
 /// Read before the page is drawn, so apart from the rest.
 async fn theme_js() -> impl IntoResponse {
     ([(header::CONTENT_TYPE, "text/javascript; charset=utf-8"), (header::CACHE_CONTROL, "no-cache")], include_str!("../web/theme.js"))
-}
-async fn face(Path(file): Path<String>) -> Response {
-    match persona::FACES.iter().find(|(n, _)| *n == file) {
-        Some((_, b)) => ([(header::CONTENT_TYPE, "image/svg+xml"), (header::CACHE_CONTROL, "no-cache")], *b).into_response(),
-        None => StatusCode::NOT_FOUND.into_response(),
-    }
 }
 async fn style_css() -> impl IntoResponse {
     ([(header::CONTENT_TYPE, "text/css; charset=utf-8"), (header::CACHE_CONTROL, "no-cache")], include_str!("../web/style.css"))
@@ -592,21 +588,21 @@ fn saved_dir(data: &std::path::Path, key: &str) -> Option<PathBuf> {
     read_settings(data)[key].as_str().map(PathBuf::from).filter(|p| p.is_dir())
 }
 
-/// Puts the sample script and the two who speak in it, leaving what is there already.
-fn put_sample(root: &std::path::Path, personas: &std::path::Path) -> std::io::Result<()> {
+/// Puts a sample script and the two who speak in it, leaving what is there already.
+fn put_sample(root: &std::path::Path, personas: &std::path::Path, (name, text): (&str, &str)) -> std::io::Result<()> {
     let new = |p: PathBuf, bytes: &[u8]| if p.exists() { Ok(()) } else { std::fs::write(p, bytes) };
-    for (name, caption, image, color, wav) in [
-        ("ニナ", "二十代前半の女性の声。明るく華やかで、表情ゆたかな声質。", "faces/young-woman.svg", 6, &include_bytes!("../presets/sample/nina.wav")[..]),
-        ("イチ", "元気な少年の声。やや高めで、まっすぐでさわやかな声質。", "faces/young-man.svg", 5, &include_bytes!("../presets/sample/ichi.wav")[..]),
+    for (name, caption, color, wav) in [
+        ("ニナ", "二十代前半の女性の声。明るく華やかで、表情ゆたかな声質。", 6, &include_bytes!("../presets/sample/nina.wav")[..]),
+        ("イチ", "元気な少年の声。やや高めで、まっすぐでさわやかな声質。", 5, &include_bytes!("../presets/sample/ichi.wav")[..]),
     ] {
         if personas.join(format!("{name}.json")).exists() {
             continue;
         }
         new(personas.join(format!("{name}.wav")), wav)?;
-        let v = serde_json::json!({ "voice_caption": caption, "image": image, "color": color, "ref_wav": format!("{name}.wav") });
+        let v = serde_json::json!({ "voice_caption": caption, "color": color, "ref_wav": format!("{name}.wav") });
         std::fs::write(personas.join(format!("{name}.json")), format!("{v:#}\n"))?;
     }
-    let script = root.join(SAMPLE);
+    let script = root.join(name);
     if script.exists() {
         return Ok(());
     }
@@ -616,10 +612,14 @@ fn put_sample(root: &std::path::Path, personas: &std::path::Path) -> std::io::Re
         std::fs::create_dir_all(&dir)?;
         new(dir.join("1.wav"), wav)?;
     }
-    std::fs::write(script, SAMPLE_TEXT)
+    std::fs::write(script, text)
 }
-const SAMPLE: &str = "321CUEへようこそ！.txt";
-const SAMPLE_TEXT: &str = include_str!("../presets/sample/welcome.txt");
+/// The sample in each language the page has, by the name its guide opens. The lines and acting are the
+/// same, so the takes are too.
+const SAMPLES: [(&str, &str); 2] = [
+    ("321CUEへようこそ！.txt", include_str!("../presets/sample/welcome.txt")),
+    ("Welcome to 321CUE!.txt", include_str!("../presets/sample/welcome_en.txt")),
+];
 /// One take for each line of the sample, in order, under the key it is looked for by.
 const SAMPLE_TAKES: [(&str, &[u8]); 6] = [
     ("11ffd372cb280e4e", include_bytes!("../presets/sample/takes/11ffd372cb280e4e.wav")),
@@ -630,11 +630,14 @@ const SAMPLE_TAKES: [(&str, &[u8]); 6] = [
     ("c6af3b925abb9b6d", include_bytes!("../presets/sample/takes/c6af3b925abb9b6d.wav")),
 ];
 
+/// What a script no one has named is called, unless the page says it in its own language.
+const UNTITLED: &str = "無題";
+
 /// The script to open in a folder: the one open there last, else the newest, else a new one.
-fn script_in(r: &std::path::Path) -> PathBuf {
+fn script_in(r: &std::path::Path, untitled: &str) -> PathBuf {
     library::last(r)
         .or_else(|| library::list(r).into_iter().map(|f| r.join(f)).max_by_key(|p| p.metadata().and_then(|m| m.modified()).ok()))
-        .unwrap_or_else(|| r.join("無題.txt"))
+        .unwrap_or_else(|| library::resolve(r, untitled).unwrap_or_else(|_| r.join(format!("{UNTITLED}.txt"))))
 }
 
 /// A folder typed on the settings page: absolute, and there. Under WSL a Windows path
@@ -689,6 +692,7 @@ async fn get_settings(State(h): State<App>) -> Response {
         "always_manual": read_settings(&s.data)["always_manual"].clone(),
         "personas": s.personas().dir,
         "guide": read_settings(&s.data)["guide"].as_bool().unwrap_or(false),
+        "guide_voice": read_settings(&s.data)["guide_voice"].as_bool().unwrap_or(true),
         "root": s.root(),
         "samples": samples(&s.data),
     }))
@@ -702,12 +706,16 @@ struct SettingsPatch {
     nsfw: Option<bool>,
     /// Whether the guide is shown when the page opens.
     guide: Option<bool>,
+    /// Whether the one on the persona pages is still to be shown.
+    guide_voice: Option<bool>,
     takes: Option<u32>,
     samples: Option<serde_json::Value>,
     /// `{"kind": "irodori", "on": true}`: that voice software waits for "生成".
     always_manual: Option<serde_json::Value>,
     /// The folder of scripts. The script opened there last is opened.
     root: Option<String>,
+    /// The name of the script made in a new `root` that has none.
+    untitled: Option<String>,
     /// The folder of persona files.
     personas: Option<String>,
 }
@@ -725,6 +733,9 @@ async fn reveal(State(h): State<App>) -> Response {
 struct PickAsk {
     /// Where the window opens.
     start: PathBuf,
+    /// What its button says, in the page's language.
+    #[cfg_attr(target_os = "linux", allow(dead_code))]
+    label: String,
 }
 
 /// Has the owner choose a folder in the system's own window. Only the path is told: nothing is changed.
@@ -735,14 +746,14 @@ async fn pick_folder(State(h): State<App>, Json(b): Json<PickAsk>) -> Response {
     #[cfg(target_os = "macos")]
     if let Some(w) = &h.window {
         let (tx, rx) = tokio::sync::oneshot::channel();
-        w.ask(window::Ask::Pick(desktop::nearest(&b.start), tx));
+        w.ask(window::Ask::Pick(desktop::nearest(&b.start), b.label, tx));
         return match rx.await.ok().flatten() {
             Some(p) => Json(p).into_response(),
             None => StatusCode::NO_CONTENT.into_response(),
         };
     }
     #[cfg(any(windows, target_os = "macos"))]
-    return match tokio::task::spawn_blocking(move || desktop::pick_folder(&b.start)).await.unwrap() {
+    return match tokio::task::spawn_blocking(move || desktop::pick_folder(&b.start, &b.label)).await.unwrap() {
         Ok(Some(p)) => Json(p).into_response(),
         Ok(None) => StatusCode::NO_CONTENT.into_response(),
         Err(e) => fail(StatusCode::INTERNAL_SERVER_ERROR, format!("フォルダの選択画面を開けませんでした：{e}")),
@@ -795,8 +806,9 @@ async fn patch_settings(State(h): State<App>, Json(b): Json<SettingsPatch>) -> R
         }
         h.acting.set_nsfw(on);
     }
-    if let Some(on) = b.guide {
-        if let Err(e) = write_setting(data, "guide", on.into()) {
+    for (key, on) in [("guide", b.guide), ("guide_voice", b.guide_voice)] {
+        let Some(on) = on else { continue };
+        if let Err(e) = write_setting(data, key, on.into()) {
             return fail(StatusCode::INTERNAL_SERVER_ERROR, e);
         }
     }
@@ -829,7 +841,7 @@ async fn patch_settings(State(h): State<App>, Json(b): Json<SettingsPatch>) -> R
             return fail(StatusCode::INTERNAL_SERVER_ERROR, e);
         }
         if key == "root" {
-            open = Some(script_in(&dir));
+            open = Some(script_in(&dir, b.untitled.as_deref().unwrap_or(UNTITLED)));
             *h.set.root.write().unwrap() = dir;
         } else {
             *h.set.personas.write().unwrap() = Arc::new(persona::Personas::new(dir));
@@ -1948,6 +1960,8 @@ async fn move_folder(State(h): State<App>, Json(b): Json<FolderMove>) -> Respons
 struct TrashBody {
     /// Scripts ("a/b.txt") and folders ("a/b/", with the slash), relative to the root.
     items: Vec<String>,
+    /// The name of the script made when none is left.
+    untitled: Option<String>,
 }
 
 /// Scripts and folders taken out of the sidebar: moved, with their takes, to a folder in the root
@@ -2002,7 +2016,8 @@ async fn trash_items(State(h): State<App>, Json(b): Json<TrashBody>) -> Response
                 Some(f) => root.join(f),
                 None => {
                     // Not the name of what was just taken out: it could not be put back.
-                    let name = (1..).map(|k| if k == 1 { "無題.txt".to_string() } else { format!("無題{k}.txt") }).find(|n| !bin.join(n).exists() && !root.join(n).exists()).unwrap();
+                    let untitled = b.untitled.as_deref().filter(|n| !n.contains('/') && library::resolve(&root, n).is_ok()).unwrap_or(UNTITLED);
+                    let name = (1..).map(|k| if k == 1 { format!("{untitled}.txt") } else { format!("{untitled}{k}.txt") }).find(|n| !bin.join(n).exists() && !root.join(n).exists()).unwrap();
                     let p = root.join(name);
                     let _ = std::fs::write(&p, "");
                     p
@@ -2085,7 +2100,9 @@ async fn open_script(State(h): State<App>, Json(b): Json<NameBody>) -> Response 
         Ok(p) => p,
         Err(e) => return fail(StatusCode::BAD_REQUEST, e),
     };
-    if b.sample && let Err(err) = put_sample(&h.set.root(), &h.set.personas().dir) {
+    let [ja, en] = SAMPLES;
+    let (sample, other) = if path.ends_with(en.0) { (en, ja) } else { (ja, en) };
+    if b.sample && let Err(err) = put_sample(&h.set.root(), &h.set.personas().dir, sample) {
         return fail(StatusCode::INTERNAL_SERVER_ERROR, format!("{err:#}"));
     }
     let old = h.cur();
@@ -2098,10 +2115,18 @@ async fn open_script(State(h): State<App>, Json(b): Json<NameBody>) -> Response 
             old.close();
             // Pages listening to the old script reload and listen to the new one.
             let _ = old.changed.send(());
-            StatusCode::NO_CONTENT.into_response()
         }
-        Err(err) => fail(StatusCode::INTERNAL_SERVER_ERROR, format!("{err:#}")),
+        Err(err) => return fail(StatusCode::INTERNAL_SERVER_ERROR, format!("{err:#}")),
     }
+    // The first start puts a sample before any page has told its language. While its guide is still
+    // on, the one in the other language, not written in, goes to the bin.
+    if b.sample
+        && read_settings(&h.set.data)["guide"] == true
+        && std::fs::read_to_string(h.set.root().join(other.0)).is_ok_and(|t| t == other.1)
+    {
+        return trash_items(State(h), Json(TrashBody { items: vec![other.0.into()], untitled: None })).await;
+    }
+    StatusCode::NO_CONTENT.into_response()
 }
 
 /// A take, served as a file: the player can ask for a part of it (Range) and ask whether it changed
@@ -2164,6 +2189,15 @@ mod tests {
     use super::*;
 
     /// The page's files are read as one script: of two functions with one name, the first is lost without a word.
+    #[test]
+    fn every_word_shown_has_its_english() {
+        let check = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tools/words_check.mjs");
+        let run = std::process::Command::new("node").arg(check).output().expect("node is needed to check the page's words");
+        assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+        // The guide looks for the sample by the name the page has for it.
+        assert!(APP_JS.contains(&format!("\"321CUEへようこそ！\": \"{}\"", SAMPLES[1].0.trim_end_matches(".txt"))));
+    }
+
     #[test]
     fn no_two_functions_of_the_page_have_one_name() {
         let mut seen = std::collections::HashSet::new();
@@ -2258,12 +2292,17 @@ mod tests {
     /// A change to how acting is said to the voice moves the keys: the sample's takes are then made anew.
     #[test]
     fn the_samples_takes_are_the_ones_its_lines_look_for() {
+        for sample in SAMPLES {
+            takes_are_found(sample);
+        }
+    }
+    fn takes_are_found(sample: (&str, &str)) {
         let dir = std::env::temp_dir().join(format!("321cue-sample-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
-        put_sample(&dir, &dir).unwrap();
+        put_sample(&dir, &dir, sample).unwrap();
         let acting = acting::Acting::new(embed::Embeddings::off());
-        let keys: Vec<String> = script::parse(SAMPLE_TEXT)
+        let keys: Vec<String> = script::parse(sample.1)
             .iter()
             .filter(|l| l.kind == script::Kind::Dialogue)
             .map(|l| {
@@ -2280,7 +2319,7 @@ mod tests {
             })
             .collect();
         assert_eq!(keys, SAMPLE_TAKES.map(|(k, _)| k));
-        assert!(dir.join(SAMPLE).with_extension("takes").join(&keys[0]).join("1.wav").exists());
+        assert!(dir.join(sample.0).with_extension("takes").join(&keys[0]).join("1.wav").exists());
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

@@ -3,16 +3,24 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>321CUE — Irodori-TTSのための台本エディタ</title>
-<meta name="description" content="321CUEは、日本語の音声合成Irodori-TTSを快適に使うための画面です。セリフを書くと声が4つでき、聴いて選び、並べて、音声作品にできます。">
+<title>321CUE — 書いたセリフがすぐ声になる台本エディタ</title>
+<meta name="description" content="ボイスドラマやナレーションを作るための音声合成ソフトです。言い方が気に入らなければ、言葉や演技を直してください。その行だけ、すぐ新しい声になります。WindowsとMacで、無料で使えます。">
 <meta name="color-scheme" content="dark">
 <link rel="icon" href="favicon.ico">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=31ca24fc">
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <!-- Windows, Apple and the arrows: Tabler. -->
+  <symbol id="i-win" viewBox="0 0 24 24"><path d="M21 13v5c0 1.57 -1.248 2.832 -2.715 2.923l-.113 .003l-.042 .018a1 1 0 0 1 -.336 .056l-.118 -.008l-4.676 -.585v-7.407zm-10 0v7.157l-5.3 -.662c-1.514 -.151 -2.7 -1.383 -2.7 -2.895v-3.6zm0 -9.158v7.158h-8v-3.6c0 -1.454 1.096 -2.648 2.505 -2.87zm10 2.058v5.1h-8v-7.409l4.717 -.589c1.759 -.145 3.283 1.189 3.283 2.898"/></symbol>
+  <symbol id="i-mac" viewBox="0 0 24 24"><path d="M15.079 5.999l.239 .012c1.43 .097 3.434 1.013 4.508 2.586a1 1 0 0 1 -.344 1.44c-.05 .028 -.372 .158 -.497 .217a4.15 4.15 0 0 0 -.722 .431c-.614 .461 -.948 1.009 -.942 1.694c.01 .885 .339 1.454 .907 1.846c.208 .143 .436 .253 .666 .33c.126 .043 .426 .116 .444 .122a1 1 0 0 1 .662 .942c0 2.621 -3.04 6.381 -5.286 6.381c-.79 0 -1.272 -.091 -1.983 -.315l-.098 -.031c-.463 -.146 -.702 -.192 -1.133 -.192c-.52 0 -.863 .06 -1.518 .237l-.197 .053c-.575 .153 -.964 .226 -1.5 .248c-2.749 0 -5.285 -5.093 -5.285 -9.072c0 -3.87 1.786 -6.92 5.286 -6.92c.297 0 .598 .045 .909 .128c.403 .107 .774 .26 1.296 .508c.787 .374 .948 .44 1.009 .44h.016c.03 -.003 .128 -.047 1.056 -.457c1.061 -.467 1.864 -.685 2.746 -.616l-.24 -.012z"/><path d="M14 1a1 1 0 0 1 1 1a3 3 0 0 1 -3 3a1 1 0 0 1 -1 -1a3 3 0 0 1 3 -3z"/></symbol>
+  <symbol id="i-git" viewBox="0 0 16 16"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></symbol>
+  <symbol id="i-get" viewBox="0 0 24 24"><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/><path d="M7 11l5 5 5-5"/><path d="M12 4v12"/></symbol>
+  <symbol id="i-out" viewBox="0 0 24 24"><path d="M17 7 7 17"/><path d="M8 7h9v9"/></symbol>
+</svg>
 <canvas id="dots" aria-hidden="true"></canvas>
 
 <dialog id="ask" tabindex="-1" aria-labelledby="ask-t">
@@ -21,18 +29,22 @@
     <button class="btn main" data-loud="1">音を出す</button>
     <button class="btn" data-loud="0">音を出さない</button>
   </div>
+  <nav class="langs"><a href="./" lang="ja" aria-current="page">日本語</a><a href="en/" lang="en">English</a></nav>
 </dialog>
 <div id="sound"><button aria-label="音を消す"><svg viewBox="0 0 24 24"><path d="M11 5 6.5 9H3v6h3.5L11 19z"/><path class="w1" d="M15 9.5a3.5 3.5 0 0 1 0 5"/><path class="w2" d="M17.8 6.8a7.4 7.4 0 0 1 0 10.4"/><path class="x" d="m15.5 9.5 5 5m0-5-5 5"/></svg></button><input type="range" min="0" max="1" step="0.01" aria-label="音量"></div>
 
 <main id="top">
+  <nav class="langs"><a href="./" lang="ja" aria-current="page">日本語</a><a href="en/" lang="en">English</a></nav>
   <header class="text">
-    <h1>321CUE</h1>
-    <p class="lead">Irodori-TTSのための台本エディタ</p>
-    <p>Irodori-TTSは、日本語の文章を演技のついた声にするAIです。321CUEは、それを快適に使うための画面です。台本を書きながら声を作り、聴いて選び、並べて、ひとつの音声作品にできます。</p>
+    <h1 aria-label="321CUE"><svg class="cat" aria-hidden="true" viewBox="0 0 1932 1932"><clipPath id="cat-tile"><rect x="0" y="0" width="1932" height="1932" rx="425"/></clipPath><g clip-path="url(#cat-tile)"><rect x="0" y="0" width="1932" height="1932" fill="#c2c2c2"/><path d="M335 1945 C391 1728 494 1528 611 1362 C566 1290 554 1030 601 942 C710 964 838 1020 880 1066 C928 1028 975 998 1021 971 C1012 870 1032 556 1112 502 C1240 494 1500 610 1735 721 L1945 800 V1945Z" fill="#fff"/><path d="M387 1250 C400 790 890 262 1413 262 C1560 262 1690 310 1773 428" fill="none" stroke="#000" stroke-width="44" stroke-linecap="round" stroke-linejoin="round"/><path d="M340 1945 H214 C176 1810 206 1640 262 1505 C294 1428 348 1404 420 1385 C486 1367 548 1360 600 1374Z" fill="#000"/><path d="M1945 556 C1806 540 1768 580 1740 650 C1712 720 1697 800 1697 880 C1697 1100 1786 1398 1945 1459Z" fill="#000"/><path d="M335 1945 C391 1728 494 1528 611 1362 C566 1290 554 1030 601 942 C710 964 838 1020 880 1066 C928 1028 975 998 1021 971 C1012 870 1032 556 1112 502 C1240 494 1500 610 1735 721" fill="none" stroke="#000" stroke-width="62" stroke-linecap="round" stroke-linejoin="round"/><path d="M1030 1424 C1180 1284 1340 1183 1536 1130 C1510 1290 1290 1432 1030 1424Z" fill="none" stroke="#000" stroke-width="45" stroke-linecap="round" stroke-linejoin="round"/><path d="M1314 1215 C1330 1185 1372 1185 1386 1210 C1400 1236 1406 1264 1406 1300 L1352 1342 C1326 1306 1314 1262 1314 1215Z" fill="#000"/><path d="M587 1624 C640 1577 740 1522 826 1479 C832 1580 730 1645 587 1624Z" fill="none" stroke="#000" stroke-width="45" stroke-linecap="round" stroke-linejoin="round"/><path d="M710 1550 L757 1520 C766 1540 769 1558 769 1582 L718 1612 C710 1592 708 1572 710 1550Z" fill="#000"/><path d="M912 1699 C912 1672 978 1651 1012 1650 C1035 1650 1036 1672 1030 1694 C1022 1722 1012 1738 998 1752 C986 1764 934 1738 912 1699Z" fill="#777"/><path d="M965 1950 C978 1905 988 1862 992 1817 C1015 1858 1050 1897 1092 1942" fill="none" stroke="#000" stroke-width="44" stroke-linecap="round" stroke-linejoin="round"/></g></svg><svg viewBox="0 -38 3678 770" aria-hidden="true"><path d="M261 732Q200 732 146 710Q91 687 52 646Q14 604 0 547L119 505Q137 556 174 582Q211 609 261 609Q320 609 357 576Q394 542 394 483Q394 425 358 392Q321 359 260 359Q218 359 184 375L153 310L346 90H42V-25H499V82L346 262Q429 275 480 333Q530 391 530 479Q530 551 495 608Q460 666 399 699Q338 732 261 732ZM627 720V617L829 406Q888 344 921 306Q954 268 967 241Q980 214 980 186Q980 139 950 112Q921 85 875 85Q827 85 792 112Q756 140 741 193L622 156Q634 97 671 54Q708 11 761 -13Q814 -37 875 -37Q947 -37 1002 -10Q1056 16 1086 63Q1117 110 1117 172Q1117 233 1084 290Q1050 347 979 421L804 605H1127V720ZM1353 720V91H1209V-25H1489V720ZM2037 732Q1957 732 1889 704Q1821 675 1770 623Q1720 571 1692 500Q1665 430 1665 347Q1665 264 1692 194Q1720 124 1770 72Q1821 20 1889 -8Q1957 -37 2037 -37Q2116 -37 2180 -10Q2244 17 2288 62Q2332 106 2351 159L2229 216Q2208 160 2158 124Q2108 87 2037 87Q1967 87 1914 120Q1860 152 1830 211Q1801 270 1801 347Q1801 425 1830 484Q1860 543 1914 576Q1967 608 2037 608Q2108 608 2158 572Q2208 536 2229 479L2351 536Q2332 589 2288 634Q2244 678 2180 705Q2116 732 2037 732ZM2750 732Q2664 732 2598 696Q2531 660 2493 597Q2455 534 2455 454V-25H2591V447Q2591 494 2612 530Q2632 567 2668 588Q2704 608 2750 608Q2796 608 2832 588Q2868 567 2888 530Q2909 494 2909 447V-25H3045V454Q3045 534 3007 597Q2969 660 2902 696Q2836 732 2750 732ZM3183 720V-25H3678V95H3319V286H3658V406H3319V600H3678V720Z"/></svg></h1>
+    <p class="lead">書いたセリフが<span>すぐ声になる台本エディタ</span></p>
+    <p>ボイスドラマやナレーションを作るための音声合成ソフトです。言い方が気に入らなければ、言葉や演技を直してください。その行だけ、すぐ新しい声になります。</p>
     <div class="get">
-      <span class="btn main" aria-disabled="true"><svg viewBox="0 0 24 24" class="line"><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/><path d="M7 11l5 5 5-5"/><path d="M12 4v12"/></svg>ダウンロード<small>準備中</small></span>
-      <a class="btn" href="https://github.com/nomadoor/321CUE"><svg viewBox="0 0 16 16"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a>
+      <a class="btn main" href="https://github.com/nomadoor/321CUE/releases/latest/download/321CUE-windows.zip" aria-label="Windows版をダウンロード"><span class="mark" aria-hidden="true"><svg><use href="#i-win"/></svg><svg class="line"><use href="#i-get"/></svg></span>Windows版</a>
+      <a class="btn main" href="https://github.com/nomadoor/321CUE/releases/latest/download/321CUE-mac.zip" aria-label="Mac版をダウンロード"><span class="mark" aria-hidden="true"><svg><use href="#i-mac"/></svg><svg class="line"><use href="#i-get"/></svg></span>Mac版</a>
+      <a class="btn quiet" href="https://github.com/nomadoor/321CUE"><span class="mark" aria-hidden="true"><svg><use href="#i-git"/></svg><svg class="line"><use href="#i-out"/></svg></span>GitHub</a>
     </div>
+    <p class="ver"><span>v0.1.0</span><a href="#download">インストール方法<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></a></p>
   </header>
 
   <section>
@@ -46,7 +58,7 @@
   <section>
     <div class="text">
       <h2>言葉を選んで、演技をつける</h2>
-      <p>行の頭の「＋演技」を押して、「怒って」「声をひそめて」のような言葉を選びます。セリフの途中をなぞれば、そこから言い方を変えられます。言葉は500以上あり、この見本では5つを試せます。</p>
+      <p>行の先頭の「＋演技」を押して「怒って」のような言葉を選ぶと、行全体の言い方が変わります。セリフの一部を選んで、そこだけ別の演技にすることもできます。言葉は500以上あり、この見本では5つを試せます。</p>
     </div>
     <figure data-fig="acting"></figure>
   </section>
@@ -54,7 +66,7 @@
   <section>
     <div class="text">
       <h2>あくびやため息を入れる</h2>
-      <p>セリフの中で「（」を打つと、あくび、ため息、笑い、間といったフィラーを選んで、その場所に入れられます。あくびは「ふわあ……」と字でも書くと、はっきり出ます。フィラーは300以上あり、この見本では4つを試せます。</p>
+      <p>セリフの中で「（」を打つと、あくび、ため息、笑い、間といったフィラーを選んで、その場所に入れられます。あくびは「ふわあ……」と文字でも書くと、はっきり出ます。フィラーは300以上あり、この見本では4つを試せます。</p>
     </div>
     <figure data-fig="filler"></figure>
   </section>
@@ -69,31 +81,52 @@
 
   <section class="text">
     <h2>書き出す</h2>
-    <p>全体を1つのWAVにまとめるか、セリフごとに分けて書き出せます。</p>
-    <p>分けたときは、次のファイルも付きます。</p>
-    <ul>
-      <li>字幕（SRT）</li>
-      <li>動画編集ソフトで開けるタイムライン（FCPXML、OTIO）</li>
-    </ul>
+    <p>すべてのセリフを1つのWAVにまとめるか、セリフごとに分けて書き出せます。</p>
+    <p>セリフごとに分けると、字幕（SRT）とタイムライン（FCPXML、OTIO）も同時に書き出されます。タイムラインをDaVinci Resolveなどの対応する動画編集ソフトで読み込むと、321CUEで決めた位置にセリフが並び、そのまま編集を始められます。</p>
   </section>
 
   <section class="text">
     <h2>声を作るしくみ</h2>
-    <p>321CUEは、台本を書き、聴いて選び、並べるための画面です。声を作るのは、中に組み込んだ音声合成エンジン <a href="https://github.com/nyosegawa/speech.cpp">speech.cpp</a> です。</p>
-    <p>いま使える音声合成モデルは <a href="https://github.com/Aratako/Irodori-TTS">Irodori-TTS</a> だけです。</p>
-    <p>エンジンやモデルを自分で用意する必要はありません。最初に声を作るとき、必要なもの（約2GB）を自動でダウンロードします。あとは自分のパソコンの中で動きます。</p>
-    <p>登場人物の声は、文章で説明して作るか、録音から作ります。本人の許しがない声をまねること、人をだますことには使わないでください。</p>
+    <p>321CUEは、台本を書き、声を聴いて選び、並べるためのUIです。声は、内蔵の音声合成エンジン<a href="https://github.com/nyosegawa/speech.cpp">speech.cpp</a>が、自分のパソコンの中で作ります。</p>
+    <p>speech.cppではいろいろな音声合成モデルを使えますが、321CUEが現在対応しているのは<a href="https://github.com/Aratako/Irodori-TTS">Irodori-TTS</a>だけです。</p>
+    <p>登場人物の声は、どんな声かを文章で書いて作るか、録音した音声から作ります。</p>
   </section>
 
   <section class="text end" id="download">
     <h2>321CUEを使う</h2>
-    <p>Windows用のアプリです。</p>
+    <p>無料で使えます。MacはM1以降、macOS 15以降が必要です。</p>
     <div class="get">
-      <span class="btn main" aria-disabled="true"><svg viewBox="0 0 24 24" class="line"><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/><path d="M7 11l5 5 5-5"/><path d="M12 4v12"/></svg>ダウンロード<small>準備中</small></span>
-      <a class="btn" href="https://github.com/nomadoor/321CUE"><svg viewBox="0 0 16 16"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a>
+      <a class="btn main" href="https://github.com/nomadoor/321CUE/releases/latest/download/321CUE-windows.zip" aria-label="Windows版をダウンロード"><span class="mark" aria-hidden="true"><svg><use href="#i-win"/></svg><svg class="line"><use href="#i-get"/></svg></span>Windows版</a>
+      <a class="btn main" href="https://github.com/nomadoor/321CUE/releases/latest/download/321CUE-mac.zip" aria-label="Mac版をダウンロード"><span class="mark" aria-hidden="true"><svg><use href="#i-mac"/></svg><svg class="line"><use href="#i-get"/></svg></span>Mac版</a>
+      <a class="btn quiet" href="https://github.com/nomadoor/321CUE"><span class="mark" aria-hidden="true"><svg><use href="#i-git"/></svg><svg class="line"><use href="#i-out"/></svg></span>GitHub</a>
     </div>
+    <p class="ver"><span>v0.1.0</span></p>
+    <div class="how">
+      <div>
+        <h3>Windows</h3>
+        <ol>
+          <li>zipを右クリックして「すべて展開」する</li>
+          <li>中の<code>install.cmd</code>をダブルクリックする</li>
+          <li>「WindowsによってPCが保護されました」と出たら、「詳細情報」の「実行」を押す</li>
+        </ol>
+      </div>
+      <div>
+        <h3>Mac</h3>
+        <ol>
+          <li>zipを展開し、<code>321CUE.app</code>を「アプリケーション」に入れる</li>
+          <li>ダブルクリックし、開けないという警告が出たら閉じる</li>
+          <li>「システム設定」の「プライバシーとセキュリティ」で、321CUEの「このまま開く」を押す</li>
+        </ol>
+      </div>
+    </div>
+    <ul class="fine">
+      <li>初めて開くときに約500MB、初めて声を作るときに約1.7GBを自動でダウンロードします。</li>
+      <li>GPUがなくても動きますが、声を作るのに時間がかかります。</li>
+      <li>警告が出るのは、開発者の署名を付けていないためです。</li>
+    </ul>
   </section>
 </main>
-<script src="site.js"></script>
+<div id="next"><button>次は、演技をつける<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div>
+<script src="site.js?v=31ca24fc"></script>
 </body>
 </html>

@@ -43,15 +43,25 @@ function idleCommit(row) {
 // The character offset in the line's text at a point, or null when the point is not in it.
 function offsetAtPoint(text, x, y) {
   const c = document.caretRangeFromPoint ? document.caretRangeFromPoint(x, y) : null;
-  if (!c || !text.contains(c.startContainer)) return null;
+  return c ? offsetOf(text, c.startContainer, c.startOffset) : null;
+}
+function offsetOf(text, node, at) {
+  if (!node || !text.contains(node)) return null;
   const r = document.createRange();
   r.selectNodeContents(text);
-  r.setEnd(c.startContainer, c.startOffset);
+  r.setEnd(node, at);
   return r.toString().length;
+}
+// The letters of a line chosen from one place in it to the one the hand is at.
+function chooseTo(text, from, e) {
+  const b = text.getBoundingClientRect();
+  const f = offsetAtPoint(text, e.clientX, Math.max(b.top + 1, Math.min(b.bottom - 1, e.clientY)));
+  const s = f === null ? null : rangeAt(text, from, from), t = s && rangeAt(text, f, f);
+  if (t) getSelection().setBaseAndExtent(s.startContainer, s.startOffset, t.startContainer, t.startOffset);
 }
 // Every row starts as a copy of one made once.
 const rowTemplate = document.createElement("template");
-rowTemplate.innerHTML = `<div class="row"><div class="handle"><button tabindex="-1" title="ドラッグで並べ替え、右クリックでメニュー" aria-label="行のメニュー">${svg("grip")}</button></div><div class="who" tabindex="0"></div><div class="text" contenteditable="plaintext-only" spellcheck="false"></div><div class="side"></div></div>`;
+rowTemplate.innerHTML = `<div class="row"><div class="handle"><button tabindex="-1" title="${T`ドラッグで並べ替え、右クリックでメニュー`}" aria-label="${T`行のメニュー`}">${svg("grip")}</button></div><div class="who" tabindex="0"></div><div class="text" lang="ja" contenteditable="plaintext-only" spellcheck="false"></div><div class="side"></div></div>`;
 let rowIds = 0;   // a row keeps its own wherever it goes
 function makeRow(raw) {
   const r = rowTemplate.content.firstChild.cloneNode(true);
@@ -90,16 +100,20 @@ function makeRow(raw) {
   // Like Cosense: the line being edited shows its source, the others show acting and readings.
   // The press and a drag happen on the line as it is shown; when the hand lets go, the line turns
   // to its source with the same characters chosen.
-  // Being typed in, the browser chooses letters, until the hand leaves for another line: that
-  // chooses lines, as from a line not being typed in.
+  // Being typed in, the browser chooses letters, until the hand leaves the line: that chooses
+  // lines, as from a line not being typed in.
   text.addEventListener("mousedown", e => {
-    if (text.dataset.rendered || e.button !== 0) return;
+    if (text.dataset.rendered || e.button !== 0 || (MAC && e.ctrlKey)) return;
+    // Pressed on letters already chosen, the browser would pick them up and drop them in another line.
+    const was = getSelection();
+    if (!e.shiftKey && !was.isCollapsed) was.collapseToEnd();
     const away = ev => {
       if (!ev.buttons) { stop(); return; }
       const j = rowAtY(ev.clientY), i = rows.indexOf(row);
       if (j === i || i < 0) return;
       stop();
-      pickRows(i, ev);
+      const s = getSelection();
+      pickRows(i, ev, offsetOf(text, s.anchorNode, s.anchorOffset) ?? typedLength(text));
     };
     const stop = () => { removeEventListener("mousemove", away, true); removeEventListener("mouseup", stop, true); };
     addEventListener("mousemove", away, true);
@@ -124,9 +138,8 @@ function makeRow(raw) {
     e.preventDefault();
     const a = hitAt(text, e.clientX, e.clientY, e.target);
     openText(row);
-    const n = typedLength(text);
-    placeCaret(text, Math.min(a, n));
-    const anchor = rangeAt(text, Math.min(a, n), Math.min(a, n));
+    const from = Math.min(a, typedLength(text));
+    placeCaret(text, from);
     // While the hand is down, the window for chosen letters waits (onSelection) until it lets go.
     text.pressing = true;
     const move = ev => {
@@ -135,14 +148,10 @@ function makeRow(raw) {
       if (j !== i && i >= 0) {
         removeEventListener("mousemove", move, true);
         removeEventListener("mouseup", up, true);
-        text.pressing = false;
-        pickRows(i, ev);
+        pickRows(i, ev, from);
         return;
       }
-      const f = offsetAtPoint(text, ev.clientX, ev.clientY);
-      if (f === null || !anchor) return;
-      const rf = rangeAt(text, f, f);
-      if (rf) getSelection().setBaseAndExtent(anchor.startContainer, anchor.startOffset, rf.startContainer, rf.startOffset);
+      chooseTo(text, from, ev);
     };
     const up = () => {
       removeEventListener("mousemove", move, true);
@@ -305,35 +314,35 @@ function rowMenu(row) {
         const p = persona(n);
         opt(list, n, () => { hidePop(); insertRowAfter(i, `@${n} `); }, { avatar: n, play: (p && p.voice_url) || null });
       }
-      if (q && !names.includes(q)) opt(list, `「${q}」の行を追加`, () => { hidePop(); insertRowAfter(i, `@${q} `); });
+      if (q && !names.includes(q)) opt(list, T`「${q}」の行を追加`, () => { hidePop(); insertRowAfter(i, `@${q} `); });
     };
     s.appendChild(list);
     const inp = el("input");
-    inp.placeholder = "検索…";
+    inp.placeholder = T`検索…`;
     inp.addEventListener("input", () => fill(inp.value.trim()));
     inp.addEventListener("keydown", e => { if (!e.isComposing && e.key === "Enter") { e.preventDefault(); list.querySelector(".opt")?.click(); } });
     s.appendChild(inp);
     fill("");
     place(s, addLine.getBoundingClientRect(), { side: "right", gap: 10 });
   };
-  const addLine = opt(menu, "行を追加", sub, { chev: true });
+  const addLine = opt(menu, T`行を追加`, sub, { chev: true });
   addLine.addEventListener("mouseenter", sub);
   const leave = () => document.querySelectorAll(".submenu").forEach(m => m.remove());
   if (parseRaw(row.raw).kind === "dialogue") {
-    opt(menu, "この行全体の演技", () => { hidePop(); const l = row.el.querySelector(":scope > .lineact > .in"); lineActingPicker(row, (l || handle).getBoundingClientRect()); }).addEventListener("mouseenter", leave);
+    opt(menu, T`この行全体の演技`, () => { hidePop(); const l = row.el.querySelector(":scope > .lineact > .in"); lineActingPicker(row, (l || handle).getBoundingClientRect()); }).addEventListener("mouseenter", leave);
     sep(menu);
   }
-  opt(menu, "場面を追加", () => { hidePop(); insertRowAfter(i, "# "); }).addEventListener("mouseenter", leave);
-  opt(menu, "メモを追加", () => { hidePop(); insertRowAfter(i, "// "); }).addEventListener("mouseenter", leave);
+  opt(menu, T`場面を追加`, () => { hidePop(); insertRowAfter(i, "# "); }).addEventListener("mouseenter", leave);
+  opt(menu, T`メモを追加`, () => { hidePop(); insertRowAfter(i, "// "); }).addEventListener("mouseenter", leave);
   sep(menu);
   const pr = pickedRange();
   if (pr && pr[1] > pr[0] && i >= pr[0] && i <= pr[1]) {
     const n = pr[1] - pr[0] + 1;
-    opt(menu, `${n} 行を複製`, () => { hidePop(); dupPicked(); }).addEventListener("mouseenter", leave);
-    opt(menu, `${n} 行を削除`, () => { hidePop(); removePicked(); }, { cls: "red" }).addEventListener("mouseenter", leave);
+    opt(menu, T`${n} 行を複製`, () => { hidePop(); dupPicked(); }).addEventListener("mouseenter", leave);
+    opt(menu, T`${n} 行を削除`, () => { hidePop(); removePicked(); }, { cls: "red" }).addEventListener("mouseenter", leave);
   } else {
-  opt(menu, "複製", () => { hidePop(); insertRowAfter(i, row.raw); }).addEventListener("mouseenter", leave);
-  opt(menu, "削除", () => {
+  opt(menu, T`複製`, () => { hidePop(); insertRowAfter(i, row.raw); }).addEventListener("mouseenter", leave);
+  opt(menu, T`削除`, () => {
     hidePop();
     if (rows.length === 1) { row.raw = ""; paintRow(0); save(); return; }
     rows.splice(i, 1);
@@ -423,7 +432,7 @@ function paintRow(i, fits) {
     const unknown = !!state && !persona(p.speaker);
     who.classList.toggle("unknown", unknown);
     who.classList.toggle("missing", !unknown && personaMissing(p.speaker));
-    who.title = unknown ? "ペルソナがまだありません" : personaMissing(p.speaker) ? "声が設定されていません" : "";
+    who.title = unknown ? T`ペルソナがまだありません` : personaMissing(p.speaker) ? T`声が設定されていません` : "";
   } else {
     if (!sameWho) who.appendChild(el("span", "kind", KIND_LABEL[p.kind] || ""));
     who.classList.remove("missing", "unknown");
@@ -463,13 +472,13 @@ function paintLineActing(row, p) {
   // Actings put together stand one under another, each pressed on its own.
   lab.classList.toggle("none", !p.acting);
   lab.textContent = "";
-  if (!p.acting) { lab.appendChild(el("span", "in", "＋演技")); lab.title = ""; lab.classList.remove("err"); return; }
+  if (!p.acting) { lab.appendChild(el("span", "in", T`＋演技`)); lab.title = ""; lab.classList.remove("err"); return; }
   const conv = state && state.acting && state.acting.acting;
-  const known = !!conv && (conv[p.acting] || splitActing(p.acting).every(w => pickedGroup.has(w)));
+  const known = !!conv && (conv[p.acting] || actingKnown(p.acting));
   lab.appendChild(el("span", "in")).appendChild(actingName(p.acting));
   lab.classList.toggle("err", !!conv && !known);
   // Cut short when long: the whole is told to the hand on it.
-  lab.title = conv && !known ? "演技タグに変換できません" : p.acting;
+  lab.title = conv && !known ? T`演技タグに変換できません` : p.acting;
 }
 // An acting as written, put together or not (得意げに、早口で): one name, its dot the first one's colour.
 function actingName(acting) {
@@ -510,7 +519,7 @@ function lineActingPicker(row, r, typing, head, from) {
   // Among chosen lines nothing is opened to be typed in after.
   const many = pickedBesides(rows.indexOf(row)).length > 0;
   const done = label => { closeSelbar(true); setLineActing(row, label); if (!many) after(); };
-  candidatePicker(selbar, "acting", "この行全体の演技", c => done(c.label), cur ? () => done(null) : null, cur,
+  candidatePicker(selbar, "acting", T`この行全体の演技`, c => done(c.label), cur ? () => done(null) : null, cur,
     { onFree: q => done(q), onCancel: () => { closeSelbar(true); after(); }, onBack: () => { closeSelbar(true); after(); } });
 }
 function openLineActing(row, lab, byKey) {
@@ -532,7 +541,7 @@ function paintNote() {
   // One that starts when a voice is asked for is not a fault: the header says it.
   if (h && !h.ok && !h.switchable) {
     box.classList.add("err");
-    box.textContent = `音声エンジンが動いていません（${h.detail}）`;
+    box.textContent = T`音声エンジンが動いていません（${h.detail}）`;
     return;
   }
   const i = rows.findIndex(r => r.el.classList.contains("focus"));
@@ -541,7 +550,7 @@ function paintNote() {
     box.classList.add("err");
     box.textContent = ls.error;
   } else if (ls && ls.sent) {
-    box.appendChild(el("span", "k", "モデルに送る文"));
+    box.appendChild(el("span", "k", T`モデルに送る文`));
     box.appendChild(el("code", "", ls.sent));
   } else {
     // Nothing to say: the place stays empty (how to move a clip is told on the clip itself).
@@ -559,7 +568,7 @@ function paintSide1(i, side) {
   if (!personaMissing(p.speaker)) paintTakes(i, side);
   else if (asksVoice(i, p.speaker)) {
     // Where its takes would stand: the way to a voice, once for each who has none, black on the first.
-    const b = el("button", "btn ask-voice", `${p.speaker}の声を作る`);
+    const b = el("button", "btn ask-voice", T`${p.speaker}の声を作る`);
     b.classList.toggle("main", !rows.slice(0, i).some((r, k) => { const q = parseRaw(r.raw); return q.kind === "dialogue" && asksVoice(k, q.speaker); }));
     b.onclick = async () => {
       if (!persona(p.speaker)) { if (!await api("POST", "/api/personas", { name: p.speaker })) return; await refresh(false); }
@@ -591,17 +600,17 @@ function showChanged(name) {
 let handOn = null, handWait = 0;
 document.addEventListener("mouseover", e => { if (!e.target.closest(".cell")) handOn = null; });
 // Resting on it plays it, leaving stops it; a pass over it on the way elsewhere is silent.
-function hearOnHover(c, url) {
+function hearOnHover(c, url, play = () => playUrl(url, c), mine = () => current && current.url === url) {
   c.addEventListener("mouseenter", () => {
     clearTimeout(handWait);
     if (scene || (handOn && handOn.url === url && handOn.begun)) return;
     const on = handOn = { url, begun: false };
-    handWait = setTimeout(() => { on.begun = true; if (!(current && current.url === url && !audio.paused)) playUrl(url, c); }, 160);
+    handWait = setTimeout(() => { on.begun = true; if (!(mine() && !audio.paused)) play(); }, 160);
   });
   c.addEventListener("mouseleave", () => {
     clearTimeout(handWait);
     handOn = null;
-    if (current && current.url === url && !current.kept && !audio.paused) audio.pause();
+    if (mine() && !current.kept && !audio.paused) audio.pause();
   });
 }
 function takeCell(label, url, cls) {
@@ -631,9 +640,9 @@ function paintTakes(i, side) {
   // Takes made under conditions that no longer hold (another model, voice, setting): faint,
   // heard and chosen like the others, so the line can stay with them or go back to them.
   for (const t of (ls && ls.old_takes) || []) {
-    const c = takeCell("旧", t.url, `old ${chosen === t.id ? "adopted" : ""}`);
-    c.title = (t.seconds ? `${t.seconds.toFixed(1)}秒　` : "") + "変更前の設定で作ったテイク。" + (chosen === t.id ? "採用中" : "クリックで採用");
-    c.setAttribute("aria-label", "変更前の設定のテイクを採用");
+    const c = takeCell(T`旧`, t.url, `old ${chosen === t.id ? "adopted" : ""}`);
+    c.title = (t.seconds ? T`${t.seconds.toFixed(1)}秒　` : "") + T`変更前の設定で作ったテイク。` + (chosen === t.id ? T`採用中` : T`クリックで採用`);
+    c.setAttribute("aria-label", T`変更前の設定のテイクを採用`);
     c.onclick = () => press(i, t.id);
     box.appendChild(c);
   }
@@ -642,8 +651,8 @@ function paintTakes(i, side) {
     let c;
     if (t) {
       c = takeCell(String(k + 1), t.url, chosen === t.id ? "adopted" : "");
-      c.title = (t.seconds ? `${t.seconds.toFixed(1)}秒　` : "") + (chosen === t.id ? "採用中" : "クリックで採用");
-      c.setAttribute("aria-label", `テイク${k + 1}を採用`);
+      c.title = (t.seconds ? T`${t.seconds.toFixed(1)}秒　` : "") + (chosen === t.id ? T`採用中` : T`クリックで採用`);
+      c.setAttribute("aria-label", T`テイク${k + 1}を採用`);
       c.onclick = () => press(i, t.id);
     } else {
       c = el("span", "cell");
@@ -651,22 +660,22 @@ function paintTakes(i, side) {
         busyLeft--;
         c.classList.add("busy");
         c.textContent = "…";
-        c.title = "生成中";
+        c.title = T`生成中`;
       } else if (failLeft > 0) {
         // This take failed: it is not tried again by itself, the press asks for it again.
         failLeft--;
         c.classList.add("failed", "ask");
         c.textContent = "!";
-        c.title = `${ls.error}\nクリックで作り直す`;
+        c.title = `${ls.error}\n${T`クリックで作り直す`}`;
         c.onclick = () => api("POST", "/api/generate", { raw: row.raw });
       } else if (any || (ls && ls.generating)) {
         c.classList.add("queued");
         c.textContent = String(k + 1);
-        c.title = "生成待ち";
+        c.title = T`生成待ち`;
       } else {
         c.classList.add(failed ? "failed" : "pending");
         c.textContent = failed ? "!" : String(k + 1);
-        c.title = ls && ls.error ? ls.error : state.auto ? "行を離れると生成します" : "クリックでこの行を生成";
+        c.title = ls && ls.error ? ls.error : state.auto ? T`行を離れると生成します` : T`クリックでこの行を生成`;
         if (!failed && !state.auto) {
           c.classList.add("ask");
           c.onclick = () => api("POST", "/api/generate", { raw: row.raw });
@@ -678,8 +687,8 @@ function paintTakes(i, side) {
   side.appendChild(box);
   const redo = el("button", "redo");
   redo.appendChild(icon("redo"));
-  redo.title = "採用中のテイクを残して、ほかを作り直す";
-  redo.setAttribute("aria-label", "採用中以外のテイクを作り直す");
+  redo.title = T`採用中のテイクを残して、ほかを作り直す`;
+  redo.setAttribute("aria-label", T`採用中以外のテイクを作り直す`);
   redo.disabled = !(ls && ls.key && ls.takes.some(Boolean));
   redo.onclick = () => ls && ls.key && api("POST", "/api/redo", { key: ls.key });
   side.appendChild(redo);
@@ -779,8 +788,8 @@ function paintPicked(settled) {
   if (!r || !settled) { rowbar.hidden = true; return; }
   const n = r[1] - r[0] + 1;
   rowbar.textContent = "";
-  const b1 = el("button"); b1.appendChild(icon("copy")); b1.dataset.tip = `${n} 行を複製`; b1.setAttribute("aria-label", b1.dataset.tip); b1.onclick = () => dupPicked();
-  const b2 = el("button", "red"); b2.appendChild(icon("trash")); b2.dataset.tip = `${n} 行を削除 (Del)`; b2.setAttribute("aria-label", `${n} 行を削除`); b2.onclick = () => removePicked();
+  const b1 = el("button"); b1.appendChild(icon("copy")); b1.dataset.tip = T`${n} 行を複製`; b1.setAttribute("aria-label", b1.dataset.tip); b1.onclick = () => dupPicked();
+  const b2 = el("button", "red"); b2.appendChild(icon("trash")); b2.dataset.tip = T`${n} 行を削除 (Del)`; b2.setAttribute("aria-label", T`${n} 行を削除`); b2.onclick = () => removePicked();
   rowbar.append(b1, b2);
   rowbar.hidden = false;
   placeRowbar();
@@ -817,22 +826,52 @@ function rowAtY(y) {
   });
   return best;
 }
-// Lines chosen while the hand is down; the editor scrolls when the hand nears its top or bottom.
-function pickRows(a, e) {
-  if (document.activeElement && document.activeElement.closest && document.activeElement.closest("#editor")) document.activeElement.blur();
-  getSelection().removeAllRanges();
-  closeSelbar();
-  rowPick = { a, b: rowAtY(e.clientY) };
-  paintPicked();
-  let lastY = e.clientY;
+// The line a drag from line a has reached: another one counts once the hand is at its middle (half a
+// line into a tall one), so going just out of a line chooses that line alone.
+function rowReached(a, y) {
+  const j = rowAtY(y);
+  if (j === a) return a;
+  const b = rows[j].el.getBoundingClientRect(), into = j < a ? b.bottom - y : y - b.top;
+  return into < Math.min(b.height / 2, 23) ? j + Math.sign(a - j) : j;
+}
+// A drag that has left line a, begun at the letter `from` of it: lines are chosen while the hand is out
+// of that line, its letters again when it comes back, so what is chosen is always where the hand is.
+// The editor scrolls when the hand nears its top or bottom.
+function pickRows(a, e, from) {
+  const row = rows[a], text = row.el.querySelector(".text");
+  let at = e;
+  const follow = () => {
+    if (rowAtY(at.clientY) === a) {
+      if (rowPick) { editor.inert = false; dropPick(); text.pressing = true; placeCaret(openText(row), from); }
+      chooseTo(text, from, at);
+      return;
+    }
+    if (!rowPick) {
+      text.pressing = false;
+      if (document.activeElement && document.activeElement.closest && document.activeElement.closest("#editor")) document.activeElement.blur();
+      getSelection().removeAllRanges();
+      closeSelbar();
+      // WebKit goes on choosing letters, and would put the caret in the line the hand is over.
+      editor.inert = true;
+    }
+    rowPick = { a, b: rowReached(a, at.clientY) };
+    paintPicked();
+  };
+  follow();
   const timer = setInterval(() => {
-    const b = editor.getBoundingClientRect();
-    const v = lastY < b.top + 32 ? -12 : lastY > b.bottom - 32 ? 12 : 0;
-    if (v) { editor.scrollTop += v; rowPick.b = rowAtY(lastY); paintPicked(); }
+    const b = editor.getBoundingClientRect(), y = at.clientY;
+    const v = y < b.top + 32 ? -12 : y > b.bottom - 32 ? 12 : 0;
+    if (v && rowPick) { editor.scrollTop += v; follow(); }
   }, 30);
   hold(e, { still: true, slack: 0,
-    move: ev => { lastY = ev.clientY; rowPick.b = rowAtY(ev.clientY); paintPicked(); },
-    done: () => { clearInterval(timer); paintPicked(true); } });
+    move: ev => { at = ev; follow(); },
+    done: () => {
+      clearInterval(timer);
+      editor.inert = false;
+      if (rowPick) { paintPicked(true); return; }
+      text.pressing = false;
+      requestAnimationFrame(onSelection);
+    } });
 }
 // A chosen line's name or acting: what is picked there goes to all of the chosen lines.
 const isPickedHead = t => { const r = pickedRange(), h = t.closest && t.closest(".row > .who, .row > .lineact"); if (!r || !h) return false; const i = rows.findIndex(x => x.el.contains(h)); return i >= r[0] && i <= r[1]; };

@@ -21,23 +21,23 @@ function plainMarks(line, judge) {
     set(L, N, "m"); set(N, A, "n"); set(A, B, "a");
     const conv = (state && state.acting) || null;
     const name = m[2], act = m[3].replace(/[ 　\t]+$/, "");
-    if (OPEN(act[0]) && closingParen(act, 0) < 0) wrong(A, A + act.length, "かっこが閉じていません");
+    if (OPEN(act[0]) && closingParen(act, 0) < 0) wrong(A, A + act.length, T`かっこが閉じていません`);
     if (state && name) {
-      if (!persona(name)) wrong(N, A, "ペルソナがまだありません");
-      else if (personaMissing(name)) wrong(N, A, "声が設定されていません");
+      if (!persona(name)) wrong(N, A, T`ペルソナがまだありません`);
+      else if (personaMissing(name)) wrong(N, A, T`声が設定されていません`);
     }
-    if (conv && p.acting && !conv.acting[p.acting]) wrong(A, A + act.length, "演技タグに変換できません");
+    if (conv && p.acting && !conv.acting[p.acting]) wrong(A, A + act.length, T`演技タグに変換できません`);
     const body = p.body;
     for (const x of body.matchAll(/(\[|\]|[(（][^)）]*[)）])/g)) set(B + x.index, B + x.index + x[0].length, x[0].length > 1 ? "a" : "m");
     // A bracket never closed: from it to the end of the line.
     for (let i = 0; i < body.length; i++) {
       const c = body[i];
       if (c === "\\" && i + 1 < body.length && isEsc(body[i + 1])) { i++; continue; }
-      if ((c === "[" && closingAt(body, i) < 0) || (OPEN(c) && closingParen(body, i) < 0)) { wrong(B + i, n, "かっこが閉じていません"); break; }
+      if ((c === "[" && closingAt(body, i) < 0) || (OPEN(c) && closingParen(body, i) < 0)) { wrong(B + i, n, T`かっこが閉じていません`); break; }
     }
     if (conv) for (const q of pieces(body)) {
-      if (q.t === "point" && !conv.sound[q.w]) wrong(B + q.o, B + q.o + q.len, "演技タグに変換できません");
-      if (q.t === "range" && !conv.acting[q.acting]) wrong(B + q.to + q.wl + 1, B + q.o + q.len, "演技タグに変換できません");
+      if (q.t === "point" && !conv.sound[q.w]) wrong(B + q.o, B + q.o + q.len, T`演技タグに変換できません`);
+      if (q.t === "range" && !conv.acting[q.acting]) wrong(B + q.to + q.wl + 1, B + q.o + q.len, T`演技タグに変換できません`);
     }
   }
   return { cls, bad };
@@ -175,6 +175,10 @@ acEl.hidden = true;
 document.body.appendChild(acEl);
 let acCtx = null, acList = [], acHot = -1, acShut = null, acSeq = 0;
 // The line being edited in the rich view: its words only, the name and line acting being apart.
+// What stands before the caret in an acting or a sound begun. An English name has spaces in it:
+// (cheerful, an|
+const NAME_BEGUN = LANG === "ja" ? "([^ 　\\t()（）\\[\\]\\\\]*)$" : "((?:[A-Za-z,] |[^ 　\\t()（）\\[\\]\\\\])*)$";
+const IN_ACTING = new RegExp(`\\][(（]${NAME_BEGUN}`), IN_SOUND = new RegExp(`(^|[^\\\\\\]])[(（]${NAME_BEGUN}`), IN_HEAD = new RegExp(`^[ 　\\t]*[@＠][^ 　\\t()（）\\[\\]]+[(（]${NAME_BEGUN}`);
 function richContext() {
   const t = document.activeElement;
   const row = t && t.classList.contains("text") && rows.find(r => r.el.contains(t));
@@ -185,8 +189,8 @@ function richContext() {
   if (at <= headLen(body)) return null;
   const before = body.slice(0, at), after = body.slice(at);
   let m;
-  if ((m = /\][(（]([^ 　\t()（）\[\]\\]*)$/.exec(before))) return { want: "acting", q: m[1], from: at - m[1].length, at, after, row, t };
-  if ((m = /(^|[^\\\]])[(（]([^ 　\t()（）\[\]\\]*)$/.exec(before))) return { want: "sound", q: m[2], from: at - m[2].length, at, after, row, t };
+  if ((m = IN_ACTING.exec(before))) return { want: "acting", q: m[1], from: at - m[1].length, at, after, row, t };
+  if ((m = IN_SOUND.exec(before))) return { want: "sound", q: m[2], from: at - m[2].length, at, after, row, t };
   return null;
 }
 function plainContext() {
@@ -198,11 +202,11 @@ function plainContext() {
   const before = v.slice(ls, at), after = v.slice(at, le);
   let m;
   if ((m = /^[ 　\t]*[@＠]([^ 　\t()（）\[\]]*)$/.exec(before))) return { want: "name", q: m[1], from: at - m[1].length, at, after };
-  if ((m = /^[ 　\t]*[@＠][^ 　\t()（）\[\]]+[(（]([^ 　\t()（）\[\]\\]*)$/.exec(before))) return { want: "acting", head: true, q: m[1], from: at - m[1].length, at, after };
+  if ((m = IN_HEAD.exec(before))) return { want: "acting", head: true, q: m[1], from: at - m[1].length, at, after };
   // In the words of a line someone says (after its head).
   if (!/^[ 　\t]*[@＠][^ 　\t]*[ 　\t]/.test(before)) return null;
-  if ((m = /\][(（]([^ 　\t()（）\[\]\\]*)$/.exec(before))) return { want: "acting", q: m[1], from: at - m[1].length, at, after };
-  if ((m = /(^|[^\\\]])[(（]([^ 　\t()（）\[\]\\]*)$/.exec(before))) return { want: "sound", q: m[2], from: at - m[2].length, at, after };
+  if ((m = IN_ACTING.exec(before))) return { want: "acting", q: m[1], from: at - m[1].length, at, after };
+  if ((m = IN_SOUND.exec(before))) return { want: "sound", q: m[2], from: at - m[2].length, at, after };
   return null;
 }
 async function acCandidates(ctx) {
@@ -214,13 +218,13 @@ async function acCandidates(ctx) {
   const pal = await loadPalette(ctx.want);
   const seen = new Set(), out = [];
   for (const c of [...usedInScript(ctx.want, pal).map(([c]) => c), ...pal.items]) {
-    if (seen.has(c.label) || !c.label.includes(ctx.q)) continue;
+    if (seen.has(c.label) || !c.label.includes(ctx.q.toLowerCase())) continue;
     seen.add(c.label);
     out.push({ label: c.label, group: c.group });
   }
   // Then the nearest in meaning, as the window's search finds them.
   if (ctx.q) {
-    const r = await fetch(`/api/acting?want=${ctx.want}&q=${encodeURIComponent(ctx.q)}`).then(r => r.json()).catch(() => null);
+    const r = await actingLike(ctx.want, ctx.q);
     for (const c of (r && r.items) || []) if (!seen.has(c.label)) { seen.add(c.label); out.push({ label: c.label, group: c.group }); }
   }
   return out;
@@ -245,8 +249,9 @@ function plainCaretRect(at, root = plainBack) {
   }
   return root.getBoundingClientRect();
 }
+const acContext = () => (view === "text" ? (document.activeElement === plain ? plainContext() : null) : richContext());
 async function acUpdate() {
-  const ctx = view === "text" ? (document.activeElement === plain ? plainContext() : null) : richContext();
+  const ctx = acContext();
   const key = ctx && `${ctx.want}:${ctx.from}`;
   // Shut with Esc, it stays shut while that mark is typed in; a mark typed anew opens it again.
   if (!ctx) acShut = null;
@@ -289,7 +294,8 @@ function acPaintHot() {
 // Taken: the typed part becomes the name or label; a bracket is closed (once: one already there
 // is stepped over), and a line's head gets the space before its words.
 function acPick(k) {
-  const ctx = acCtx, c = acList[k];
+  // What was typed since the list was made goes too: an answer may be slower than the hand.
+  const now = acContext(), ctx = now && acCtx && now.want === acCtx.want && now.from === acCtx.from ? now : acCtx, c = acList[k];
   if (!ctx || !c) return;
   acHide();
   (ctx.t || plain).focus();

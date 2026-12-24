@@ -52,15 +52,28 @@ script() { cat ~/321CUE/*.txt; }
 japanese=com.apple.inputmethod.Kotoeri.RomajiTyping
 "$hand" ime $japanese; "$hand" ime $japanese.Japanese; sleep 3; "$hand" ime com.apple.keylayout.ABC; "$hand" ime com.apple.keylayout.US
 
+menus() { osascript -e 'tell application "System Events" to tell process "321cue" to get name of menu bar items of menu bar 1' 2>&1; }
+# First in English, as GitHub's Mac is, then from nothing again on a Mac in Japanese.
+defaults read -g AppleLanguages | tr -d '\n '; echo
 open "$app"; until_is 60 answers yes; sleep 5
 ok "it opens" "$(answers)" yes
+ok "in English" "$(menus)" "Apple, 321CUE, Edit, Window"
+ok "the sample in English" "$(ls ~/321CUE)" "$(printf 'Welcome to 321CUE!.takes\nWelcome to 321CUE!.txt')"
+api POST /api/pick-folder "{\"start\":\"$HOME\",\"label\":\"Use this folder\"}" > /dev/null & sleep 4; shot 0-english; key 'key code 53' 1; wait $!
+quit; until_is 15 up gone; ok "it ends" "$(up)" gone
+rm -rf ~/321CUE ~/.local/share/321cue ~/Library/WebKit/com.nomadoor.321cue
+defaults write com.nomadoor.321cue AppleLanguages '(ja)'
+
+open "$app"; until_is 60 answers yes; sleep 5
+ok "in Japanese" "$(menus)" "Apple, 321CUE, 編集, ウインドウ"
+ok "the sample in Japanese" "$(ls ~/321CUE | grep -c '^321CUEへようこそ')" 2
 shot 1-opened
-osascript -e 'tell application "System Events" to tell process "321cue" to get {name, position, size} of windows' -e 'tell application "System Events" to tell process "321cue" to get name of menu bar items of menu bar 1' 2>&1
+osascript -e 'tell application "System Events" to tell process "321cue" to get {name, position, size} of windows' 2>&1
 ls -R ~/321CUE | head -20
 
 
 echo "== a folder is chosen"
-api POST /api/pick-folder "{\"start\":\"$HOME\"}" > "$shown/../picked" & sleep 4; shot 2-folder; key 'key code 36' 1; wait $!
+api POST /api/pick-folder "{\"start\":\"$HOME\",\"label\":\"このフォルダにする\"}" > "$shown/../picked" & sleep 4; shot 2-folder; key 'key code 36' 1; wait $!
 cat "$shown/../picked"; echo; ok "the folder" "$(cat "$shown/../picked")" "\"$HOME\""
 
 echo "== put away, and back from the Dock"
@@ -78,7 +91,7 @@ echo "== writing"
 open "$app"; until_is 30 answers yes; sleep 4; shot 5-again
 ok "it stands where it stood" "$(osascript -e 'tell application "System Events" to tell process "321cue" to get {position, size} of window 1' 2>&1)" "10, 40, 980, 640"
 if [ -n "${LINE:-}" ]; then
-  "$hand" click 120 253; sleep 2; "$hand" click $LINE; sleep 1; shot 5-line
+  "$hand" click 120 264; sleep 2; "$hand" click $LINE; sleep 1; shot 5-line
   key 'keystroke "abc"'; key 'keystroke "a" using command down'; key 'keystroke "c" using command down'
   echo "copied: $(pbpaste)"; case "$(pbpaste)" in *abc*) ok copy yes yes;; *) ok copy no yes;; esac
   key 'key code 124'; key 'keystroke "v" using command down' 1; shot 6-pasted
@@ -122,9 +135,15 @@ for _ in $(seq 300); do
 done
 shot 4-made
 # The first clip of the timeline taken 50px to the right: 2 seconds, kept beside the script.
-"$hand" click 120 253; sleep 2; "$hand" drag 480 494 50; sleep 2; shot 4-moved
+"$hand" click 120 264; sleep 2; "$hand" drag 480 494 50; sleep 2; shot 4-moved
 gaps=$(python3 -c 'import glob,json,os; print(*[l["gap"] for f in glob.glob(os.path.expanduser("~/321CUE/*.json")) for l in json.load(open(f))["lines"] if l.get("gap")])')
 case "$gaps" in 1.[789]*|2.[012]*) ok "a clip is moved" yes yes;; *) ok "a clip is moved" "$gaps" "about 2.0";; esac
+# The first line of a new script stays in sight when Enter takes the caret from it.
+"$hand" ime com.apple.keylayout.ABC; "$hand" click 169 239; sleep 2
+key 'keystroke "abc"' 1; key 'key code 36' 2; shot 12-new-script
+ok "a new script" "$(ls ~/321CUE/*.txt | wc -l | tr -d ' ')" 2
+screencapture -x -R440,140,200,26 "$shown/../line.png"; sips -s format bmp "$shown/../line.png" --out "$shown/../line.bmp" > /dev/null
+ok "its first line is seen" "$(python3 -c 'import sys; print("yes" if len(set(open(sys.argv[1], "rb").read()[200:])) > 12 else "no")' "$shown/../line.bmp")" yes
 tail -3 ~/.local/share/321cue/speech.log
 state '[(l["raw"][:12], len(l.get("takes") or [])) for l in s["lines"]]'
 mkdir -p "$shown/voices"; find ~/321CUE -name '*.wav' -newer "$shown/1-opened.png" -exec cp {} "$shown/voices/" \; ; ls -la "$shown/voices"

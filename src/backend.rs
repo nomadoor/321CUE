@@ -448,9 +448,9 @@ impl Backend {
                         model: None,
                         preparing: starting.is_some(),
                         detail: match &starting {
-                            Some(l) => format!("{l} で Irodori を起動しています（GPU の順番待ちの場合もあります）"),
-                            None if server.is_some() => "Irodori は停止しています。生成するときに起動します".into(),
-                            None => format!("Irodori（{url}）に接続できません"),
+                            Some(l) => format!("{l} で外部サーバーを起動しています（GPU の順番待ちの場合もあります）"),
+                            None if server.is_some() => "外部サーバーは停止しています。生成するときに起動します".into(),
+                            None => format!("外部サーバー（{url}）に接続できません"),
                         },
                         models: offered.iter().map(|c| label_of(c)).collect(),
                         loaded: None,

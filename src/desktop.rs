@@ -49,20 +49,20 @@ fn osascript(lines: &[&str], arg: &std::ffi::OsStr) -> std::io::Result<std::proc
     c.arg("--").arg(arg).output()
 }
 
-/// The system's window for choosing a folder, opened at `start`. None when it is closed without choosing.
+/// The system's window for choosing a folder, opened at `start`; its button says `label`. None when it is closed without choosing.
 #[cfg(windows)]
-pub fn pick_folder(start: &std::path::Path) -> windows::core::Result<Option<std::path::PathBuf>> {
+pub fn pick_folder(start: &std::path::Path, label: &str) -> windows::core::Result<Option<std::path::PathBuf>> {
     use windows::Win32::Foundation::ERROR_CANCELLED;
     use windows::Win32::System::Com::*;
     use windows::Win32::UI::Shell::*;
     use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
-    use windows::core::{HRESULT, HSTRING, w};
+    use windows::core::{HRESULT, HSTRING};
     unsafe {
         CoInitializeEx(None, COINIT_APARTMENTTHREADED).ok()?;
         let chosen = (|| {
             let d: IFileOpenDialog = CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER)?;
             d.SetOptions(d.GetOptions()? | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM)?;
-            d.SetOkButtonLabel(w!("このフォルダにする"))?;
+            d.SetOkButtonLabel(&HSTRING::from(label))?;
             // The folder may not be made yet: the nearest one that is there.
             if let Some(at) = start.ancestors().find(|p| p.is_dir()) {
                 if let Ok(item) = SHCreateItemFromParsingName::<_, _, IShellItem>(&HSTRING::from(at), None) {
@@ -93,7 +93,7 @@ pub fn nearest(start: &std::path::Path) -> std::path::PathBuf {
     start.ancestors().find_map(|p| p.canonicalize().ok().filter(|p| p.is_dir())).unwrap_or("/".into())
 }
 #[cfg(target_os = "macos")]
-pub fn pick_folder(start: &std::path::Path) -> std::io::Result<Option<std::path::PathBuf>> {
+pub fn pick_folder(start: &std::path::Path, _: &str) -> std::io::Result<Option<std::path::PathBuf>> {
     let at = nearest(start);
     let o = osascript(&["on run a", "activate", "POSIX path of (choose folder default location (POSIX file (item 1 of a)))", "end run"], at.as_os_str())?;
     let (out, err) = (String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr));

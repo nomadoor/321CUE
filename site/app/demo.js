@@ -96,7 +96,7 @@
 
   const SHOW = {
     async write({ rest, until, press, type, key, hear, cells, spot, glide }) {
-      say("セリフを書く");
+      say(L("セリフを書く", "Write a line: “You could have woken me up, you know.”"));
       const t = rows[3].el.querySelector(".text");
       await press(t, .55, .7);
       placeCaret(t, t.textContent.length);
@@ -104,22 +104,21 @@
       await rest(450);
       await type("ていうか、起こしてよ。");
       await rest(450);
-      say("改行すると、声が4つできる");
+      say(L("改行すると、声が4つできる", "Press Enter, and four takes are made"));
       key("Enter");
       await glide(spot(rows[4].el.querySelector(".side"), .3, 1.6));
       await until(() => cells(4).length === 4);
       await rest(350);
-      say("カーソルをのせると聴ける");
+      say(L("カーソルをのせると聴ける", "Rest the pointer on a take to hear it"));
       await hear(cells(4)[0]);
       await hear(cells(4)[1]);
       await hear(cells(4)[2]);
-      say("押すと、そのテイクに決まる");
+      say(L("押すと、そのテイクに決まる", "Click a take to use it"));
       await press(cells(4)[2], .55, .8);
       await rest(900);
     },
-    async acting({ rest, until, press, hear, cells }) {
+    async acting({ rest, until, press, hear, cells, glide, spot, down, up }) {
       const pick = async (group, word) => {
-        if (selbar.hidden || !selbar.querySelector(".pk-item")) await press(rows[0].el.querySelector(".lineact > .in"), .5);
         await until(() => !selbar.hidden && selbar.querySelector(".pk-item"));
         await rest(200);
         await press([...selbar.querySelectorAll(".pk-tab")].find(b => b.textContent === GROUP_EMOJI[group]));
@@ -128,35 +127,52 @@
         const item = [...selbar.querySelectorAll(".pk-item")].filter(b => b.textContent === word && b.getBoundingClientRect().bottom <= list.bottom && b.getBoundingClientRect().top >= list.top).pop();
         if (!item) throw new Error(`${word} is not in view`);
         await press(item, .4);
-        await until(() => cells(0).length === 4 && cells(0)[0].dataset.url.includes(CUE.voicesOf(rows[0].raw)[0].f) && parseRaw(rows[0].raw).acting === word);
+        await until(() => rows[0].raw.includes(`(${word})`) && cells(0).length === 4 && cells(0)[0].dataset.url.includes(CUE.voicesOf(rows[0].raw)[0].f));
       };
-      say("演技をつけない声");
+      const text = () => rows[0].el.querySelector(".text");
+      say(L("演技をつけない声", "With no acting: “Fine, do what you want. But do come home, okay?”"));
       await hear(cells(0)[0]);
-      say("「怒って」をつける");
-      await pick("anger", "怒って");
+      say(L("行全体に「怒って」をつける", "Add “furious, shouting” to the whole line"));
+      await press(rows[0].el.querySelector(".lineact > .in"), .5);
+      await pick("anger", named("怒って"));
       await hear(cells(0)[0]);
-      say("「声をひそめて」に替える");
-      await pick("fear", "声をひそめて");
+      say(L("後半だけを選んで、「泣きそうに」をつける", "Select the second half and add “tearful, trembling”"));
+      closeSelbar(true);
+      await rest(200);
+      const all = text().textContent, from = all.indexOf("でも"), to = all.lastIndexOf("。");
+      const at = (n, fx) => spot({ getBoundingClientRect: () => rangeAt(text(), n, n + 1).getBoundingClientRect() }, fx);
+      await glide(at(from, .05));
+      await rest(150);
+      down();
+      await rest(100);
+      await glide(at(to - 1, .95), 1, 1.8);
+      await rest(200);
+      up();
+      const button = () => !selbar.hidden && [...selbar.querySelectorAll("button")].find(b => b.textContent === T`演技` && !b.disabled);
+      await until(button);
+      await rest(400);
+      await press(button());
+      await pick("sadness", named("泣きそうに"));
       await hear(cells(0)[0]);
       await rest(400);
     },
     async filler({ rest, until, press, type, hear, cells, glide, spot }) {
       const t = rows[0].el.querySelector(".text");
-      say("フィラーを入れる前の声");
+      say(L("フィラーを入れる前の声", "Before the filler: “Sorry, I was asleep.”"));
       await hear(cells(0)[0]);
-      say("（ を打って、「あくび」を選ぶ");
+      say(L("（ を打って、「あくび」を選ぶ", "Type ( and choose “yawning”"));
       await press(t, .1);
       placeCaret(t, 0);
       await rest(300);
       await type("(");
-      const yawn = () => [...document.querySelectorAll(".ac-item")].find(b => b.textContent === "あくび");
+      const yawn = () => [...document.querySelectorAll(".ac-item")].find(b => b.textContent === named("あくび"));
       await until(yawn);
       await rest(600);
       await press(yawn(), .3);
       await rest(300);
       await type("ふわあ……");
       await rest(300);
-      say("あくびをしてから、話しだす");
+      say(L("あくびをしてから、話しだす", "Now there is a yawn before the words"));
       document.activeElement.blur();
       await glide(spot(rows[0].el.querySelector(".side"), .3, 1.6));
       await until(() => cells(0).length === 4 && cells(0)[0].dataset.url.includes(CUE.voicesOf(rows[0].raw)[0].f));
@@ -165,16 +181,16 @@
     },
     async timeline({ rest, until, press, glide, spot, down, up }) {
       const clip = () => document.querySelectorAll("#tl-canvas .clip")[1];
-      say("2つのセリフを聴いてみる");
+      say(L("2つのセリフを聴いてみる", "Listen to two lines"));
       await press($("tl-play"));
       await until(() => scene && scene.at, 8000);
       // Stopped in the quiet at the end of the second, before a sound of the third.
-      const end = scene.items[1].end;
+      const end = scene.parts[1].end;
       await glide(spot($("tl-stop")));
       await until(() => !scene || sceneTime() > end - .35, 15000);
       await press($("tl-stop"));
       await rest(400);
-      say("2つめを右へずらして、間を空ける");
+      say(L("2つめを右へずらして、間を空ける", "Move the second to the right to leave a pause"));
       const p = spot(clip(), .5);
       await glide(p);
       await rest(150);
@@ -184,7 +200,7 @@
       await rest(500);
       up();
       await rest(600);
-      say("もう一度聴くと、間が変わっている");
+      say(L("もう一度聴くと、間が変わっている", "Listen again, and the pause is longer"));
       await press($("tl-play"));
       await until(() => scene && scene.at, 8000);
       await until(() => !scene, 30000);
@@ -246,12 +262,12 @@
   }, true);
   // What sounds now, for the page's dots: [{url, t}] in seconds.
   function sounding() {
-    if (scene && scene.at) { const t = sceneTime(); return scene.items.filter(i => i.start <= t && t < i.end).map(i => ({ url: i.url, t: t - i.start })); }
+    if (scene && scene.at) { const t = sceneTime(); return scene.parts.filter(i => i.start <= t && t < i.end).map(i => ({ url: i.url, t: t - i.start })); }
     return current && !audio.paused ? [{ url: current.url, t: audio.currentTime }] : [];
   }
   // How loud, from the page around: the app's own level, not kept.
   function volume(v) { hearVol = v; audio.volume = hearLevel(); if (scene && scene.master && loud) scene.master.gain.value = MUTED ? 0 : hearLevel(); }
   Object.assign(CUE, { play, end, sounding, sound: setSound, volume, showing: () => on });
   Object.defineProperty(CUE, "ready", { get: () => !booting });
-  const opened = setInterval(() => { if (viewReady) { clearInterval(opened); setTimeout(() => { booting = false; }, 200); } }, 50);
+  const opened = setInterval(() => { if (typeof viewReady !== "undefined" && viewReady) { clearInterval(opened); setTimeout(() => { booting = false; }, 200); } }, 50);
 }

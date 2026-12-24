@@ -14,10 +14,13 @@ pub enum Ask {
     /// Close it, as its × does: 終了 on a Mac.
     #[cfg(target_os = "macos")]
     Close,
-    /// Have a folder chosen, in a panel of the window's; begun at the path. None when it is closed without choosing.
+    /// Have a folder chosen, in a panel of the window's; begun at the path, its button saying the words. None when it is closed without choosing.
     #[cfg(target_os = "macos")]
-    Pick(std::path::PathBuf, tokio::sync::oneshot::Sender<Option<std::path::PathBuf>>),
+    Pick(std::path::PathBuf, String, tokio::sync::oneshot::Sender<Option<std::path::PathBuf>>),
     Dark(bool),
+    /// The page's language, for what is not on the page: the menu bar. Its words, by the Japanese ones.
+    #[cfg(target_os = "macos")]
+    Words(std::collections::HashMap<String, String>),
     /// The × was pressed, and then thought better of.
     Stay,
     /// 321CUE has ended.
@@ -99,7 +102,12 @@ mod view {
         let (i, here) = (h.clone(), page.to_string());
         let view = WebViewBuilder::new_with_web_context(web)
             .with_background_color(PAPER[dark as usize])
-            .with_ipc_handler(move |r| i.ask(if r.body() == "stay" { Ask::Stay } else { Ask::Dark(r.body() == "dark") }))
+            .with_ipc_handler(move |r| i.ask(match r.body().as_str() {
+                "stay" => Ask::Stay,
+                #[cfg(target_os = "macos")]
+                w if w.starts_with('{') => Ask::Words(serde_json::from_str(w).unwrap_or_default()),
+                d => Ask::Dark(d == "dark"),
+            }))
             // Only the app itself is shown here; any other address opens in the browser. Not a file
             // dropped on the window, nor another program's kind of address: those would be run.
             .with_navigation_handler(move |to| to.starts_with(&here) || { outside(&to); false })
@@ -166,7 +174,9 @@ mod view {
                             #[cfg(target_os = "macos")]
                             Ask::Close => s.close(),
                             #[cfg(target_os = "macos")]
-                            Ask::Pick(start, chosen) => system::pick(&s.frame, &start, chosen),
+                            Ask::Pick(start, label, chosen) => system::pick(&s.frame, &start, &label, chosen),
+                            #[cfg(target_os = "macos")]
+                            Ask::Words(w) => system::speak(w),
                             Ask::Open { .. } | Ask::End => {}
                         }
                     }
@@ -269,11 +279,21 @@ mod view {
         };
         use objc2_app_kit::{NSAlert, NSAlertFirstButtonReturn, NSApplication, NSEventModifierFlags, NSMenu, NSMenuItem, NSModalResponse, NSModalResponseOK, NSOpenPanel, NSWindow};
         use objc2_foundation::{NSString, NSURL, ns_string};
-        use std::{cell::Cell, path::{Path, PathBuf}, sync::OnceLock};
+        use std::{cell::Cell, collections::HashMap, path::{Path, PathBuf}, sync::OnceLock};
         use tao::platform::macos::WindowExtMacOS;
         use wry::WebViewExtMacOS;
 
         static HANDLE: OnceLock<Handle> = OnceLock::new();
+
+        /// The page's words by the Japanese ones; none while it is in Japanese.
+        static WORDS: Mutex<Option<HashMap<String, String>>> = Mutex::new(None);
+        fn said(ja: &str) -> Retained<NSString> {
+            NSString::from_str(WORDS.lock().unwrap().as_ref().and_then(|w| w.get(ja)).map_or(ja, |s| s))
+        }
+        pub fn speak(words: HashMap<String, String>) {
+            *WORDS.lock().unwrap() = Some(words);
+            menu();
+        }
 
         /// 終了 (⌘Q, the Dock's menu, logging out) would end 321CUE at once, losing the line being
         /// written. The window is closed instead, which saves it.
@@ -325,12 +345,12 @@ mod view {
             serde_json::json!({ "dark": dark })
         }
 
-        pub fn pick(frame: &Frame, start: &Path, chosen: tokio::sync::oneshot::Sender<Option<PathBuf>>) {
+        pub fn pick(frame: &Frame, start: &Path, label: &str, chosen: tokio::sync::oneshot::Sender<Option<PathBuf>>) {
             let panel = NSOpenPanel::openPanel(MainThreadMarker::new().expect("the first thread"));
             panel.setCanChooseFiles(false);
             panel.setCanChooseDirectories(true);
             panel.setCanCreateDirectories(true);
-            panel.setPrompt(Some(ns_string!("このフォルダにする")));
+            panel.setPrompt(Some(&NSString::from_str(label)));
             panel.setDirectoryURL(Some(&NSURL::fileURLWithPath(&NSString::from_str(&start.to_string_lossy()))));
             let (chosen, of) = (Cell::new(Some(chosen)), panel.clone());
             let done = block2::RcBlock::new(move |r: NSModalResponse| {
@@ -366,9 +386,9 @@ mod view {
             ];
             let bar = NSMenu::new(mtm);
             for (title, items) in menus {
-                let menu = NSMenu::initWithTitle(NSMenu::alloc(mtm), &NSString::from_str(title));
+                let menu = NSMenu::initWithTitle(NSMenu::alloc(mtm), &said(title));
                 for (title, action, key, with) in items {
-                    let item = unsafe { menu.addItemWithTitle_action_keyEquivalent(&NSString::from_str(title), Some(*action), &NSString::from_str(key)) };
+                    let item = unsafe { menu.addItemWithTitle_action_keyEquivalent(&said(title), Some(*action), &NSString::from_str(key)) };
                     item.setKeyEquivalentModifierMask(*with);
                 }
                 let head = NSMenuItem::new(mtm);
@@ -387,7 +407,7 @@ mod view {
                 alert.setMessageText(&NSString::from_str(head));
                 alert.setInformativeText(&NSString::from_str(rest));
                 alert.addButtonWithTitle(ns_string!("OK"));
-                alert.addButtonWithTitle(ns_string!("キャンセル")).setKeyEquivalent(ns_string!("\u{1b}"));
+                alert.addButtonWithTitle(&said("キャンセル")).setKeyEquivalent(ns_string!("\u{1b}"));
                 done.call((Bool::new(alert.runModal() == NSAlertFirstButtonReturn),));
             }
             type Confirm = unsafe extern "C-unwind" fn(&AnyObject, Sel, &AnyObject, &NSString, &AnyObject, &DynBlock<dyn Fn(Bool)>);

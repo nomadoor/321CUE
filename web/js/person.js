@@ -1,4 +1,4 @@
-// ---------- portraits: an image if one was put, else a pattern made from the voice ----------
+// ---------- portraits: an image if one was put, else dots its voice spreads over ----------
 const patternCache = new Map();
 // Loudness over time. Decoding only reads the file; nothing plays.
 async function voiceShape(url) {
@@ -23,72 +23,75 @@ async function voiceShape(url) {
   patternCache.set(url, job);
   return job;
 }
-// A ring of bars from the voice's loudness, in the persona's colour. No voice: a quiet grey ring.
-function paintPortrait(box, name, image, voice, initial) {
-  const key = `${name}|${image}|${voice}|${initial}|${isDark()}|${colorIndex(name)}`;
+// The loudness of a voice as waves: smoothed over what is beside it, its quietest 0 and its loudest 1.
+function wavesOf(rms) {
+  const v = rms.map((_, k) => {
+    let sum = 0, all = 0;
+    for (let d = -9; d <= 9; d++) if (rms[k + d] !== undefined) { const w = Math.exp(-d * d / 18); sum += rms[k + d] * w; all += w; }
+    return sum / all;
+  });
+  const low = Math.min(...v), span = Math.max(...v) - low || 1;
+  return v.map(x => (x - low) / span);
+}
+// The first letter of the name speaks from its corner, and its voice goes out over a field of dots, the
+// louder the larger: at rest the whole of the voice, from its start by the letter to its end far off.
+// No voice: quiet grey dots. In the small list there is room for the letter alone.
+function paintPortrait(box, name, image, voice, small) {
+  const key = `${name}|${image}|${voice}|${small}|${isDark()}|${colorIndex(name)}`;
   if (box.dataset.key === key) return;
   box.dataset.key = key;
   box.textContent = "";
-  box.style.background = "";
+  const [bg, fg] = colorOf(name);
+  box.style.background = image || small ? bg : "";
+  box.style.color = small ? fg : "";
+  box.voice = { name, draw: null, shape: null };
   if (image) {
     // The picture stands on the persona's colour.
-    box.style.background = colorOf(name)[0];
     const img = el("img");
     img.src = image;
     img.alt = name;
     box.appendChild(img);
-    box.voice = { name, draw: null, shape: null };
     return;
   }
-  const cv = el("canvas");
-  cv.width = cv.height = 360;
+  if (small) { box.appendChild(letterOf(name)); return; }
+  const cv = el("canvas"), N = 24, SIZE = 528, X = 13.5, Y = 86.5, step = 86 / (N - 1);
+  cv.width = cv.height = SIZE;
   box.appendChild(cv);
-  const g = cv.getContext("2d");
-  const [bg, fg] = colorOf(name);
-  let h = 7;
-  for (const c of name) h = (h * 31 + c.codePointAt(0)) >>> 0;
-  const draw = rms => {
-    g.clearRect(0, 0, 360, 360);
+  const g = cv.getContext("2d"), ink = voice ? fg : isDark() ? "#888" : "#999";
+  g.scale(SIZE / 100, SIZE / 100);
+  // `heard` is the loudness now, by how far it has come; `mix` how much of it is shown over the voice at rest.
+  const draw = (shape, heard, mix = 0) => {
+    g.globalAlpha = 1;
     g.fillStyle = isDark() ? "#202020" : "#f4f4f4";
-    g.fillRect(0, 0, 360, 360);
-    const n = 72;
-    g.save();
-    g.translate(180, 180);
-    g.lineCap = "round";
-    for (let k = 0; k < n; k++) {
-      const v = rms ? rms[Math.floor((k / n) * rms.length)] : 0.25 + 0.15 * Math.sin(k * 0.9 + (h % 7));
-      const jitter = ((h >> (k % 24)) & 7) / 40;
-      const len = 30 + (v + jitter) * 70;
-      const ang = (k / n) * Math.PI * 2;
-      g.strokeStyle = rms ? (k % 2 ? fg : bg) : (isDark() ? "#3a3a3a" : "#cfcfcf");
-      g.globalAlpha = rms ? 0.85 : 0.7;
-      g.lineWidth = 4;
+    g.fillRect(0, 0, 100, 100);
+    g.fillStyle = ink;
+    for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+      const x = 7 + i * step, y = 7 + j * step, far = Math.hypot(Math.max(0, x - X), Math.max(0, Y - y)) / 100;
+      if (far < .16) continue;
+      let v = 0;
+      if (shape) {
+        const at = Math.min(1, (far - .12) / 1.1) * (shape.length - 1), k = Math.floor(at);
+        v = (shape[k] + ((shape[k + 1] ?? shape[k]) - shape[k]) * (at - k)) ** 1.25;
+      }
+      if (mix) v += (heard(far) - v) * mix;
+      v = Math.min(1, v * (1.05 - far * .45));
+      g.globalAlpha = voice ? .13 + .87 * v : .6;
       g.beginPath();
-      g.moveTo(Math.cos(ang) * 46, Math.sin(ang) * 46);
-      g.lineTo(Math.cos(ang) * (46 + len), Math.sin(ang) * (46 + len));
-      g.stroke();
+      g.arc(x, y, step * ((voice ? .08 : .13) + .36 * v), 0, Math.PI * 2);
+      g.fill();
     }
     g.globalAlpha = 1;
-    g.fillStyle = isDark() ? "#181818" : "#fff";
-    g.beginPath();
-    g.arc(0, 0, initial ? 42 : 30, 0, Math.PI * 2);
-    g.fill();
-    if (initial) {
-      g.fillStyle = rms ? fg : "#999";
-      g.font = "500 34px " + getComputedStyle(document.body).fontFamily;
-      g.textAlign = "center";
-      g.textBaseline = "middle";
-      g.fillText([...name][0] || "?", 0, 2);
-    }
-    g.restore();
+    g.font = "600 15px " + getComputedStyle(document.body).fontFamily;
+    const letter = [...name][0] || "?", [dx, dy] = letterPlace(letter);
+    g.fillText(letter, X + dx * 15, Y + dy * 15);
   };
   draw(null);
-  box.voice = { name, draw, shape: null };
-  if (voice) voiceShape(voice).then(sh => { if (sh && box.dataset.key === key) { box.voice.shape = sh; draw(sh); } });
+  box.voice.draw = draw;
+  if (voice) voiceShape(voice).then(sh => { if (sh && box.dataset.key === key) draw(box.voice.shape = wavesOf(sh)); });
 }
 
-// While a persona's voice sounds (its trial lines, candidates, its voice), its ring of bars moves
-// with the loudness of what is heard; a picture grows a little instead.
+// While a persona's voice sounds (its trial lines, candidates, its voice), what is heard goes out over
+// its dots; a picture grows a little instead.
 const envelopes = new Map();   // url -> Promise<Float32Array | null>: loudness every 20 ms, 0..1
 function envelopeOf(url) {
   if (envelopes.has(url)) return envelopes.get(url);
@@ -113,32 +116,46 @@ function personaOfUrl(url) {
   const m = decodeURIComponent(url || "").match(/^\/personas\/(.+?)(?:\.trial\/|\.candidates\/|\.wav)/);
   return m ? m[1] : null;
 }
-let speaking = null;   // {name, env}
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+let speaking = null;   // { name, url, env, t: the moment heard, mix, last, stopped: when, or 0 }
 function paintSpeaking() {
   const now = current && !audio.paused ? personaOfUrl(current.url) : null;
   if (!now) {
-    if (speaking) {
-      for (const b of document.querySelectorAll(".pic")) if (b.voice && b.voice.draw && b.voice.name === speaking.name) b.voice.draw(b.voice.shape);
-      document.querySelectorAll(".pic.speaking").forEach(b => b.classList.remove("speaking"));
-      speaking = null;
-    }
+    if (speaking && !speaking.stopped) { speaking.stopped = performance.now(); showSpeaking(); ebb(speaking.stopped); }
     return;
   }
   if (!speaking || speaking.name !== now || speaking.url !== current.url) {
-    speaking = { name: now, url: current.url, env: null };
-    const me = speaking;
-    envelopeOf(current.url).then(e => { me.env = e; });
+    const same = speaking && speaking.name === now;
+    if (speaking && !same) { speaking.mix = 0; showSpeaking(0); }
+    const me = speaking = { name: now, url: current.url, env: null, mix: same ? speaking.mix : 0, last: performance.now() };
+    envelopeOf(me.url).then(e => { me.env = e; });
   }
-  const e = speaking.env;
-  const level = e ? e[Math.min(e.length - 1, Math.floor(audio.currentTime / 0.02))] || 0 : 0;
+  speaking.stopped = 0;
+  speaking.t = audio.currentTime;
+  showSpeaking(1);
+}
+// Stopped: what was heard last goes on outward while the whole of the voice comes back.
+function ebb(since) {
+  if (!speaking || speaking.stopped !== since) return;
+  if (!speaking.mix) { speaking = null; return; }
+  requestAnimationFrame(() => { if (speaking && speaking.stopped === since) { showSpeaking(-.6); ebb(since); } });
+}
+// `way`: whether what is heard comes in (above 0), goes out (below), or stays as it is.
+function showSpeaking(way = 0) {
+  const s = speaking, now = performance.now(), t = s.t + (s.stopped ? (now - s.stopped) / 1000 : 0);
+  s.mix = calm.matches ? 0 : Math.max(0, Math.min(1, s.mix + way * (now - s.last) / 300));
+  s.last = now;
+  // It takes 0.8 s across. Five moments together, or the dots flicker.
+  const heard = far => {
+    const k = Math.floor((t - far * .8) / .02);
+    let v = 0;
+    if (s.env) for (let d = -2; d <= 2; d++) if (k + d >= 0 && (k + d) * .02 <= s.t) v += s.env[k + d] || 0;
+    return Math.min(1, v / 5 * 1.3);
+  };
   for (const b of document.querySelectorAll(".pic")) {
-    if (!b.voice || b.voice.name !== now) continue;
-    if (!b.voice.draw) { b.classList.add("speaking"); continue; }
-    const sh = b.voice.shape;
-    if (!sh) continue;
-    // Each bar breathes with the loudness, the louder parts of the voice more.
-    const t = audio.currentTime * 6;
-    b.voice.draw(sh.map((v, k) => v * (0.55 + level * (0.7 + 0.3 * Math.sin(t + k * 0.7)))));
+    if (!b.voice || b.voice.name !== s.name) continue;
+    if (!b.voice.draw) b.classList.toggle("speaking", !s.stopped && way > 0);
+    else if (b.voice.shape) b.voice.draw(b.voice.shape, heard, s.mix);
   }
 }
 
@@ -156,7 +173,7 @@ let appSettings = null;
 async function loadSettings() {
   try {
     appSettings = await getJson("/api/settings");
-    if (Array.isArray(appSettings.samples) && appSettings.samples.length) TRIAL_SETS = appSettings.samples;
+    if (Array.isArray(appSettings.samples) && appSettings.samples.length) TRIAL_SETS = appSettings.samples.map(([name, lines]) => [told(name), lines.map(([d, text]) => [told(d), text])]);
   } catch (_) {}
   return appSettings;
 }
@@ -171,7 +188,7 @@ function textToSamples(text) {
     if (!l || l.startsWith("//")) continue;
     if (/^[#＃]/.test(l)) { sets.push([l.replace(/^[#＃]\s*/, ""), []]); dir = ""; continue; }
     if (/^[>＞]/.test(l)) { dir = l.replace(/^[>＞]\s*/, ""); continue; }
-    if (!sets.length) sets.push(["ふつう", []]);
+    if (!sets.length) sets.push([T`ふつう`, []]);
     sets[sets.length - 1][1].push([dir, l.replace(/^[@＠]\S*\s+/, "")]);
   }
   return sets.filter(s => s[0] && s[1].length);
@@ -182,14 +199,14 @@ function setOf(sample) {
 
 // ---------- the persona list, like a character select ----------
 let selectedPerson = null;
-const peopleLook = tilesLook($("pl-look"), $("tiles"), "people", [["name", "名前"], ["changed", "更新した日"]], () => paintPeople());
+const peopleLook = tilesLook($("pl-look"), $("tiles"), "people", [["name", T`名前`], ["changed", T`更新した日`]], () => paintPeople());
 function paintPeople() {
   if (!state) return;
   const box = $("tiles");
-  $("pl-count").textContent = `${state.personas.length}人`;
+  $("pl-count").textContent = T`${state.personas.length}人`;
   if (!selectedPerson || !persona(selectedPerson)) selectedPerson = state.personas[0] ? state.personas[0].name : null;
   const all = [...state.personas].sort(peopleLook.sort === "changed" ? (a, b) => (b.changed || 0) - (a.changed || 0) : (a, b) => byName(a.name, b.name));
-  redrawn(box, [all, isDark()], () => peopleTiles(box, all));
+  redrawn(box, [all, isDark(), peopleLook.look], () => peopleTiles(box, all));
 }
 function peopleTiles(box, all) {
   const keep = new Map([...box.querySelectorAll(".tile[data-name]")].map(c => [c.dataset.name, c])), out = [];
@@ -203,24 +220,24 @@ function peopleTiles(box, all) {
     t.className = p.refused ? "tile refused" : "tile";
     if (!t.firstChild) t.innerHTML = `<span class="pic"></span><span class="t-name"></span><span class="t-when"></span>`;
     t.querySelector(".t-when").textContent = dayOf(p.changed);
-    paintPortrait(t.querySelector(".pic"), p.name, p.image_url, p.voice_url, false);
+    paintPortrait(t.querySelector(".pic"), p.name, p.image_url, p.voice_url, peopleLook.look === "list");
     t.querySelector(".t-name").textContent = p.name;
     t.onclick = () => { location.hash = personPage(p.name); };
     // Heard without opening: the button on its picture, there while the hand is on it.
     // Kept while the voice is the same, so a drawing again does not take it from under the hand.
     let pb = t.querySelector(".pic > .pb");
     if (pb && pb.dataset.url !== p.voice_url) { pb.remove(); pb = null; }
-    if (!pb && p.voice_url) t.querySelector(".pic").appendChild(playButton(p.voice_url, "声を再生"));
+    if (!pb && p.voice_url) t.querySelector(".pic").appendChild(playButton(p.voice_url, T`声を再生`));
     out.push(t);
   }
   const add = el("button", "tile add");
-  add.innerHTML = `<span class="pic">${svg("plus")}</span><span class="t-name">新しいペルソナ</span>`;
+  add.innerHTML = `<span class="pic">${svg("plus")}</span><span class="t-name">${T`新しいペルソナ`}</span>`;
   add.onclick = () => newPerson();
   return [...out, add];
 }
 async function duplicatePerson(name) {
   const r = await send("POST", personApi(name, "duplicate"));
-  if (!r.ok) { flash(await r.text()); return; }
+  if (!r.ok) { flash(await said(r)); return; }
   const x = await r.json();
   await refresh(false);
   location.hash = personPage(x.name);
@@ -234,9 +251,8 @@ let makeError = "";
 // Whether the voices to choose from are out; null until pressed: then only while there is none yet.
 let changing = null;
 const casting = p => changing ?? !p.voice_url;
-// The candidate the persona has on, to be heard in it before it is made its voice; and which of its
-// lines the candidates speak.
-let worn = null, lineAt = 0;
+// The candidate the persona has on, to be heard in it before it is made its voice.
+let worn = null;
 // What is written on the page to be heard, its acting first: the line at -1. Kept with the persona.
 const own = { dir: "", text: "", own: true };
 let ownCell = null, ownWait = 0;
@@ -250,13 +266,12 @@ async function openPerson(name) {
   await Promise.all([savePersonFields(), saveOwn()]);
   if (personName !== name) return;
   changing = worn = null;
-  lineAt = 0;
   makeError = "";
   fromScript = asksFor === name;
   asksFor = null;
   const res = await fetch(personApi(name));
   if (res.status === 404) {
-    const ok = confirm(`「${name}」というペルソナはありません。作成しますか？`);
+    const ok = confirm(T`「${name}」というペルソナはありません。作成しますか？`);
     if (!ok) { history.back(); return; }
     if (!await api("POST", "/api/personas", { name })) return;
     await refresh(false);
@@ -285,7 +300,7 @@ const modelInfo = (h, m) => {
   m = m || (h && h.models[0]);
   return (h && h.by_model && h.by_model[m]) || (h && h.ok ? h : null);
 };
-const INPUT_WHY = info => info ? null : "音声エンジンに接続していないため、表示できません";
+const INPUT_WHY = info => info ? null : T`音声エンジンに接続していないため、表示できません`;
 function paintPerson(fillInputs) {
   const p = person;
   const h = state && state.health;
@@ -312,7 +327,7 @@ function paintPerson(fillInputs) {
   // Known, but its server does not answer; or a model nobody here has.
   const off = new Set((h && h.groups || []).filter(([, , up]) => !up).flatMap(([, ms]) => ms));
   const can = m => models.includes(m) && !off.has(m);
-  const missing = "（使用できません）";
+  const missing = T`（使用できません）`;
   sel.dataset.chosen = chosen;
   sel.models = opts.map(m => [m, can(m) ? m : m + missing]);
   // The model chooses the software that makes the voice: grouped by it, and named beside it.
@@ -320,11 +335,11 @@ function paintPerson(fillInputs) {
   const groups = has.length > 1 ? has : null;
   sel.groups = groups;
   const by = groups && (groups.find(([, ms]) => ms.includes(chosen)) || [])[0];
-  const called = `<span>${esc(opts.length ? (can(chosen) ? chosen : chosen + missing) : "音声エンジンに未接続")}</span>${by ? `<span class="by">${esc(by)}</span>` : ""}`;
+  const called = `<span>${esc(opts.length ? (can(chosen) ? chosen : chosen + missing) : T`音声エンジンに未接続`)}</span>${by ? `<span class="by">${esc(by)}</span>` : ""}`;
   inside(sel, called + svg("chev"));
-  sel.setAttribute("aria-label", `声を作るモデル：${chosen}`);
-  sel.dataset.tip = "声を作るモデル";
-  $("p-model-name").textContent = opts.length ? (can(p.model || chosen) ? p.model || chosen : (p.model || chosen) + missing) : "音声エンジンに未接続";
+  sel.setAttribute("aria-label", T`声を作るモデル：${chosen}`);
+  sel.dataset.tip = T`声を作るモデル`;
+  $("p-model-name").textContent = opts.length ? (can(p.model || chosen) ? p.model || chosen : (p.model || chosen) + missing) : T`音声エンジンに未接続`;
   sel.disabled = !opts.length;
   // reference voice
   const why = INPUT_WHY(info);
@@ -333,9 +348,9 @@ function paintPerson(fillInputs) {
   // The persona stays where it is; only what is beside it changes.
   $("p-cast").hidden = !casting(p);
   $("p-used-in").hidden = $("p-tune").hidden = casting(p);
-  $("p-hear").textContent = casting(p) ? "候補が話すセリフ" : "試聴";
+  $("p-hear").textContent = casting(p) ? T`候補が話すセリフ` : T`試聴`;
   $("p-change").style.visibility = casting(p) ? "hidden" : "";
-  inside($("p-change"), p.voice_url ? `${svg("wave")}声を変える` : `${svg("sparkles")}声を作る`);
+  inside($("p-change"), p.voice_url ? svg("wave") + T`声を変える` : svg("sparkles") + T`声を作る`);
   $("p-change").classList.toggle("main", !p.voice_url);
   // One way or the other: the switch changes all that is under it.
   const how = capOff ? "audio" : personHow.get(p.name) || (p.voice_file ? "audio" : "words");
@@ -344,7 +359,7 @@ function paintPerson(fillInputs) {
     b.classList.toggle("on", on);
     b.setAttribute("aria-selected", on);
     b.toggleAttribute("aria-disabled", capOff && !on);
-    b.dataset.tip = capOff && !on ? "このモデルでは、テキストから声を作れません" : "";
+    b.dataset.tip = capOff && !on ? T`このモデルでは、テキストから声を作れません` : "";
   }
   $("p-by-words").inert = how !== "words";
   $("p-by-audio").inert = how !== "audio";
@@ -361,18 +376,18 @@ function paintPerson(fillInputs) {
   paintMake();
   const lines = p.used.reduce((n, x) => n + x.lines, 0);
   paintPrep($("p-prep"), h);
-  const refused = (persona(p.name) || {}).refused;
-  $("p-voice-note").textContent = refused ? `このモデルでは、この声を使えませんでした（${refused}）` : "";
+  const refused = told((persona(p.name) || {}).refused);
+  $("p-voice-note").textContent = refused ? T`このモデルでは、この声を使えませんでした（${refused}）` : "";
   // One row under the box: why there is no voice, else what the voices below are.
-  const wrong = makeError || (h && h.preparing ? "" : p.error || why || "");
-  $("p-error").textContent = $("p-error").title = wrong || (capOff ? "このモデルでは、テキストから声を作れません" : "");
+  const wrong = makeError || (h && h.preparing ? "" : told(p.error) || why || "");
+  $("p-error").textContent = $("p-error").title = wrong || (capOff ? T`このモデルでは、テキストから声を作れません` : "");
   // The step after choosing says whose voice it becomes, and how far that reaches.
   const on = wornBy(p);
-  inside($("p-take"), `${svg("check")}${esc(p.name)}の声にする`);
+  inside($("p-take"), svg("check") + T`${esc(p.name)}の声にする`);
   $("p-take").disabled = !on;
   $("p-take").classList.toggle("main", !!on);
-  $("p-reach").textContent = !on ? "" : [on.model !== p.model && `モデルも ${on.model} になります`, lines && `台本の${lines}行が、この声になります`].filter(Boolean).join("　");
-  if (!casting(p)) paintParams(p, info && info.params ? info.params : [], why || "このモデルに調整できる項目はありません");
+  $("p-reach").textContent = !on ? "" : [on.model !== p.model && T`モデルも ${on.model} になります`, lines && T`台本の${lines}行が、この声になります`].filter(Boolean).join(T`　`);
+  if (!casting(p)) paintParams(p, info && info.params ? info.params : [], why || T`このモデルに調整できる項目はありません`);
   // the lines it speaks
   const cur = setOf(p.sample) || TRIAL_SETS[0];
   redrawn($("p-sets"), [p.name, cur[0]], () => TRIAL_SETS.map(s => {
@@ -381,27 +396,27 @@ function paintPerson(fillInputs) {
     return b;
   }));
   const given = cur[1].map(([dir, text]) => ({ dir, text }));
-  if (lineAt >= given.length || (lineAt < 0 && !own.text.trim())) lineAt = 0;
   paintSays(p, given);
-  paintCandidates(p, lineAt < 0 ? { dir: own.dir, text: own.text } : given[lineAt], h);
+  // One line does not tell a voice: each candidate speaks all that stands there, one after another.
+  paintCandidates(p, own.text.trim() ? [{ dir: own.dir, text: own.text }, ...given] : given, h);
   // where the persona is used
   redrawn($("p-used"), p.used, () => p.used.length ? p.used.map(x => {
     const a = el("button", "u");
     const dir = dirOf(x.path);
     a.innerHTML = svg("file");
     if (dir) a.appendChild(el("span", "", `${dir}/`));
-    a.append(el("b", "", stemOf(x.path)), el("span", "", `${x.lines}行`));
+    a.append(el("b", "", stemOf(x.path)), el("span", "", T`${x.lines}行`));
     a.onclick = () => (x.path === currentRel ? (location.hash = "#/") : openScript(x.path));
     return a;
-  }) : [el("div", "note", "まだどの台本でも使われていません")]);
+  }) : [el("div", "note", T`まだどの台本でも使われていません`)]);
   refreshHoverSymbols();
 }
 // The one way back, named by where it goes: from choosing a voice to the persona, else to the page it
 // was opened from.
 const stepIn = () => changing === true && !fromScript;
 function paintBack() {
-  const from = cameFrom.startsWith("#/people") ? "ペルソナ" : cameFrom === "#/home" ? "ホーム"
-    : cameFrom.startsWith("#/folder/") ? baseOf(decodeURIComponent(cameFrom.slice(9))) || "台本" : currentRel ? stemOf(currentRel) : "台本";
+  const from = cameFrom.startsWith("#/people") ? T`ペルソナ` : cameFrom === "#/home" ? T`ホーム`
+    : cameFrom.startsWith("#/folder/") ? baseOf(decodeURIComponent(cameFrom.slice(9))) || T`台本` : currentRel ? stemOf(currentRel) : T`台本`;
   $("p-back").href = cameFrom;
   $("p-back-to").textContent = stepIn() ? person.name : from;
 }
@@ -437,15 +452,15 @@ function paramRow(name, d) {
   // The same field as the timeline's level, for a number typed.
   const f = numField({ k: d.key, value: d.default, min: d.min, max: d.max, step: d.step, dec, unit: "" }, at, put);
   Object.assign(s, { type: "range", min: d.min, max: d.max, step: d.step });
-  s.setAttribute("aria-label", d.label);
+  s.setAttribute("aria-label", told(d.label));
   s.oninput = () => { at(+s.value); f._show(+s.value); };
   s.onchange = () => put(+s.value);
   const reset = el("button", "tb sm");
   reset.appendChild(icon("undo"));
-  reset.setAttribute("aria-label", "既定に戻す");
-  reset.dataset.tip = `既定（${fmtParam(d.default, d)}）に戻す`;
+  reset.setAttribute("aria-label", T`既定に戻す`);
+  reset.dataset.tip = T`既定（${fmtParam(d.default, d)}）に戻す`;
   reset.onclick = () => { if (!reset.hasAttribute("aria-disabled")) put(null); };
-  r.append(el("span", "", d.label), f, reset, s);
+  r.append(el("span", "", told(d.label)), f, reset, s);
   r.show = have => {
     const set = have[d.key] !== undefined, x = set ? have[d.key] : d.default;
     f._show(x);
@@ -454,8 +469,10 @@ function paramRow(name, d) {
   };
   return r;
 }
-// A voice as the loudness of its words, drawn in what is heard of it so far.
-function paintWave(box, url, look = url) {
+// At its very end what sounds is paused for a moment, before the next line or nothing.
+const sounds = () => !audio.paused || audio.ended;
+// A voice as the loudness of its words, drawn in what is heard of it so far: of n lines, if it speaks more.
+function paintWave(box, url, look = url, n = 1) {
   const w = el("span", "wave");
   for (let i = 0; i < 16; i++) w.append(el("i"));
   box.append(w);
@@ -463,8 +480,8 @@ function paintWave(box, url, look = url) {
   let going = false;
   const step = () => { if (!going) walk(); };
   const walk = () => {
-    const on = current && current.url === url && !audio.paused;
-    const at = on && audio.duration ? audio.currentTime / audio.duration : 0;
+    const on = current && (n > 1 ? current.el === box : current.url === url) && sounds();
+    const at = on ? ((current.say || 0) + (audio.duration ? audio.currentTime / audio.duration : 0)) / n : 0;
     [...w.children].forEach((b, i) => b.classList.toggle("past", on && i / 16 <= at));
     going = box.isConnected && (on || box.matches(":hover"));
     if (going) requestAnimationFrame(walk);
@@ -478,7 +495,7 @@ function paintMake() {
   const p = person;
   const again = p.candidates.length > 0 && !p.error && (p.drawn_from === null || p.drawn_from.trim() === $("p-caption").value.trim())
     && (p.drawn_model ?? p.model) === p.cast_model;
-  inside($("p-make"), again ? `${svg("shuffle")}シャッフル` : `${svg("sparkles")}声を作る`);
+  inside($("p-make"), again ? svg("shuffle") + T`シャッフル` : svg("sparkles") + T`声を作る`);
   // One black button at a time: with a voice on, the next step is to keep it.
   $("p-make").classList.toggle("main", !again && !wornBy(p));
   $("p-own-swap").classList.toggle("main", !p.candidates.some(c => c.seed !== p.chosen));
@@ -488,18 +505,53 @@ function paintMake() {
 function paintFace() {
   const p = person, hot = $("p-cands").querySelector(".cand:hover");
   const c = hot ? p.candidates.find(x => x.seed === +hot.dataset.seed) : casting(p) && wornBy(p);
-  paintPortrait($("p-avatar").querySelector(".pic"), p.name, p.image_url, c ? c.url : p.voice_url, true);
+  paintPortrait($("p-avatar").querySelector(".pic"), p.name, p.image_url, c ? c.url : p.voice_url);
 }
 // A line in a voice: the persona's own (`seed` null) or a candidate's. Resting on it plays it; one
 // not read yet is read when pressed. `words`: the line itself stands in it; without them, the look
 // of the voice (`url`), the same whatever it reads. The mark at its left has the persona's colour
 // once there is something to hear.
-function sayCell(p, v, ln, words, press) {
-  const c = el("div", "cand say");
+function sayCell(p, v, ln, words, press, after = []) {
+  const c = el("div", "cand say"), all = [ln, ...after];
   c.turn = 0;
+  const trial = l => request("POST", personApi(p.name, "try"), { seed: v.seed, direction: l.dir, text: l.text });
+  // The lines after the first go on by themselves, as far as they are made; one still being made is
+  // waited for, unless something else has sounded since.
+  let urls = [], waits = null, filling = false;
+  const go = (k, kept) => {
+    const b = c.firstChild;
+    b.dataset.url = urls[k];
+    if (!after.length) playToEnd(urls[k], b);
+    else {
+      if (scene) stopAll();
+      playUrl(urls[k], b);
+      Object.assign(current, { kept, say: k, then: kept => next(k + 1, kept, audio.src) });
+    }
+    b.step();
+  };
+  const next = (k, kept, heard) => {
+    waits = null;
+    if (k === all.length) return;
+    if (!urls[k]) waits = () => next(k, kept, heard);
+    else if (!current && !scene && audio.src === heard && c.offsetParent && (kept || c.matches(":hover"))) go(k, kept);
+  };
+  const fill = async () => {
+    if (filling) return;
+    filling = true;
+    const turn = c.turn;
+    for (let k = 1; k < all.length; k++) {
+      if (urls[k]) continue;
+      const r = await trial(all[k]);
+      if (!c.isConnected || turn !== c.turn) return;
+      if (!r.ok) break;
+      urls[k] = (await r.json()).url;
+      if (waits) waits();
+    }
+    filling = false;
+  };
   const button = (cls, does) => {
     const b = el("button", cls);
-    b.setAttribute("aria-label", `${v.label}、${ln.own ? "書いたセリフ" : ln.dir || ln.text}`);
+    b.setAttribute("aria-label", after.length ? v.label : T`${v.label}、${ln.own ? T`書いたセリフ` : ln.dir || ln.text}`);
     b.onclick = () => { press(); if (does) does(); };
     b.innerHTML = `<span class="play">${svg("play")}</span>`;
     if (words) {
@@ -512,22 +564,27 @@ function sayCell(p, v, ln, words, press) {
     return b;
   };
   const name = b => { if (!words && v.file) { b.title = v.file; b.append(el("span", "say-file", v.file)); } };
-  c.ready = url => {
+  c.ready = (url, have = []) => {
     c.done = true;
-    const b = button("hear", () => { playToEnd(url, b); b.step(); });
+    urls = [url, ...have.slice(1)];
+    const mine = () => current && current.el === b;
+    const b = button("hear", () => {
+      if (after.length && mine() && !audio.paused) current.kept = true; else go(0, true);
+      fill();
+    });
     b.dataset.url = url;
-    paintWave(b, url, words || ln.own ? url : v.url);
-    hearOnHover(b, url);
+    paintWave(b, url, words || ln.own ? url : v.url, all.length);
+    if (after.length) hearOnHover(b, url, () => go(0, false), mine); else hearOnHover(b, url);
     name(b);
     return b;
   };
   // Nothing read of it yet, or not in these words any more.
   c.ask = () => {
-    c.done = c.busy = false;
+    c.done = c.busy = filling = false;
+    waits = null;
     c.turn++;
     const b = button("ask", v.url ? () => c.make(true) : null);
-    b.classList.toggle("mute", !v.url);
-    b.disabled = !ln.text.trim();
+    b.disabled = !ln.text.trim() || !v.url;
     if (!words && v.url && !ln.own) paintWave(b, "", v.url);
     name(b);
   };
@@ -536,22 +593,23 @@ function sayCell(p, v, ln, words, press) {
     if (c.done || c.busy) return true;
     c.busy = true;
     const turn = c.turn;
-    button("ask busy", null).append(el("span", "", "生成中…"));
+    button("ask busy", null).append(el("span", "", T`生成中…`));
     // Not `send`: 321CUE does not wait to end for a voice to be made.
-    const r = await request("POST", personApi(p.name, "try"), { seed: v.seed, direction: ln.dir, text: ln.text });
+    const r = await trial(ln);
     if (!c.isConnected || turn !== c.turn) return false;
     c.busy = false;
     if (!r.ok) {
       const b = button("ask failed", () => c.make(true));
-      b.append(el("span", "", "生成できませんでした"));
-      b.title = await r.text();
+      b.append(el("span", "", T`生成できませんでした`));
+      b.title = await said(r);
       return false;
     }
     const url = (await r.json()).url;
     if (turn !== c.turn) return false;
-    const b = c.ready(url);
+    c.ready(url);
     // Pressed to be heard, and the hand is still there.
-    if (hand && (c.matches(":hover") || ln.own)) { playToEnd(url, b); b.step(); }
+    if (hand && (c.matches(":hover") || ln.own)) go(0, true);
+    fill();
     return true;
   };
   c.ask();
@@ -562,13 +620,13 @@ function fillCells(p, v, says, cells, auto) {
   const turns = cells.map(c => c.turn);
   send("POST", personApi(p.name, "trials"), { seed: v.seed, lines: says.map(l => [l.dir, l.text]) }).then(async r => {
     const have = r.ok ? (await r.json()).have : [];
-    cells.forEach((c, i) => { if (!c.done && !c.busy && c.turn === turns[i] && have[i]) c.ready(have[i]); });
+    cells.forEach((c, i) => { if (!c.done && !c.busy && c.turn === turns[i] && have[i]) c.ready(have[i], have); });
     for (const c of cells.slice(0, auto)) if (!c.isConnected || !await c.make(false)) return;
   });
 }
 const saysKey = (p, says, v) => [p.name, v.model, p.params, says];
 // The lines the persona speaks, in the voice it has on, else its own: the one written here, then the
-// set's. The one pressed or written last is the one the candidates speak.
+// set's.
 function paintSays(p, given) {
   const box = $("p-lines"), c = casting(p) ? wornBy(p) : null;
   const key = JSON.stringify([c ? c.seed : p.voice_url, ...saysKey(p, given, c || p)]);
@@ -579,20 +637,24 @@ function paintSays(p, given) {
     box.dataset.who = p.name;
     if (!c) box.dataset.voice = p.voice_url;
     const v = { seed: c ? c.seed : null, url: c ? c.url : p.voice_url, label: p.name };
-    const pick = i => () => { lineAt = i; paintPerson(false); };
-    const cells = given.map((ln, i) => sayCell(p, v, ln, true, pick(i)));
+    const cells = given.map(ln => sayCell(p, v, ln, true, () => {}));
     box.replaceChildren(...cells);
-    ownCell = sayCell(p, v, own, false, () => { saveOwn(); pick(-1)(); });
+    ownCell = sayCell(p, v, own, false, saveOwn);
     $("p-own-say").replaceChildren(ownCell);
     if (v.url) {
       const all = own.text.trim() ? [own, ...given] : given;
       fillCells(p, v, all, all === given ? cells : [ownCell, ...cells], auto ? all.length : 0);
     }
   }
-  [ownCell, ...box.children].forEach((x, i) => x.classList.toggle("on", casting(p) && i - 1 === lineAt));
-  $("p-own").classList.toggle("off", casting(p) && lineAt >= 0);
-  $("p-own-text").placeholder = p.voice_url || c ? `セリフを書くと、${p.name}の声で聴けます` : "セリフを書くと、候補の声で聴けます";
+  paintSaid();
+  $("p-own-text").placeholder = p.voice_url || c ? T`セリフを書くと、${p.name}の声で聴けます` : T`セリフを書くと、候補の声で聴けます`;
 }
+// Which of the lines a candidate is speaking.
+function paintSaid() {
+  const k = current && sounds() && current.say !== undefined ? current.say - (own.text.trim() ? 1 : 0) : -1;
+  [...$("p-lines").children].forEach((x, i) => x.classList.toggle("on", i === k));
+}
+for (const e of ["play", "pause", "ended"]) audio.addEventListener(e, paintSaid);
 function saveOwn() {
   clearTimeout(ownWait);
   const p = person, free = own.text || own.dir ? [own.dir, own.text] : [];
@@ -614,8 +676,8 @@ $("p-own-text").onkeydown = e => { if (e.key === "Enter" && !e.isComposing) { e.
 function paintOwnDir() {
   const b = $("p-own-dir");
   if (own.dir) b.replaceChildren(actingName(own.dir));
-  else b.innerHTML = `${svg("plus")}演技`;
-  b.setAttribute("aria-label", own.dir ? `演技：${own.dir}` : "演技を付ける");
+  else b.innerHTML = svg("plus") + T`演技`;
+  b.setAttribute("aria-label", own.dir ? T`演技：${own.dir}` : T`演技を付ける`);
 }
 loadPalette("acting").then(paintOwnDir);
 // The press is kept from the page, which would close the window before a second press on this does.
@@ -632,28 +694,27 @@ $("p-own-dir").onclick = e => {
   // Around the acting and its words together, so the window covers neither.
   const r = b.getBoundingClientRect();
   selbar.anchor = { left: r.left + 6, right: r.right, top: r.top, bottom: $("p-own-text").getBoundingClientRect().bottom };
-  candidatePicker(selbar, "acting", "このセリフの演技", c => done(c.label), own.dir ? () => done("") : null, own.dir, { alone: true, onFree: done, onCancel: close, onBack: close });
+  candidatePicker(selbar, "acting", T`このセリフの演技`, c => done(c.label), own.dir ? () => done("") : null, own.dir, { alone: true, onFree: done, onCancel: close, onBack: close });
 };
 function settleOwn() {
   if (!person) return;
   saveOwn();
-  lineAt = own.text ? -1 : 0;
   const c = casting(person) ? wornBy(person) : null;
   if (own.text && (c || person.voice_url)) fillCells(person, { seed: c ? c.seed : null }, [own], [ownCell], 0);
   paintPerson(false);
 }
-// Four voices to choose from, each in its place, speaking the line chosen. Pressed, one is put on the
+// Four voices to choose from, each in its place, speaking the lines below. Pressed, one is put on the
 // persona; the pin keeps one when the others are shuffled. The one made the persona's goes up to it,
 // and its voice so far comes down where that was.
-function paintCandidates(p, say, h) {
-  const box = $("p-cands"), ln = [say];
-  const wait = h && h.preparing ? "準備中" : "生成中…";
+function paintCandidates(p, ln, h) {
+  const box = $("p-cands");
+  const wait = h && h.preparing ? T`準備中` : T`生成中…`;
   while (box.children.length < 4) box.append(el("div", "slot"));
   const none = !p.making.length && !p.candidates.some(c => c.seed !== p.chosen);
   box.classList.toggle("none", none);
   // Told apart only when voices of more than one model stand side by side.
   const mixed = new Set(p.candidates.filter(c => c.seed !== p.chosen).map(c => c.model)).size > 1;
-  box.dataset.say = none ? `ここに、${p.name}の声の候補が並びます` : "";
+  box.dataset.say = none ? T`ここに、${p.name}の声の候補が並びます` : "";
   for (let k = 0; k < 4; k++) {
     const making = p.making.includes(k);
     // Personas made before had the voice in use among the four as well.
@@ -661,20 +722,20 @@ function paintCandidates(p, say, h) {
     const slot = box.children[k];
     const key = JSON.stringify(c ? [c.seed, ...saysKey(p, ln, c)] : making && wait);
     if (slot.dataset.key !== key) {
-      // Just made from words: it speaks the line to be heard by.
+      // Just made from words: it speaks the lines to be heard by.
       const fresh = c && !c.file && slot.dataset.who === p.name && slot.dataset.key === JSON.stringify(wait) ? 1 : 0;
       slot.dataset.who = p.name;
       slot.dataset.key = key;
       slot.replaceChildren();
       if (making) slot.append(Object.assign(el("div", "cand wait"), { innerHTML: `<span>${wait}</span>` }));
       if (c) {
-        const v = { ...c, label: `候補${k + 1}` };
-        const cell = sayCell(p, v, ln[0], false, () => { worn = c.seed; paintPerson(false); }), hold = el("button", "hold");
+        const v = { ...c, label: T`候補${k + 1}` };
+        const cell = sayCell(p, v, ln[0], false, () => { worn = c.seed; paintPerson(false); }, ln.slice(1)), hold = el("button", "hold");
         cell.dataset.seed = c.seed;
         cell.onmouseenter = cell.onmouseleave = paintFace;
         hold.innerHTML = svg("pin");
-        hold.dataset.tip = "保留";
-        hold.setAttribute("aria-label", "保留");
+        hold.dataset.tip = T`保留`;
+        hold.setAttribute("aria-label", T`保留`);
         hold.onclick = async () => { await api("POST", personApi(p.name, "hold"), { seed: c.seed, on: hold.getAttribute("aria-pressed") !== "true" }); reloadPerson(); };
         cell.append(hold);
         slot.append(cell);
@@ -729,7 +790,7 @@ $("p-model").onclick = () => {
     }
   });
 };
-// The picture and colour: the shipped pictures, then the ones added and +, then colours.
+// The picture and colour: the pictures added and +, then colours.
 // The one worn, pressed again, is taken off.
 $("p-avatar").onclick = () => {
   if (!$("pop").hidden && $("pop").classList.contains("faces")) { hidePop(); return; }
@@ -753,23 +814,21 @@ async function paintFaces() {
     b.onclick = onclick;
     return b;
   };
-  const shipped = el("div", "faces-grid"), mine = el("div", "faces-grid");
+  const mine = el("div", "faces-grid");
   for (const im of images) {
     const b = cell(cur === im.id, b => { const i = el("img"); i.src = im.url; i.alt = ""; b.appendChild(i); }, () => set({ image: cur === im.id ? "" : im.id }));
-    if (!im.builtin) {
-      const x = el("span", "x", "✕");
-      x.setAttribute("aria-label", "この画像を削除");
-      x.onclick = async ev => {
-        ev.stopPropagation();
-        if (await api("DELETE", `/api/images/${encodeURIComponent(im.id.slice("images/".length))}`)) { await refresh(false); await reloadPerson(); paintFaces(); }
-      };
-      b.appendChild(x);
-    }
-    (im.builtin ? shipped : mine).appendChild(b);
+    const x = el("span", "x", "✕");
+    x.setAttribute("aria-label", T`この画像を削除`);
+    x.onclick = async ev => {
+      ev.stopPropagation();
+      if (await api("DELETE", `/api/images/${encodeURIComponent(im.id.slice("images/".length))}`)) { await refresh(false); await reloadPerson(); paintFaces(); }
+    };
+    b.appendChild(x);
+    mine.appendChild(b);
   }
   const add = el("button", "face add");
   add.innerHTML = svg("plus");
-  add.setAttribute("aria-label", "画像を追加");
+  add.setAttribute("aria-label", T`画像を追加`);
   add.onclick = () => $("p-image").click();
   mine.appendChild(add);
   const colors = el("div", "faces-colors");
@@ -783,7 +842,7 @@ async function paintFaces() {
     colors.appendChild(b);
   });
   pop.textContent = "";
-  pop.append(shipped, mine, colors);
+  pop.append(mine, colors);
   // Clear of the round portrait, not touching it.
   const r = $("p-avatar").getBoundingClientRect();
   place(pop, { left: r.left, top: r.top, bottom: r.bottom + 10 });
@@ -798,7 +857,7 @@ $("pop").addEventListener("drop", e => {
 async function addFace(f) {
   if (!person) return;
   const r = await fetch(personApi(person.name, "image"), { method: "POST", headers: { "Content-Type": f.type }, body: f });
-  if (!r.ok) flash(await r.text());
+  if (!r.ok) flash(await said(r));
   await refresh(false);
   await reloadPerson();
   paintFaces();
@@ -850,31 +909,44 @@ async function renamePerson() {
   const name = $("p-name").textContent.trim();
   if (!name || name === old) { $("p-name").textContent = old; return; }
   const res = await send("POST", personApi(old, "rename"), { name });
-  if (!res.ok) { flash(await res.text()); $("p-name").textContent = old; return; }
+  if (!res.ok) { flash(await said(res)); $("p-name").textContent = old; return; }
   const r = await res.json();
-  const left = r.left.length ? `。${r.left.map(f => `「${stemOf(f)}」`).join("")}は読み込めず、変更していません` : "";
-  flash(`「${old}」を「${name}」に変更しました（台本${r.scripts}本の${r.lines}行も変更）${left}`, left ? 8000 : undefined);
+  const left = r.left.length ? T`。${r.left.map(f => T`「${stemOf(f)}」`).join(LANG === "ja" ? "" : ", ")}は読み込めず、変更していません` : "";
+  flash(T`「${old}」を「${name}」に変更しました${r.lines ? T`（台本${r.scripts}本の${r.lines}行も変更）` : ""}${left}`, left ? 8000 : undefined);
   location.hash = personPage(name);
 }
 $("p-name").addEventListener("keydown", e => { if (!e.isComposing && e.key === "Enter") { e.preventDefault(); $("p-name").blur(); } if (e.key === "Escape") { $("p-name").textContent = person.name; $("p-name").blur(); } });
 $("p-name").addEventListener("blur", renamePerson);
 $("p-delete").onclick = async () => {
   if (!person) return;
-  if (!confirm(`「${person.name}」を削除しますか？\n声のファイルは保管され、台本の行もそのまま残ります。`)) return;
+  if (!confirm(T`「${person.name}」を削除しますか？\n声のファイルは保管され、台本の行もそのまま残ります。`)) return;
   if (await api("DELETE", personApi(person.name))) location.hash = "#/people";
 };
 // Help with writing the voice: words to put in the field, by kind, in the order Irodori's guide
 // (docs/inference.md, "Voice caption") names them by weight. How it is spoken (feelings, pace) is
 // not the voice's, and is left out, as the guide asks. [what stands in the menu, what is written].
-const VOICE_WORDS = [
+// In the page's language: the model takes a description in either.
+const VOICE_WORDS = LANG === "ja" ? [
   ["性別", ["女性", "男性", "中性的"].map(w => [w, w])],
   ["年齢", ["子ども", "若い", "大人", "中年", "年配"].map(w => [w, w])],
   ["高さ", [["高い", "高い声"], ["やや高い", "やや高い声"], ["中くらい", "中くらいの高さ"], ["やや低い", "やや低い声"], ["低い", "低い声"], ["とても低い", "とても低い声"]]],
   ["響き", ["明るい", "軽い", "空気を含んだ", "細い", "温かい", "豊かな", "暗い", "鼻にかかった", "胸に響く", "頭に響く"].map(w => [w, w.endsWith("響く") ? `${w}声` : `${w}響き`])],
   ["質感", [["澄んだ", "澄んだ声"], ["なめらか", "なめらかな声"], ["やわらかい", "やわらかい声"], ["息まじり", "息まじりの声"], ["ハスキー", "ハスキーな声"], ["かすれた", "かすれた声"], ["ざらついた", "ざらついた声"], ["張りつめた", "少し張りつめた声"]]],
+] : [
+  ["Gender", ["Woman", "Man", "Androgynous"].map(w => [w, w])],
+  ["Age", ["Child", "Young", "Adult", "Middle-aged", "Elderly"].map(w => [w, w])],
+  ["Pitch", ["High", "Mid-high", "Mid", "Low-to-mid", "Low", "Deep"].map(w => [w, `${w.toLowerCase()} pitch`])],
+  ["Resonance", ["Bright", "Light", "Airy", "Thin", "Warm", "Full", "Dark", "Nasal", "Chest", "Head"].map(w => [w, `${w.toLowerCase()} resonance`])],
+  ["Texture", ["Clear", "Smooth", "Soft", "Breathy", "Husky", "Raspy", "Gravelly", "Slightly strained"].map(w => [w, `${w.toLowerCase()} texture`])],
 ];
-// 性別 and 年齢 make one word between them: 若い女性, 少年, 大人の声.
+const [[SEX, [[WOMAN], [MAN], [NEITHER]]], [AGE, [[CHILD]]], [PITCH]] = VOICE_WORDS;
+// 性別 and 年齢 make one word between them: 若い女性, 少年, 大人の声; young woman, boy, adult voice.
 function whoWord(sex, age) {
+  if (LANG !== "ja") {
+    if (!sex && !age) return "";
+    if (age === CHILD) return sex === WOMAN ? "girl" : sex === MAN ? "boy" : sex ? "androgynous child" : "child";
+    return [sex === NEITHER && sex, age, sex === WOMAN || sex === MAN ? sex : "voice"].filter(Boolean).join(" ").toLowerCase();
+  }
   const a = !age ? "" : age === "若い" ? age : `${age}の`;
   if (!sex) return age && `${a}声`;
   if (sex === "中性的") return `中性的な${a}声`;
@@ -882,44 +954,45 @@ function whoWord(sex, age) {
 }
 // Every word that can be written, to its kind (性別 and 年齢 are one, 1) and the buttons it lights.
 const VOICE_KIND = new Map(VOICE_WORDS.slice(2).flatMap(([kind, ws], k) => ws.map(([b, w]) => [w, { at: k + 2, on: { [kind]: b } }])));
-for (const [sex] of [[""], ...VOICE_WORDS[0][1]]) for (const [age] of [[""], ...VOICE_WORDS[1][1]]) if (sex || age) VOICE_KIND.set(whoWord(sex, age), { at: 1, on: { 性別: sex, 年齢: age } });
-const CAPTION_SEP = /([、。,，\s]+)/;
+for (const [sex] of [[""], ...VOICE_WORDS[0][1]]) for (const [age] of [[""], ...VOICE_WORDS[1][1]]) if (sex || age) VOICE_KIND.set(whoWord(sex, age), { at: 1, on: { [SEX]: sex, [AGE]: age } });
+const CAPTION_SEP = LANG === "ja" ? /([、。,，\s]+)/ : /(\s*[,.](?:\s+|$))/, CAPTION_AND = LANG === "ja" ? "、" : ", ";
 // A 性別 inside a sentence written by hand: 二十代の女性の声.
-const SEX_BY_HAND = /(女性|男性|少女|少年)(の?)/, SEX_OF = { 女性: "女性", 少女: "女性", 男性: "男性", 少年: "男性" };
+const SEX_BY_HAND = LANG === "ja" ? /(女性|男性|少女|少年)(の?)/ : /\b(woman|man|girl|boy)\b()/, SEX_OF = { 女性: "女性", 少女: "女性", 男性: "男性", 少年: "男性", woman: "Woman", girl: "Woman", man: "Man", boy: "Man" };
+const NEITHER_BY_HAND = LANG === "ja" ? no => (no ? "中性的な" : "中性的な声") : () => "androgynous person";
 const sexByHand = text => !text.split(CAPTION_SEP).some(w => VOICE_KIND.has(w) && VOICE_KIND.get(w).at === 1) && text.match(SEX_BY_HAND);
 // The words standing in a description, each as "kind word".
 function voiceWordsIn(text) {
   const own = sexByHand(text);
-  return new Set([...(own ? [`性別 ${SEX_OF[own[1]]}`] : []), ...text.split(CAPTION_SEP).flatMap(w => (VOICE_KIND.has(w) ? Object.entries(VOICE_KIND.get(w).on).map(x => x.join(" ")) : []))]);
+  return new Set([...(own ? [`${SEX} ${SEX_OF[own[1]]}`] : []), ...text.split(CAPTION_SEP).flatMap(w => (VOICE_KIND.has(w) ? Object.entries(VOICE_KIND.get(w).on).map(x => x.join(" ")) : []))]);
 }
 // The description with a button pressed: its word put in its kind's place, or taken out if it is
 // there. A voice has one 性別, one 年齢 and one 高さ, so another takes the place of the one there.
 function pressVoiceWord(text, kind, button) {
   // Written by hand, it is changed where it stands, and never taken out of its sentence.
-  if (kind === "性別" && sexByHand(text)) return text.replace(SEX_BY_HAND, (all, word, no) => (SEX_OF[word] === button ? all : button === "中性的" ? (no ? "中性的な" : "中性的な声") : whoWord(button, word.startsWith("少") ? "子ども" : "") + no));
+  if (kind === SEX && sexByHand(text)) return text.replace(SEX_BY_HAND, (all, word, no) => (SEX_OF[word] === button ? all : button === NEITHER ? NEITHER_BY_HAND(no) : whoWord(button, /^(少|girl|boy)/.test(word) ? CHILD : "") + no));
   const parts = text.trim().split(CAPTION_SEP), find = f => parts.findIndex(w => VOICE_KIND.has(w) && f(VOICE_KIND.get(w)));
   let at, word, k;
-  if (kind === "性別" || kind === "年齢") {
+  if (kind === SEX || kind === AGE) {
     at = 1;
     k = find(x => x.at === 1);
-    const now = k < 0 ? { 性別: "", 年齢: "" } : { ...VOICE_KIND.get(parts[k]).on };
+    const now = k < 0 ? { [SEX]: "", [AGE]: "" } : { ...VOICE_KIND.get(parts[k]).on };
     now[kind] = now[kind] === button ? "" : button;
-    word = whoWord(now.性別, now.年齢);
+    word = whoWord(now[SEX], now[AGE]);
   } else {
     word = VOICE_WORDS.find(x => x[0] === kind)[1].find(x => x[0] === button)[1];
     at = VOICE_KIND.get(word).at;
-    k = kind === "高さ" ? find(x => x.at === at) : parts.indexOf(word);
+    k = kind === PITCH ? find(x => x.at === at) : parts.indexOf(word);
     if (parts[k] === word) word = "";
   }
   if (k >= 0) {
     if (word) parts[k] = word;
     else parts.splice(k, 2);
-    return parts.join("").replace(/^[、。,，\s]+|[、,，\s]+$/g, "");
+    return parts.join("").replace(/^[、。,，.\s]+|[、,，\s]+$/g, "");
   }
   const before = parts.findLastIndex(w => VOICE_KIND.has(w) && VOICE_KIND.get(w).at <= at), after = find(x => x.at > at);
-  if (before >= 0) parts.splice(before + 1, 0, "、", word);
-  else if (after >= 0) parts.splice(after, 0, word, "、");
-  else return text.trim() + (/[^、。,，\s]\s*$/.test(text) ? "、" : "") + word;
+  if (before >= 0) parts.splice(before + 1, 0, CAPTION_AND, word);
+  else if (after >= 0) parts.splice(after, 0, word, CAPTION_AND);
+  else return text.trim() + (/[^、。,，.\s]\s*$/.test(text) ? CAPTION_AND : LANG !== "ja" && text.trim() ? " " : "") + word;
   return parts.join("");
 }
 // ^ tools/voice_words_check.mjs reads down to here.
@@ -942,7 +1015,7 @@ for (const [kind, ws] of VOICE_WORDS) {
         captionWritten();
         savePersonFields();
         // Of 響き and 質感 there can be several.
-        if (kind === "響き" || kind === "質感") fill(menu); else hidePop();
+        if (kind !== SEX && kind !== AGE && kind !== PITCH) fill(menu); else hidePop();
       }, { tick: on.has(`${kind} ${word}`) });
     };
     const menu = showMenu(b.getBoundingClientRect(), fill);
@@ -999,11 +1072,11 @@ async function bringVoice(file) {
     try { buf = await ctx.decodeAudioData(await file.arrayBuffer()); } finally { ctx.close(); }
     const { blob, cut } = wavFrom(buf);
     const r = await fetch(personApi(name, "voice"), { method: "POST", headers: { "Content-Type": "audio/wav", "X-File-Name": encodeURIComponent(file.name) }, body: blob });
-    if (!r.ok) throw new Error(await r.text());
-    if (cut) flash(`最初の${OWN_MAX_SECONDS}秒だけを使用します`);
+    if (!r.ok) throw new Error(await said(r));
+    if (cut) flash(T`最初の${OWN_MAX_SECONDS}秒だけを使用します`);
     reloadPerson();
   } catch (e) {
-    makeError = e instanceof DOMException || e.name === "EncodingError" ? "この音声ファイルは読み込めません" : String(e.message || e);
+    makeError = e instanceof DOMException || e.name === "EncodingError" ? T`この音声ファイルは読み込めません` : String(e.message || e);
     if (person && person.name === name) paintPerson(false);
   } finally {
     drop.classList.remove("busy");
@@ -1017,6 +1090,6 @@ $("p-own-swap").onclick = () => $("p-audio-file").click();
 $("p-make").onclick = async () => {
   if (!await savePersonFields()) return;
   const res = await send("POST", personApi(person.name, "candidates"), {});
-  makeError = res.ok ? "" : await res.text();
+  makeError = res.ok ? "" : await said(res);
   reloadPerson();
 };

@@ -78,6 +78,8 @@
 /* On what floats, itself lighter than the page, the grounds go a step up. */
 :root[data-theme="dark"] :is(#pop, #selbar, #rowbar, .menu, .submenu, #ac, #guide) { --seg: #333333; --fill: #404040; --mark: #555555; }
 @media (max-width: 1100px) { :root { --pad: 24px; --who: 100px; --act: 104px; } }
+/* The acting's English names are longer. */
+@media (min-width: 1101px) { :root:lang(en) { --act: 140px; } }
 
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
@@ -166,11 +168,12 @@ input, textarea { font: inherit; color: inherit; border: 0; outline: 0; backgrou
 @keyframes pulse { from { opacity: 1; } to { opacity: .4; } }
 
 /* ---------- sidebar ---------- */
-#side { width: var(--side-w, 200px); flex-shrink: 0; background: var(--side); padding: 20px 10px 14px; display: flex; flex-direction: column; gap: 2px; overflow-y: auto; overflow-x: hidden; scrollbar-gutter: stable; position: relative; }
+#side { width: var(--side-w, 200px); flex-shrink: 0; background: var(--side); padding: 20px 10px 14px; display: flex; flex-direction: column; gap: 2px; overflow-y: scroll; overflow-x: hidden; position: relative; }
 #side .top { display: flex; align-items: center; height: 32px; padding: 0 0 0 10px; margin-bottom: 12px; flex-shrink: 0; }
-.brand { font-size: 15px; font-weight: 700; padding: 2px 6px; margin-left: -6px; border-radius: 6px; letter-spacing: .02em; }
+.brand { display: flex; align-items: center; gap: 5px; padding: 4px 8px 4px 4px; margin-left: -7px; border-radius: 8px; }
+#cat { width: 22px; height: 22px; }
+.brand svg { display: block; width: 57.3px; height: 12px; fill: currentColor; }
 .brand:hover { background: var(--fill); }
-.brand .short { display: none; }
 .fold { margin-left: auto; }
 .search { display: flex; align-items: center; gap: 8px; height: 32px; margin: 0 0 8px; padding: 0 10px; border-radius: 8px; background: var(--seg); color: var(--faint); flex-shrink: 0; }
 .search input { flex: 1; color: var(--fg); }
@@ -209,8 +212,10 @@ body.narrow #side-grip { display: none; }
 body.narrow #side { width: 56px; padding: 20px 8px 14px; align-items: center; }
 body.narrow #side .top { height: auto; padding: 0; flex-direction: column-reverse; gap: 12px; }
 body.narrow :is(.fold, .brand) { margin-left: 0; }
-body.narrow :is(.brand .long, .search, #results, .sec, #scripts, .item .name, .item .caret) { display: none; }
-body.narrow .brand .short { display: inline; font-size: 13px; }
+body.narrow :is(.search, #results, .sec, #scripts, .item .name, .item .caret) { display: none; }
+body.narrow .brand { padding: 4px; }
+body.narrow .brand svg { display: none; }
+body.narrow #cat { width: 28px; height: 28px; }
 body.narrow .rail-only { display: flex; }
 body.narrow .item { width: 36px; height: 36px; justify-content: center; padding: 0; }
 body.narrow .tree { display: flex; flex-direction: column; gap: 4px; }
@@ -236,6 +241,8 @@ body.side-dragging, body.side-dragging * { cursor: grabbing !important; user-sel
 #view-script { display: flex; flex-direction: column; overflow: hidden !important; padding-top: 20px; }
 body.loading * { transition: none !important; }
 body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .plain-wrap { visibility: hidden; }
+/* Written in Japanese until lang.js has been over it. */
+:not(:lang(ja)) > body.loading #side { visibility: hidden; }
 .bar { height: 32px; margin: 0 var(--pad) 12px; display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
 .bar .title { padding: 2px 6px; margin-left: -6px; border-radius: 6px; min-width: 0; max-width: 40ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; outline: 0; cursor: default; }
 .bar .title[contenteditable] { background: var(--seg); text-overflow: clip; cursor: text; }
@@ -268,6 +275,9 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
    Rows out of sight are not laid out, painted or hit-tested, so a keystroke or a frame of playing costs
    the same in a long script as in a short one. Each keeps its height meanwhile. */
 .row { display: grid; grid-template-columns: var(--pad) var(--who) var(--act) minmax(0, 1fr) var(--side-col); padding-right: 8px; align-items: start; position: relative; content-visibility: auto; contain-intrinsic-block-size: auto 36px; transition: opacity 120ms; }
+/* WebKit (a Mac) leaves such a row blank for good once the caret goes from it, when it was made with the
+   caret in it: a new script's first line vanished at Enter. There every row is drawn. */
+@supports (-webkit-hyphens: none) { .row { content-visibility: visible; } }
 .row > * { grid-row: 1; }
 .row > .handle { grid-column: 1; height: 36px; display: flex; align-items: center; justify-content: flex-end; padding-right: 6px; }
 .row .handle button { position: relative; width: 20px; height: 28px; display: flex; align-items: center; justify-content: center; cursor: grab; color: var(--faint); visibility: hidden; }
@@ -280,6 +290,7 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
 .row .who:hover .kind { color: var(--fg); }
 .row .who.missing .n { color: var(--orange); }
 .av { width: 20px; height: 20px; border-radius: 50%; font-size: 11px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; font-weight: 500; overflow: hidden; }
+.letter { width: 100%; height: 100%; fill: currentColor; }
 .av img { width: 100%; height: 100%; object-fit: cover; }
 .row .av { width: 24px; height: 24px; font-size: 12px; }
 /* The line's own acting: its name after a dot of its colour (the colour a range of the same acting is
@@ -463,7 +474,7 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
 #selbar > button:is(:hover:not(:disabled), .on) { background: var(--seg); }
 #selbar > button:disabled { color: var(--faint); }
 #selbar.asking { flex-direction: column; width: 300px; }
-#selbar .cands { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; max-height: 232px; overflow-y: auto; scrollbar-gutter: stable; }
+#selbar .cands { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; max-height: 232px; overflow-y: scroll; }
 #selbar .cands button { height: 28px; padding: 0 9px; border-radius: 6px; background: var(--seg); }
 #selbar .cands button:is(:hover, .hot) { background: var(--fill); }
 #selbar .cands button i { font-style: normal; color: var(--sub); font-size: 11px; margin-left: 5px; }
@@ -475,6 +486,9 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
 
 /* The picker: actings, sounds, who speaks, the words for a voice. A field, a tab for each kind, the names. */
 #selbar.picker, #pop.pk { width: 300px; max-width: none; padding: 8px 0 6px; gap: 0; }
+:lang(en) > body :is(#selbar.picker, #pop.pk) { width: 400px; }
+:lang(en) > body .pk-item { height: auto; min-height: 28px; }
+:lang(en) > body .pk-label { white-space: normal; line-height: 18px; padding: 5px 0; }
 :is(#selbar.picker, #pop.pk) { font-feature-settings: "palt"; letter-spacing: .02em; }
 .pk-top { display: flex; align-items: center; gap: 4px; margin: 0 8px 6px; }
 .pk-search { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; padding: 0 8px; height: 32px; border-radius: 8px; background: var(--seg); }
@@ -525,6 +539,7 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
 #ac .ac-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
 #ac .ac-label { overflow: hidden; text-overflow: ellipsis; }
 #ac.wide { display: grid; grid-template-columns: repeat(3, 128px); grid-auto-rows: 28px; column-gap: 2px; max-width: none; max-height: 96px; overflow-x: hidden; scrollbar-width: auto; }
+:lang(en) #ac.wide { grid-template-columns: repeat(3, 196px); }
 #ac.wide::-webkit-scrollbar { width: 12px; }
 #ac.wide::-webkit-scrollbar-track { margin: 8px 0; }
 #ac.wide::-webkit-scrollbar-thumb { background: var(--mark); border: 3px solid transparent; background-clip: padding-box; border-radius: 6px; }
@@ -783,7 +798,7 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
 .t-when { display: none; }
 .tiles.list { grid-template-columns: 1fr; gap: 0; }
 .tiles.list .tile { flex-direction: row; gap: 12px; padding: 5px 12px 5px 8px; border-radius: 8px; }
-.tiles.list .pic { width: 32px; flex-shrink: 0; border-radius: 8px; }
+.tiles.list .pic { width: 32px; flex-shrink: 0; border-radius: 8px; font-size: 14px; font-weight: 500; }
 .tiles.list .tile .pic .ic { width: 18px; height: 18px; }
 .tiles.list .ftile .pic { background: none; }
 .tiles.list .t-name { -webkit-line-clamp: 1; text-align: left; }
@@ -815,7 +830,7 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
 .cand :is(.hear, .ask) { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: 16px; padding: 0 16px; border-radius: inherit; text-align: left; font-size: 12px; }
 .play { width: 32px; height: 32px; flex-shrink: 0; display: grid; place-items: center; border-radius: 50%; background: var(--pc); color: var(--pf); transition: background 120ms, color 120ms; }
 .hear.sounding > .play { background: var(--pf); color: var(--pc); }
-.ask:is(.mute, :disabled) > .play { background: var(--fill); color: var(--dim); }
+.ask:disabled > .play { background: var(--fill); color: var(--dim); }
 .play .ic { width: 16px; height: 16px; }
 .cand .busy > span:last-child { color: var(--sub); animation: pulse 900ms ease-in-out infinite alternate; }
 .cand .failed > span:last-child { color: var(--red); }
@@ -826,7 +841,6 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
 /* Words written to be heard, then the ready ones: what plays them, the words, their sound, each in one
    upright line. */
 .p-own { position: relative; display: grid; align-content: center; height: 104px; padding: 0 128px 0 64px; border-radius: 12px; background: var(--seg); transition: background 120ms; }
-.p-own.off { background: var(--side); }
 #p-own-say .cand { position: absolute; inset: 0; justify-content: space-between; }
 #p-own-say .cand :is(.wave, button > span:last-child:not(.play)) { margin-left: auto; }
 #p-own-dir { position: relative; justify-self: start; max-width: 100%; margin: 0 0 2px -6px; overflow: hidden; text-overflow: ellipsis; }
@@ -835,6 +849,7 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
 @supports (field-sizing: content) { #p-own-text { field-sizing: content; height: auto; max-height: 56px; } }
 .p-set { display: flex; align-items: center; gap: 12px; margin: 24px 0 12px; font-size: 12px; color: var(--sub); }
 #p-sets { font-size: 13px; }
+#p-lines { scroll-margin: 16px; }
 #p-lines .say { height: 56px; }
 #p-lines .say:hover { background: var(--side); }
 #p-lines .say.on { background: var(--seg); }
@@ -893,7 +908,11 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
 .cands .hold { width: 36px; height: 100%; flex-shrink: 0; display: grid; place-items: center; opacity: .4; }
 .cands .hold:is(:hover, .on) { opacity: 1; }
 .cands .hold.on .ic { fill: currentColor; }
-/* Told apart only when voices of more than one model stand side by side. */
+/* The name of a recording under its wave; the model under that, told only when voices of more than one stand side by side. */
+.cands .cand :has(> .say-file) .wave { margin-bottom: 14px; }
+.cands .cand .say-file { position: absolute; left: 50px; right: 12px; bottom: 7px; font-size: 11px; line-height: 14px; }
+.cands .cand[data-model] :has(> .say-file) .wave { margin-bottom: 28px; }
+.cands .cand[data-model] .say-file { bottom: 20px; }
 .cands .cand[data-model] .wave { margin-bottom: 14px; }
 .cands .cand[data-model]::after { content: attr(data-model); position: absolute; left: 50px; right: 36px; bottom: 7px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; opacity: .6; pointer-events: none; }
 .p-foot { display: flex; align-items: center; justify-content: flex-end; gap: 16px; margin-top: 16px; }
@@ -971,8 +990,8 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
 #guide .g-say { line-height: 1.7; word-break: auto-phrase; }
 #guide .prep { margin-top: 10px; }
 #guide .g-foot { display: flex; align-items: center; gap: 8px; margin-top: 14px; }
-#guide .g-n { margin-right: auto; font-size: 11px; color: var(--sub); font-variant-numeric: tabular-nums; }
-#guide .g-skip { font-size: 12px; color: var(--sub); padding: 0 8px; height: 28px; }
+#guide .g-n { margin-right: auto; white-space: nowrap; font-size: 11px; color: var(--sub); font-variant-numeric: tabular-nums; }
+#guide .g-skip { white-space: nowrap; font-size: 12px; color: var(--sub); padding: 0 8px; height: 28px; }
 #guide .g-skip:hover { color: var(--fg); }
 
 /* ---------- motion ---------- */

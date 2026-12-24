@@ -69,7 +69,7 @@ audio.volume = hearLevel();
   const show = () => {
     const name = hearVol === 0 ? "vol-x" : hearVol < 0.5 ? "vol-1" : "vol", pc = `${Math.round(hearVol * 100)}%`;
     btn.querySelector("use").setAttribute("href", `#i-${name}`);
-    btn.setAttribute("aria-label", hearVol === 0 ? "再生音量、消音中。クリックで解除" : `再生音量 ${pc}。クリックで消音`);
+    btn.setAttribute("aria-label", hearVol === 0 ? T`再生音量、消音中。クリックで解除` : T`再生音量 ${pc}。クリックで消音`);
     if (box) { box.querySelector(".slider").style.setProperty("--v", String(hearVol)); box.querySelector(".n").textContent = pc; }
     audio.volume = hearLevel();
     if (scene && scene.master) scene.master.gain.value = MUTED ? 0 : hearLevel();
@@ -84,7 +84,7 @@ audio.volume = hearLevel();
     if (box && box.isConnected) return;
     const ms = el("div", "slider up");
     ms.setAttribute("role", "slider");
-    ms.setAttribute("aria-label", "再生音量");
+    ms.setAttribute("aria-label", T`再生音量`);
     ms.setAttribute("aria-orientation", "vertical");
     ms.innerHTML = '<i class="track"></i><i class="knob"></i>';
     const n = el("span", "n");
@@ -181,14 +181,14 @@ function paintInOut() {
   const set = tlIn !== null || tlOut !== null;
   $("tl-in").classList.toggle("on", tlIn !== null);
   $("tl-out").classList.toggle("on", tlOut !== null);
-  $("tl-in").dataset.tip = tlIn !== null ? `IN ${fmt(tlIn)} · 今の位置に (I)` : "今の位置を IN にする (I)";
-  $("tl-out").dataset.tip = tlOut !== null ? `OUT ${fmt(tlOut)} · 今の位置に (O)` : "今の位置を OUT にする (O)";
+  $("tl-in").dataset.tip = tlIn !== null ? T`IN ${fmt(tlIn)} · 今の位置に (I)` : T`今の位置を IN にする (I)`;
+  $("tl-out").dataset.tip = tlOut !== null ? T`OUT ${fmt(tlOut)} · 今の位置に (O)` : T`今の位置を OUT にする (O)`;
   $("tl-inout-x").toggleAttribute("aria-disabled", !set);
-  $("tl-inout-x").dataset.tip = set ? "IN と OUT を外す" : "IN と OUT は設定されていません";
+  $("tl-inout-x").dataset.tip = set ? T`IN と OUT を外す` : T`IN と OUT は設定されていません`;
   const lp = $("tl-loop");
   lp.querySelector("use").setAttribute("href", tlLoop ? "#i-repeat" : "#i-repeat-off");
   lp.setAttribute("aria-checked", tlLoop ? "true" : "false");
-  lp.dataset.tip = tlLoop ? "くり返し：オン" : "くり返し：オフ";
+  lp.dataset.tip = tlLoop ? T`くり返し：オン` : T`くり返し：オフ`;
   const band = $("tl-range");
   band.hidden = !set;
   band.classList.toggle("no-in", tlIn === null);
@@ -211,7 +211,7 @@ $("tl-range").querySelector(".wa-bar").addEventListener("pointerdown", e => {
       const a = Math.max(0, cents(Math.abs(b1 - b0 - d) < Math.abs(a1 - a0 - d) ? b1 - (b0 - a0) : a1));
       tlIn = a; tlOut = cents(a + b0 - a0);
       paintInOut();
-      badge(ev, `${fmt(tlIn)} 〜 ${fmt(tlOut)}`);
+      badge(ev, T`${fmt(tlIn)} 〜 ${fmt(tlOut)}`);
     },
     done: () => { grab.classList.remove("moving"); badge(null); },
     drop: () => { saveInOut(); },

@@ -1,4 +1,7 @@
 "use strict";
+const V = new URL(document.currentScript.src).search.slice(1);   // names this build of the files (build.py)
+const APP = new URL("app/", document.currentScript.src);   // the page may be in en/
+const L = (ja, en) => (document.documentElement.lang === "en" ? en : ja);
 const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const ICON = {
   again: '<path d="M19.9 13A8 8 0 1 1 18 6.7L20 9"/><path d="M20 4v5h-5"/>',
@@ -7,7 +10,7 @@ const ICON = {
 
 // ---------- sound: asked when the page is opened, as a browser lets nothing sound before a press ----------
 let loud = false, vol = .8;
-const file = url => `app/${url}`;
+const file = url => new URL(url, APP).href;
 const box = document.getElementById("sound"), slide = box.querySelector("input"), mute = box.querySelector("button");
 function paintSound() {
   const v = loud ? vol : 0;
@@ -15,7 +18,7 @@ function paintSound() {
   slide.style.setProperty("--v", v);
   box.classList.toggle("off", !loud);
   box.classList.toggle("low", v < .5);
-  mute.setAttribute("aria-label", loud ? "音を消す" : "音を出す");
+  mute.setAttribute("aria-label", loud ? L("音を消す", "Mute") : L("音を出す", "Sound on"));
 }
 function setLoud(on) {
   const was = loud;
@@ -45,13 +48,13 @@ async function greet() {
 // ---------- the figures: 321CUE itself in a frame, first shown by a hand, then given over ----------
 const figs = [...document.querySelectorAll("figure")].map(box => {
   const kind = box.dataset.fig;
-  box.innerHTML = `<div class="frame"><button class="veil" aria-label="実演を止めて、自分で動かす"></button></div>
+  box.innerHTML = `<div class="frame"><button class="veil" aria-label="${L("実演を止めて、自分で動かす", "Stop the demo and try it yourself")}"></button></div>
     <figcaption><span class="now" aria-live="polite"></span><button class="again"></button></figcaption>`;
   const veil = box.querySelector(".veil"), now = box.querySelector(".now"), again = box.querySelector(".again");
   const frame = document.createElement("iframe");
   frame.dataset.fig = kind;
-  frame.title = `321CUE の画面：${box.parentElement.querySelector("h2").textContent}`;
-  frame.src = `app/index.html${location.search}#/`;
+  frame.title = `${L("321CUE の画面：", "321CUE: ")}${box.parentElement.querySelector("h2").textContent}`;
+  frame.src = `${APP}index.html${location.search ? `${location.search}&` : "?"}${V}#/`;
   veil.before(frame);
   const f = { box, frame, seen: false, inView: false, state: "wait", cue: () => frame.contentWindow && frame.contentWindow.CUE };
   const button = (icon, text) => { again.innerHTML = `<svg viewBox="0 0 24 24">${ICON[icon]}</svg>${text}`; };
@@ -59,37 +62,58 @@ const figs = [...document.querySelectorAll("figure")].map(box => {
   f.idle = () => {
     f.state = "yours";
     veil.hidden = true;
-    say("ここからは、自分で動かせます", true);
-    button("again", "もう一度見る");
+    say(L("ここからは、自分で動かせます", "Now try it yourself"), true);
+    button("again", L("もう一度見る", "Watch again"));
   };
   f.show = async () => {
     const cue = f.cue();
     if (!cue || !cue.ready) return;
-    for (const o of figs) if (o !== f && o.state === "show") o.stop();
+    for (const o of figs) if (o !== f && o.cue() && o.cue().ready) { if (o.state === "show") o.stop(); else if (o.cue().sounding().length) o.cue().end(); }
     f.state = "show";
     f.seen = true;
     const me = f.turn = Symbol();
     veil.hidden = false;
-    button("stop", "止める");
+    button("stop", L("止める", "Stop"));
     cue.volume(vol);
     if (kind !== "write") hello.pause();
     const how = await cue.play({ loud, onsay: t => { if (f.turn === me) say(t); } });
-    if (f.turn === me && how !== "stopped") f.idle();
+    if (f.turn !== me || how === "stopped") return;
+    f.idle();
+    if (kind === "write") lead();
   };
   f.stop = () => { f.turn = null; f.cue().end(); f.idle(); };
+  // Left for another figure before its end: its voice sinks, and it is shown from the start the next time.
+  f.leave = async () => {
+    const me = f.turn;
+    f.state = "leave";
+    for (let k = 9; k >= 0 && f.turn === me; k--) { f.cue().volume(vol * k / 10); await new Promise(r => setTimeout(r, 35)); }
+    if (f.turn === me) f.stop();
+    f.cue().volume(vol);
+    f.seen = false;
+  };
   veil.onclick = () => { if (f.state === "show") f.stop(); };
   again.onclick = () => f.state === "show" ? f.stop() : f.show();
-  button("again", "実演を見る");
+  button("again", L("実演を見る", "Watch the demo"));
   if (still) veil.hidden = true;
   return f;
 });
+
+// The first figure shown to its end, the page leads on to the one below it.
+const next = document.getElementById("next");
+function lead() {
+  const below = figs[1].box.parentElement;
+  if (looked() === figs[1]) return;   // already there: it goes on by itself
+  const y = scrollY, gone = () => { if (Math.abs(scrollY - y) < 40) return; next.classList.remove("on"); removeEventListener("scroll", gone); };
+  next.firstElementChild.onclick = () => below.scrollIntoView();
+  addEventListener("scroll", gone);
+  next.classList.add("on");
+}
 
 const eye = new IntersectionObserver(es => {
   for (const e of es) {
     const f = figs.find(x => x.box === e.target);
     f.inView = e.intersectionRatio >= .4;
-    // Scrolled away before its end: shown again from the start the next time.
-    if (f.state === "show" && e.intersectionRatio < .15) { f.stop(); f.seen = false; }
+    if (f.state === "show" && e.intersectionRatio < .15) f.leave();
   }
 }, { threshold: [0, .15, .4] });
 for (const f of figs) eye.observe(f.box);
@@ -108,12 +132,21 @@ for (const b of ask.querySelectorAll("[data-loud]")) b.addEventListener("click",
 ask.showModal();
 ask.focus();   // neither button looks chosen already
 paintSound();
-// Shown once each, when the figure is in view and nothing else goes on.
+// The figure looked at: of those in view, the one nearest the middle of the window.
+function looked() {
+  const far = f => { const r = f.box.getBoundingClientRect(); return Math.abs(r.top + r.height / 2 - innerHeight / 2); };
+  return figs.filter(f => f.inView).sort((a, b) => far(a) - far(b))[0];
+}
+let scrolled = 0, deepest = 0;
+addEventListener("scroll", () => { scrolled = performance.now(); }, { passive: true });
+// Shown once each, when the page has come to rest on it; one still going on elsewhere gives way.
+// Back up the page nothing starts by itself: only the lowest one reached and those below it do.
 if (!still) setInterval(() => {
-  if (ask.open || greeting || document.hidden || figs.some(f => f.state === "show")) return;
-  const f = figs.find(f => f.inView && !f.seen && f.cue() && f.cue().ready);
-  if (f) f.show();
-}, 300);
+  if (ask.open || greeting || document.hidden || performance.now() - scrolled < 200) return;
+  const f = looked(), on = figs.find(o => o.state === "show" || o.state === "leave");
+  if (!f || f === on || f.seen || figs.indexOf(f) < deepest || !f.cue() || !f.cue().ready) return;
+  if (!on) { deepest = figs.indexOf(f); f.show(); } else if (on.state === "show") on.leave();
+}, 100);
 
 // ---------- the dots at the sides: still, until a voice spreads through them ----------
 const LOUD = {};         // url → the loudness of each 1/50 s, once read
