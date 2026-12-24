@@ -17,6 +17,7 @@ tools/mac/app.sh | tail -1 || exit 1
 latest=$(curl -sIL -o /dev/null -w '%{url_effective}' https://github.com/nomadoor/321CUE/releases/latest | sed -n 's|.*/tag/v||p')
 echo "the latest is $latest"; csrutil status
 ditto target/mac/321CUE.app "$app"
+ditto -c -k --keepParent target/mac/321CUE.app "$shown/321CUE-0.0.9.zip"
 open "$app"; for _ in $(seq 60); do [ "$(answers)" = yes ] && break; sleep 1; done
 curl -s -X PATCH -H 'Content-Type: application/json' -d '{"guide":false}' "$url/api/settings" > /dev/null
 osascript -e 'tell application "System Events" to tell process "321cue" to set size of window 1 to {980, 640}' -e 'tell application "System Events" to tell process "321cue" to set position of window 1 to {10, 40}'

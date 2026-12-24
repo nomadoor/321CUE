@@ -36,11 +36,11 @@ fn beside(own: &Path) -> PathBuf {
     own.with_file_name(".321cue-update")
 }
 
-/// The same, made anew and empty.
+/// The same, made anew: empty, but for a program that is still running.
 fn room(own: &Path) -> std::io::Result<PathBuf> {
     let part = beside(own);
     let _ = std::fs::remove_dir_all(&part);
-    std::fs::create_dir(&part)?;
+    std::fs::create_dir_all(&part)?;
     Ok(part)
 }
 
@@ -89,10 +89,12 @@ fn moved(from: &Path, to: &Path) -> std::io::Result<()> {
 fn swap(own: &Path, inner: &str, zip: Vec<u8>) -> Result<()> {
     let part = room(own)?;
     zip::ZipArchive::new(std::io::Cursor::new(zip))?.extract(&part)?;
-    let (new, old) = (part.join(inner), part.join("old"));
-    if !new.exists() {
+    if !part.join(inner).exists() {
         bail!("{inner}");
     }
+    let (new, old) = (part.join(format!("new{}", std::process::id())), part.join(format!("old{}", std::process::id())));
+    // What holds the new one is waited for here, and not while there is none in the place.
+    moved(&part.join(inner), &new)?;
     let _moving = no_more_moves();
     moved(own, &old)?;
     if let Err(e) = moved(&new, own) {
@@ -204,7 +206,7 @@ mod tests {
         }
         swap(&own, "321CUE/321cue.exe", zip("321CUE/321cue.exe")).unwrap();
         assert_eq!(std::fs::read_to_string(&own).unwrap(), "new");
-        assert_eq!(std::fs::read_to_string(beside(&own).join("old")).unwrap(), "old");
+        assert_eq!(std::fs::read_to_string(beside(&own).join(format!("old{}", std::process::id()))).unwrap(), "old");
         #[cfg(unix)]
         assert_eq!(std::os::unix::fs::PermissionsExt::mode(&own.metadata().unwrap().permissions()) & 0o777, 0o755);
         std::fs::remove_dir_all(dir).unwrap();
