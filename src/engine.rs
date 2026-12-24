@@ -639,6 +639,10 @@ impl Engine {
             anyhow::ensure!(dialogues.iter().all(|d| *d < g.sidecar.len()), "no such line");
             for &d in dialogues {
                 // As far as its persona's own speed leaves room for.
+                // Nothing chosen, now or before: the first take is what plays, so it is the one that was the line's.
+                if g.sidecar[d].take.is_none() && g.sidecar[d].old.is_none() {
+                    g.sidecar[d].take = self.key_at(&mut g, d).and_then(|key| Some(format!("{key}/{}", self.take_slots(&key).into_iter().flatten().next()?)));
+                }
                 let usual = speakers.get(d).cloned().flatten().and_then(|n| self.personas.view(&n).params["speed"].as_f64()).filter(|x| *x > 0.0).unwrap_or(1.0);
                 g.sidecar[d].speed =
                     speed.filter(|x| *x != 1.0).map(|x| (x.clamp(min / usual, max / usual) * 100.0).round() / 100.0).filter(|x| *x != 1.0);
@@ -2334,6 +2338,14 @@ mod model_tests {
         e.set_line_speed(&[0], Some(9.0)).unwrap();
         assert_eq!(line().speed, Some((backend::SPEED.1 / 0.9 * 100.0).round() / 100.0), "no faster than a model goes");
         assert!(sent()["speed"].as_f64().unwrap() <= backend::SPEED.1);
+        // Nothing chosen: the first take is what played, and it is kept.
+        std::fs::create_dir_all(dir.join("話.takes").join(&was[1])).unwrap();
+        std::fs::write(dir.join("話.takes").join(&was[1]).join("7.wav"), backend::wav_bytes(&[0; 4800], 24_000)).unwrap();
+        e.set_line_speed(&[1], Some(1.1)).unwrap();
+        assert_eq!(e.state().timeline.lines[1].old, Some(format!("{}/7", was[1])));
+        // Read from the file again: as far as a slow persona's line may go, not only as far as a voice may.
+        let far = Sidecar { lines: vec![sidecar::Entry { speed: Some(1.33), ..Default::default() }], ..Default::default() }.sane();
+        assert_eq!(far.lines[0].speed, Some(1.33));
         // Several at once, or none of them when one is not there.
         let all: Vec<usize> = (0..was.len()).collect();
         e.set_line_speed(&all, Some(1.1)).unwrap();

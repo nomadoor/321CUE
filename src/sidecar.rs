@@ -105,7 +105,9 @@ impl Sidecar {
         for e in &mut self.lines {
             e.at = e.at.map(|x| x.clamp(0.0, DAY));
             e.gap = e.gap.map(|x| x.clamp(-DAY, DAY));
-            e.speed = e.speed.map(|x| x.clamp(crate::backend::SPEED.0, crate::backend::SPEED.1));
+            // Times the persona's own, which has the same range.
+            let (min, max) = crate::backend::SPEED;
+            e.speed = e.speed.map(|x| x.clamp(min / max, max / min));
         }
         for s in &mut self.sounds {
             for x in [&mut s.start, &mut s.from, &mut s.len, &mut s.seconds, &mut s.fade_in, &mut s.fade_out] {
