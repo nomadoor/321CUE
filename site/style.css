@@ -28,7 +28,9 @@ html:has(#ask[open]) { overflow: hidden; }
 #ask::backdrop { background: #0a0a0aeb; }
 #ask p { margin: 0; }
 #ask .get { margin-top: 18px; }
+#ask .btn { padding: 0 18px; }
 #ask .btn:not(.main) { background: #333; }
+#ask .btn:not(.main):hover { background: #444; }
 
 main { position: relative; max-width: 1080px; margin: 0 auto; padding: 0 24px 140px; }
 .text { max-width: 640px; margin-inline: auto; }
@@ -43,14 +45,24 @@ header + section { margin-top: 80px; }
 h2 { margin: 0 0 8px; font-size: 19px; line-height: 1.6; font-weight: 700; color: var(--head); }
 
 .get { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 24px; }
-.btn { white-space: nowrap; display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 16px; border-radius: 8px; background: var(--fill); color: var(--head); font-size: 14px; font-weight: 700; text-decoration: none; transition: background .15s; }
-.btn svg { width: 16px; height: 16px; fill: currentColor; }
-.btn svg.line { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.btn { white-space: nowrap; display: inline-flex; align-items: center; gap: 9px; height: 40px; padding: 0 18px 0 15px; border-radius: 10px; background: var(--fill); color: var(--head); font-size: 14px; font-weight: 700; text-decoration: none; transition: background .2s, scale .2s cubic-bezier(.2, .8, .2, 1); }
+.btn:hover { background: #2a2a2a; color: var(--head); }
+.btn:active { scale: .96; }
+.btn.main { background: #dedede; color: #111; }
+.btn.main:hover { background: #fff; color: #111; }
+.btn.quiet { background: none; color: var(--text); }
+.btn.quiet:hover { background: var(--fill); color: var(--head); }
+/* Under the pointer the mark goes out of its place and what the press does comes in. */
+.mark { position: relative; width: 18px; height: 18px; overflow: hidden; }
+.mark svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: currentColor; transition: translate .35s cubic-bezier(.3, .9, .3, 1); }
+.mark .line { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; translate: 0 -115%; }
+.quiet .mark .line { translate: -115% 115%; }
+.btn:is(:hover, :focus-visible) .mark svg:first-child { translate: 0 115%; }
+.quiet:is(:hover, :focus-visible) .mark svg:first-child { translate: 115% -115%; }
+.btn:is(:hover, :focus-visible) .mark .line { translate: 0 0; }
 .text .ver { display: flex; justify-content: center; gap: 14px; margin: 10px 0 0; font-size: 12px; color: var(--mute); }
 .ver a { color: inherit; }
 .end { text-align: center; }
-.btn:hover { background: #2a2a2a; color: var(--head); }
-.btn.main, .btn.main:hover { background: var(--head); color: #111; }
 .how { display: grid; grid-template-columns: 1fr 1fr; gap: 36px; margin: 40px 0 20px; text-align: left; font-size: 14px; }
 .how h3 { margin: 0 0 6px; font-size: 14px; color: var(--head); }
 .how ol { margin: 0; padding-left: 1.4em; }
@@ -96,4 +108,4 @@ figcaption { display: flex; align-items: center; gap: 16px; min-height: 44px; pa
   [data-fig="write"] .frame { height: 400px; }
   figcaption { padding: 0 10px; }
 }
-@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .mark svg, .btn { transition: none; } }
