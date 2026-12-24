@@ -26,7 +26,8 @@ a:hover { color: var(--head); }
 .langs { display: flex; gap: 16px; font-size: 13px; font-weight: 500; }
 .langs a { color: var(--mute); text-decoration: none; transition: color .15s; }
 .langs a:is(:hover, [aria-current]) { color: var(--head); }
-main > .langs { position: absolute; top: 18px; left: 24px; }
+/* Opposite the level, and staying as it does. */
+main > .langs { position: fixed; top: 12px; left: 20px; z-index: 2; height: 36px; align-items: center; }
 #ask .langs { justify-content: center; margin-top: 28px; }
 /* Asked over the page, which shows dimly behind and waits. */
 #ask { margin: auto; max-width: calc(100vw - 32px); padding: 0; border: 0; background: none; outline: 0; color: var(--head); text-align: center; font-size: 17px; font-weight: 700; }
@@ -132,13 +133,19 @@ figcaption { display: flex; align-items: center; gap: 16px; min-height: 44px; pa
 #next svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; animation: sink 2s ease-in-out infinite; }
 @keyframes sink { 50% { transform: translateY(6px); } }
 
+/* No room beside the figures: the two lie over them. */
+@media (max-width: 1320px) {
+  #sound, main > .langs { border-radius: 18px; background: #0a0a0acc; }
+  #sound { right: 8px; padding-right: 12px; }
+  main > .langs { left: 8px; padding: 0 12px; }
+}
 @media (max-width: 600px) {
   .how { grid-template-columns: 1fr; gap: 24px; }
-  #sound { right: 8px; top: 8px; border-radius: 18px; background: #0a0a0acc; }
+  #sound { top: 8px; padding-right: 0; }
   #sound input { display: none; }
   main { padding: 0 18px 96px; }
   header { padding-top: 64px; }
-  main > .langs { left: 18px; }
+  main > .langs { top: 8px; }
   section { margin-top: 84px; }
   figure { margin-inline: -10px; }
   [data-fig="write"] .frame { height: 400px; }
