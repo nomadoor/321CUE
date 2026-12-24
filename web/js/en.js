@@ -306,7 +306,7 @@ WORDS.en = {
 "1ファイルにまとめる": "One file",
 "行ごとに分ける": "A file for each line",
 "すべてをまとめた1本の音声": "Everything mixed into one audio file",
-"行ごとの音声と、タイムライン": "Audio for each line, and a timeline",
+"行ごとの音声と、タイムライン（音量とフェードは含まれません）": "Audio for each line, and a timeline (without volume and fades)",
 "形式": "Format",
 "保存先": "Location",
 "内容": "Contents",

@@ -294,7 +294,7 @@ const exportWin = { split: false, dir: "" };
 function paintExport() {
   const split = exportWin.split;
   paintChoice($("ex-kind"), "split", yesNo(split));
-  $("ex-kind-note").textContent = split ? T`行ごとの音声と、タイムライン` : T`すべてをまとめた1本の音声`;
+  $("ex-kind-note").textContent = split ? T`行ごとの音声と、タイムライン（音量とフェードは含まれません）` : T`すべてをまとめた1本の音声`;
   const dest = $("ex-dest");
   dest.textContent = "";
   const [field, inp] = folderField(exportWin.dir);
