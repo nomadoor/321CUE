@@ -442,6 +442,7 @@ function paramRow(name, d) {
   const r = el("div", "param"), s = el("input");
   const dec = d.step < 1 ? String(d.step).split(".")[1].length : 0;
   const put = async x => {
+    if (x === d.default) x = null;   // the same as never set: the voices made so are found again
     if (person && person.name === name) {
       person.params = { ...person.params };
       if (x === null) delete person.params[d.key]; else person.params[d.key] = x;
