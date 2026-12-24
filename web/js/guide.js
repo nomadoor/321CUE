@@ -60,8 +60,8 @@ function paintGuide() {
   foot.append(el("span", "g-n", last ? "" : `${guideAt + 1} / ${GUIDE.length - 1}`));
   if (last) button("btn small main", "閉じる", endGuide);
   else {
-    button("g-skip", "やめる", endGuide);
-    button("btn small", "とばす", () => stepGuide(guideAt + 1));
+    button("g-skip", "ガイドを終える", endGuide);
+    button("btn small", "次へ", () => stepGuide(guideAt + 1));
     if (act) button("btn small main", act[0], act[1]);
   }
   box.appendChild(foot);

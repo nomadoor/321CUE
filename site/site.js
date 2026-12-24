@@ -74,7 +74,9 @@ const figs = [...document.querySelectorAll("figure")].map(box => {
     cue.volume(vol);
     if (kind !== "write") hello.pause();
     const how = await cue.play({ loud, onsay: t => { if (f.turn === me) say(t); } });
-    if (f.turn === me && how !== "stopped") f.idle();
+    if (f.turn !== me || how === "stopped") return;
+    f.idle();
+    if (kind === "write") lead();
   };
   f.stop = () => { f.turn = null; f.cue().end(); f.idle(); };
   veil.onclick = () => { if (f.state === "show") f.stop(); };
@@ -83,6 +85,17 @@ const figs = [...document.querySelectorAll("figure")].map(box => {
   if (still) veil.hidden = true;
   return f;
 });
+
+// The first figure shown to its end, the page leads on to the one below it.
+const next = document.getElementById("next");
+function lead() {
+  const below = figs[1].box.parentElement;
+  if (below.getBoundingClientRect().top < innerHeight * .6) return;
+  const y = scrollY, gone = () => { if (Math.abs(scrollY - y) < 40) return; next.classList.remove("on"); removeEventListener("scroll", gone); };
+  next.firstElementChild.onclick = () => below.scrollIntoView();
+  addEventListener("scroll", gone);
+  next.classList.add("on");
+}
 
 const eye = new IntersectionObserver(es => {
   for (const e of es) {

@@ -33,7 +33,7 @@ html:has(#ask[open]) { overflow: hidden; }
 main { position: relative; max-width: 1080px; margin: 0 auto; padding: 0 24px 140px; }
 .text { max-width: 640px; margin-inline: auto; }
 .text p { margin: 0 0 14px; text-wrap: pretty; word-break: auto-phrase; }
-.text ul { margin: -6px 0 14px; padding-left: 1.3em; }
+.text p:not(.ver) a { font-weight: 700; color: var(--head); }
 header { padding: 72px 0 0; }
 h1, h2, .lead { text-wrap: balance; word-break: auto-phrase; }
 h1 { margin: 0 0 10px; font-size: 52px; line-height: 1.1; font-weight: 600; letter-spacing: -.035em; color: var(--head); }
@@ -56,7 +56,9 @@ h2 { margin: 0 0 8px; font-size: 19px; line-height: 1.6; font-weight: 700; color
 .how ol { margin: 0; padding-left: 1.4em; }
 .how li { margin-bottom: 6px; }
 code { font: inherit; color: var(--head); }
-.text .fine { font-size: 13px; color: var(--mute); }
+.fine { margin: 32px 0 0; padding: 0; list-style: none; text-align: left; font-size: 13px; color: var(--mute); }
+.fine li { padding-left: 1.4em; text-indent: -1.4em; }
+.fine li::before { content: "※"; display: inline-block; width: 1.4em; text-indent: 0; }
 
 figure { margin: 28px 0 0; }
 .frame { position: relative; border-radius: 12px; overflow: hidden; background: #181818; box-shadow: 0 24px 70px #0008; }
@@ -75,6 +77,13 @@ figcaption { display: flex; align-items: center; gap: 16px; min-height: 44px; pa
 .again { display: flex; align-items: center; gap: 7px; padding: 8px 0; white-space: nowrap; transition: color .15s; }
 .again:hover { color: var(--head); }
 .again svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+
+/* After the first figure: what comes next, at the foot of the window, until the page is scrolled. */
+#next { position: fixed; inset: auto 0 0; z-index: 1; height: 132px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; padding-bottom: 14px; background: linear-gradient(transparent, #0a0a0ae6 60%); color: var(--head); font-size: 13px; font-weight: 700; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity .8s, visibility .8s; }
+#next.on { opacity: 1; visibility: visible; }
+#next button { display: grid; justify-items: center; padding: 4px 24px; pointer-events: auto; }
+#next svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; animation: sink 2s ease-in-out infinite; }
+@keyframes sink { 50% { transform: translateY(6px); } }
 
 @media (max-width: 600px) {
   .how { grid-template-columns: 1fr; gap: 24px; }

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>321CUE — Irodori-TTSのための台本エディタ</title>
-<meta name="description" content="321CUEは、日本語の音声合成Irodori-TTSを快適に使うための画面です。セリフを書くと声が4つでき、聴いて選び、並べて、音声作品にできます。">
+<meta name="description" content="321CUEは、日本語の音声合成Irodori-TTSを快適に使うためのUIです。セリフを書くと声が4つでき、聴いて選び、並べて、音声作品にできます。">
 <meta name="color-scheme" content="dark">
 <link rel="icon" href="favicon.ico">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -28,13 +28,13 @@
   <header class="text">
     <h1>321CUE</h1>
     <p class="lead">Irodori-TTSのための台本エディタ</p>
-    <p>Irodori-TTSは、日本語の文章を演技のついた声にするAIです。321CUEは、それを快適に使うための画面です。台本を書きながら声を作り、聴いて選び、並べて、ひとつの音声作品にできます。</p>
+    <p>Irodori-TTSは、日本語の文章を演技のついた声にするAIです。321CUEは、それを快適に使うためのUIです。台本を書きながら声を作り、聴いて選び、並べて、ひとつの音声作品にできます。</p>
     <div class="get">
       <a class="btn main" href="https://github.com/nomadoor/321CUE/releases/latest/download/321CUE-windows.zip"><svg viewBox="0 0 24 24" class="line"><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/><path d="M7 11l5 5 5-5"/><path d="M12 4v12"/></svg>Windows版</a>
       <a class="btn main" href="https://github.com/nomadoor/321CUE/releases/latest/download/321CUE-mac.zip"><svg viewBox="0 0 24 24" class="line"><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/><path d="M7 11l5 5 5-5"/><path d="M12 4v12"/></svg>Mac版</a>
       <a class="btn" href="https://github.com/nomadoor/321CUE"><svg viewBox="0 0 16 16"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a>
     </div>
-    <p class="ver"><span>v0.1.0</span><a href="#download">入れ方</a></p>
+    <p class="ver"><span>v0.1.0</span><a href="#download">インストール方法</a></p>
   </header>
 
   <section>
@@ -48,7 +48,7 @@
   <section>
     <div class="text">
       <h2>言葉を選んで、演技をつける</h2>
-      <p>行の頭の「＋演技」を押して、「怒って」「声をひそめて」のような言葉を選びます。セリフの途中をなぞれば、そこから言い方を変えられます。言葉は500以上あり、この見本では5つを試せます。</p>
+      <p>行の先頭の「＋演技」を押して「怒って」のような言葉を選ぶと、行全体の言い方が変わります。セリフの一部を選んで、そこだけ別の演技にすることもできます。言葉は500以上あり、この見本では5つを試せます。</p>
     </div>
     <figure data-fig="acting"></figure>
   </section>
@@ -71,20 +71,15 @@
 
   <section class="text">
     <h2>書き出す</h2>
-    <p>全体を1つのWAVにまとめるか、セリフごとに分けて書き出せます。</p>
-    <p>分けたときは、次のファイルも付きます。</p>
-    <ul>
-      <li>字幕（SRT）</li>
-      <li>動画編集ソフトで開けるタイムライン（FCPXML、OTIO）</li>
-    </ul>
+    <p>すべてのセリフを1つのWAVにまとめるか、セリフごとに分けて書き出せます。</p>
+    <p>セリフごとに分けると、字幕（SRT）とタイムライン（FCPXML、OTIO）も同時に書き出されます。タイムラインをDaVinci Resolveなどの対応する動画編集ソフトで読み込むと、321CUEで決めた位置にセリフが並び、そのまま編集を始められます。</p>
   </section>
 
   <section class="text">
     <h2>声を作るしくみ</h2>
-    <p>321CUEは、台本を書き、聴いて選び、並べるための画面です。声を作るのは、中に組み込んだ音声合成エンジン <a href="https://github.com/nyosegawa/speech.cpp">speech.cpp</a> です。</p>
-    <p>いま使える音声合成モデルは <a href="https://github.com/Aratako/Irodori-TTS">Irodori-TTS</a> だけです。</p>
-    <p>エンジンやモデルを自分で用意する必要はありません。初めて開くときに約500MB、初めて声を作るときに約1.7GBを自動でダウンロードします。あとは自分のパソコンの中で動きます。GPUがなくても動きますが、時間がかかります。</p>
-    <p>登場人物の声は、どんな声かを文章で書いて作るか、録音した音声から作ります。本人の許しがない声をまねること、人をだますことには使わないでください。</p>
+    <p>321CUEは、台本を書き、声を聴いて選び、並べるためのUIです。声は、内蔵の音声合成エンジン<a href="https://github.com/nyosegawa/speech.cpp">speech.cpp</a>が、自分のパソコンの中で作ります。</p>
+    <p>speech.cppではいろいろな音声合成モデルを使えますが、321CUEが現在対応しているのは<a href="https://github.com/Aratako/Irodori-TTS">Irodori-TTS</a>だけです。</p>
+    <p>登場人物の声は、どんな声かを文章で書いて作るか、録音した音声から作ります。本人の許可なく声をまねることや、人をだますことには使わないでください。</p>
   </section>
 
   <section class="text end" id="download">
@@ -108,15 +103,20 @@
       <div>
         <h3>Mac</h3>
         <ol>
-          <li>zipをほどき、<code>321CUE.app</code>を「アプリケーション」に入れる</li>
+          <li>zipを展開し、<code>321CUE.app</code>を「アプリケーション」に入れる</li>
           <li>ダブルクリックし、開けないという警告が出たら閉じる</li>
           <li>「システム設定」の「プライバシーとセキュリティ」で、321CUEの「このまま開く」を押す</li>
         </ol>
       </div>
     </div>
-    <p class="fine">警告が出るのは、開発者の署名を付けていないためです。Macで声を作るところは、まだ実機のGPUで確かめていません。</p>
+    <ul class="fine">
+      <li>初めて開くときに約500MB、初めて声を作るときに約1.7GBを自動でダウンロードします。</li>
+      <li>GPUがなくても動きますが、声を作るのに時間がかかります。</li>
+      <li>警告が出るのは、開発者の署名を付けていないためです。</li>
+    </ul>
   </section>
 </main>
+<div id="next"><button>次は、演技をつける<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div>
 <script src="site.js"></script>
 </body>
 </html>
