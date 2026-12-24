@@ -600,17 +600,17 @@ function showChanged(name) {
 let handOn = null, handWait = 0;
 document.addEventListener("mouseover", e => { if (!e.target.closest(".cell")) handOn = null; });
 // Resting on it plays it, leaving stops it; a pass over it on the way elsewhere is silent.
-function hearOnHover(c, url) {
+function hearOnHover(c, url, play = () => playUrl(url, c), mine = () => current && current.url === url) {
   c.addEventListener("mouseenter", () => {
     clearTimeout(handWait);
     if (scene || (handOn && handOn.url === url && handOn.begun)) return;
     const on = handOn = { url, begun: false };
-    handWait = setTimeout(() => { on.begun = true; if (!(current && current.url === url && !audio.paused)) playUrl(url, c); }, 160);
+    handWait = setTimeout(() => { on.begun = true; if (!(mine() && !audio.paused)) play(); }, 160);
   });
   c.addEventListener("mouseleave", () => {
     clearTimeout(handWait);
     handOn = null;
-    if (current && current.url === url && !current.kept && !audio.paused) audio.pause();
+    if (mine() && !current.kept && !audio.paused) audio.pause();
   });
 }
 function takeCell(label, url, cls) {

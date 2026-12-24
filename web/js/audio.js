@@ -100,7 +100,9 @@ document.addEventListener("pointerdown", e => {
 audio.addEventListener("pause", () => { refreshHoverSymbols(); paintSpeaking(); });
 audio.addEventListener("play", () => { refreshHoverSymbols(); startTicking(); });
 audio.addEventListener("ended", () => {
+  const { then, kept } = current || {};
   current = null; paintBars(); refreshHoverSymbols(); paintSpeaking();
+  if (then) then(kept);
 });
 // Only one bar is ever filled: the one under what sounds. The one filled before is emptied.
 let barShown = null;

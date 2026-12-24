@@ -234,9 +234,8 @@ let makeError = "";
 // Whether the voices to choose from are out; null until pressed: then only while there is none yet.
 let changing = null;
 const casting = p => changing ?? !p.voice_url;
-// The candidate the persona has on, to be heard in it before it is made its voice; and which of its
-// lines the candidates speak.
-let worn = null, lineAt = 0;
+// The candidate the persona has on, to be heard in it before it is made its voice.
+let worn = null;
 // What is written on the page to be heard, its acting first: the line at -1. Kept with the persona.
 const own = { dir: "", text: "", own: true };
 let ownCell = null, ownWait = 0;
@@ -250,7 +249,6 @@ async function openPerson(name) {
   await Promise.all([savePersonFields(), saveOwn()]);
   if (personName !== name) return;
   changing = worn = null;
-  lineAt = 0;
   makeError = "";
   fromScript = asksFor === name;
   asksFor = null;
@@ -381,9 +379,9 @@ function paintPerson(fillInputs) {
     return b;
   }));
   const given = cur[1].map(([dir, text]) => ({ dir, text }));
-  if (lineAt >= given.length || (lineAt < 0 && !own.text.trim())) lineAt = 0;
   paintSays(p, given);
-  paintCandidates(p, lineAt < 0 ? { dir: own.dir, text: own.text } : given[lineAt], h);
+  // One line does not tell a voice: each candidate speaks all that stands there, one after another.
+  paintCandidates(p, own.text.trim() ? [{ dir: own.dir, text: own.text }, ...given] : given, h);
   // where the persona is used
   redrawn($("p-used"), p.used, () => p.used.length ? p.used.map(x => {
     const a = el("button", "u");
@@ -454,8 +452,10 @@ function paramRow(name, d) {
   };
   return r;
 }
-// A voice as the loudness of its words, drawn in what is heard of it so far.
-function paintWave(box, url, look = url) {
+// At its very end what sounds is paused for a moment, before the next line or nothing.
+const sounds = () => !audio.paused || audio.ended;
+// A voice as the loudness of its words, drawn in what is heard of it so far: of n lines, if it speaks more.
+function paintWave(box, url, look = url, n = 1) {
   const w = el("span", "wave");
   for (let i = 0; i < 16; i++) w.append(el("i"));
   box.append(w);
@@ -463,8 +463,8 @@ function paintWave(box, url, look = url) {
   let going = false;
   const step = () => { if (!going) walk(); };
   const walk = () => {
-    const on = current && current.url === url && !audio.paused;
-    const at = on && audio.duration ? audio.currentTime / audio.duration : 0;
+    const on = current && (n > 1 ? current.el === box : current.url === url) && sounds();
+    const at = on ? ((current.say || 0) + (audio.duration ? audio.currentTime / audio.duration : 0)) / n : 0;
     [...w.children].forEach((b, i) => b.classList.toggle("past", on && i / 16 <= at));
     going = box.isConnected && (on || box.matches(":hover"));
     if (going) requestAnimationFrame(walk);
@@ -494,12 +494,47 @@ function paintFace() {
 // not read yet is read when pressed. `words`: the line itself stands in it; without them, the look
 // of the voice (`url`), the same whatever it reads. The mark at its left has the persona's colour
 // once there is something to hear.
-function sayCell(p, v, ln, words, press) {
-  const c = el("div", "cand say");
+function sayCell(p, v, ln, words, press, after = []) {
+  const c = el("div", "cand say"), all = [ln, ...after];
   c.turn = 0;
+  const trial = l => request("POST", personApi(p.name, "try"), { seed: v.seed, direction: l.dir, text: l.text });
+  // The lines after the first go on by themselves, as far as they are made; one still being made is
+  // waited for, unless something else has sounded since.
+  let urls = [], waits = null, filling = false;
+  const go = (k, kept) => {
+    const b = c.firstChild;
+    b.dataset.url = urls[k];
+    if (!after.length) playToEnd(urls[k], b);
+    else {
+      if (scene) stopAll();
+      playUrl(urls[k], b);
+      Object.assign(current, { kept, say: k, then: kept => next(k + 1, kept, audio.src) });
+    }
+    b.step();
+  };
+  const next = (k, kept, heard) => {
+    waits = null;
+    if (k === all.length) return;
+    if (!urls[k]) waits = () => next(k, kept, heard);
+    else if (!current && !scene && audio.src === heard && c.offsetParent && (kept || c.matches(":hover"))) go(k, kept);
+  };
+  const fill = async () => {
+    if (filling) return;
+    filling = true;
+    const turn = c.turn;
+    for (let k = 1; k < all.length; k++) {
+      if (urls[k]) continue;
+      const r = await trial(all[k]);
+      if (!c.isConnected || turn !== c.turn) return;
+      if (!r.ok) break;
+      urls[k] = (await r.json()).url;
+      if (waits) waits();
+    }
+    filling = false;
+  };
   const button = (cls, does) => {
     const b = el("button", cls);
-    b.setAttribute("aria-label", `${v.label}、${ln.own ? "書いたセリフ" : ln.dir || ln.text}`);
+    b.setAttribute("aria-label", after.length ? v.label : `${v.label}、${ln.own ? "書いたセリフ" : ln.dir || ln.text}`);
     b.onclick = () => { press(); if (does) does(); };
     b.innerHTML = `<span class="play">${svg("play")}</span>`;
     if (words) {
@@ -512,22 +547,27 @@ function sayCell(p, v, ln, words, press) {
     return b;
   };
   const name = b => { if (!words && v.file) { b.title = v.file; b.append(el("span", "say-file", v.file)); } };
-  c.ready = url => {
+  c.ready = (url, have = []) => {
     c.done = true;
-    const b = button("hear", () => { playToEnd(url, b); b.step(); });
+    urls = [url, ...have.slice(1)];
+    const mine = () => current && current.el === b;
+    const b = button("hear", () => {
+      if (after.length && mine() && !audio.paused) current.kept = true; else go(0, true);
+      fill();
+    });
     b.dataset.url = url;
-    paintWave(b, url, words || ln.own ? url : v.url);
-    hearOnHover(b, url);
+    paintWave(b, url, words || ln.own ? url : v.url, all.length);
+    if (after.length) hearOnHover(b, url, () => go(0, false), mine); else hearOnHover(b, url);
     name(b);
     return b;
   };
   // Nothing read of it yet, or not in these words any more.
   c.ask = () => {
-    c.done = c.busy = false;
+    c.done = c.busy = filling = false;
+    waits = null;
     c.turn++;
     const b = button("ask", v.url ? () => c.make(true) : null);
-    b.classList.toggle("mute", !v.url);
-    b.disabled = !ln.text.trim();
+    b.disabled = !ln.text.trim() || !v.url;
     if (!words && v.url && !ln.own) paintWave(b, "", v.url);
     name(b);
   };
@@ -538,7 +578,7 @@ function sayCell(p, v, ln, words, press) {
     const turn = c.turn;
     button("ask busy", null).append(el("span", "", "生成中…"));
     // Not `send`: 321CUE does not wait to end for a voice to be made.
-    const r = await request("POST", personApi(p.name, "try"), { seed: v.seed, direction: ln.dir, text: ln.text });
+    const r = await trial(ln);
     if (!c.isConnected || turn !== c.turn) return false;
     c.busy = false;
     if (!r.ok) {
@@ -549,9 +589,10 @@ function sayCell(p, v, ln, words, press) {
     }
     const url = (await r.json()).url;
     if (turn !== c.turn) return false;
-    const b = c.ready(url);
+    c.ready(url);
     // Pressed to be heard, and the hand is still there.
-    if (hand && (c.matches(":hover") || ln.own)) { playToEnd(url, b); b.step(); }
+    if (hand && (c.matches(":hover") || ln.own)) go(0, true);
+    fill();
     return true;
   };
   c.ask();
@@ -562,13 +603,13 @@ function fillCells(p, v, says, cells, auto) {
   const turns = cells.map(c => c.turn);
   send("POST", personApi(p.name, "trials"), { seed: v.seed, lines: says.map(l => [l.dir, l.text]) }).then(async r => {
     const have = r.ok ? (await r.json()).have : [];
-    cells.forEach((c, i) => { if (!c.done && !c.busy && c.turn === turns[i] && have[i]) c.ready(have[i]); });
+    cells.forEach((c, i) => { if (!c.done && !c.busy && c.turn === turns[i] && have[i]) c.ready(have[i], have); });
     for (const c of cells.slice(0, auto)) if (!c.isConnected || !await c.make(false)) return;
   });
 }
 const saysKey = (p, says, v) => [p.name, v.model, p.params, says];
 // The lines the persona speaks, in the voice it has on, else its own: the one written here, then the
-// set's. The one pressed or written last is the one the candidates speak.
+// set's.
 function paintSays(p, given) {
   const box = $("p-lines"), c = casting(p) ? wornBy(p) : null;
   const key = JSON.stringify([c ? c.seed : p.voice_url, ...saysKey(p, given, c || p)]);
@@ -579,20 +620,24 @@ function paintSays(p, given) {
     box.dataset.who = p.name;
     if (!c) box.dataset.voice = p.voice_url;
     const v = { seed: c ? c.seed : null, url: c ? c.url : p.voice_url, label: p.name };
-    const pick = i => () => { lineAt = i; paintPerson(false); };
-    const cells = given.map((ln, i) => sayCell(p, v, ln, true, pick(i)));
+    const cells = given.map(ln => sayCell(p, v, ln, true, () => {}));
     box.replaceChildren(...cells);
-    ownCell = sayCell(p, v, own, false, () => { saveOwn(); pick(-1)(); });
+    ownCell = sayCell(p, v, own, false, saveOwn);
     $("p-own-say").replaceChildren(ownCell);
     if (v.url) {
       const all = own.text.trim() ? [own, ...given] : given;
       fillCells(p, v, all, all === given ? cells : [ownCell, ...cells], auto ? all.length : 0);
     }
   }
-  [ownCell, ...box.children].forEach((x, i) => x.classList.toggle("on", casting(p) && i - 1 === lineAt));
-  $("p-own").classList.toggle("off", casting(p) && lineAt >= 0);
+  paintSaid();
   $("p-own-text").placeholder = p.voice_url || c ? `セリフを書くと、${p.name}の声で聴けます` : "セリフを書くと、候補の声で聴けます";
 }
+// Which of the lines a candidate is speaking.
+function paintSaid() {
+  const k = current && sounds() && current.say !== undefined ? current.say - (own.text.trim() ? 1 : 0) : -1;
+  [...$("p-lines").children].forEach((x, i) => x.classList.toggle("on", i === k));
+}
+for (const e of ["play", "pause", "ended"]) audio.addEventListener(e, paintSaid);
 function saveOwn() {
   clearTimeout(ownWait);
   const p = person, free = own.text || own.dir ? [own.dir, own.text] : [];
@@ -637,16 +682,15 @@ $("p-own-dir").onclick = e => {
 function settleOwn() {
   if (!person) return;
   saveOwn();
-  lineAt = own.text ? -1 : 0;
   const c = casting(person) ? wornBy(person) : null;
   if (own.text && (c || person.voice_url)) fillCells(person, { seed: c ? c.seed : null }, [own], [ownCell], 0);
   paintPerson(false);
 }
-// Four voices to choose from, each in its place, speaking the line chosen. Pressed, one is put on the
+// Four voices to choose from, each in its place, speaking the lines below. Pressed, one is put on the
 // persona; the pin keeps one when the others are shuffled. The one made the persona's goes up to it,
 // and its voice so far comes down where that was.
-function paintCandidates(p, say, h) {
-  const box = $("p-cands"), ln = [say];
+function paintCandidates(p, ln, h) {
+  const box = $("p-cands");
   const wait = h && h.preparing ? "準備中" : "生成中…";
   while (box.children.length < 4) box.append(el("div", "slot"));
   const none = !p.making.length && !p.candidates.some(c => c.seed !== p.chosen);
@@ -661,7 +705,7 @@ function paintCandidates(p, say, h) {
     const slot = box.children[k];
     const key = JSON.stringify(c ? [c.seed, ...saysKey(p, ln, c)] : making && wait);
     if (slot.dataset.key !== key) {
-      // Just made from words: it speaks the line to be heard by.
+      // Just made from words: it speaks the lines to be heard by.
       const fresh = c && !c.file && slot.dataset.who === p.name && slot.dataset.key === JSON.stringify(wait) ? 1 : 0;
       slot.dataset.who = p.name;
       slot.dataset.key = key;
@@ -669,7 +713,7 @@ function paintCandidates(p, say, h) {
       if (making) slot.append(Object.assign(el("div", "cand wait"), { innerHTML: `<span>${wait}</span>` }));
       if (c) {
         const v = { ...c, label: `候補${k + 1}` };
-        const cell = sayCell(p, v, ln[0], false, () => { worn = c.seed; paintPerson(false); }), hold = el("button", "hold");
+        const cell = sayCell(p, v, ln[0], false, () => { worn = c.seed; paintPerson(false); }, ln.slice(1)), hold = el("button", "hold");
         cell.dataset.seed = c.seed;
         cell.onmouseenter = cell.onmouseleave = paintFace;
         hold.innerHTML = svg("pin");

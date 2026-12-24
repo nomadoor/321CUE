@@ -818,7 +818,7 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
 .cand :is(.hear, .ask) { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: 16px; padding: 0 16px; border-radius: inherit; text-align: left; font-size: 12px; }
 .play { width: 32px; height: 32px; flex-shrink: 0; display: grid; place-items: center; border-radius: 50%; background: var(--pc); color: var(--pf); transition: background 120ms, color 120ms; }
 .hear.sounding > .play { background: var(--pf); color: var(--pc); }
-.ask:is(.mute, :disabled) > .play { background: var(--fill); color: var(--dim); }
+.ask:disabled > .play { background: var(--fill); color: var(--dim); }
 .play .ic { width: 16px; height: 16px; }
 .cand .busy > span:last-child { color: var(--sub); animation: pulse 900ms ease-in-out infinite alternate; }
 .cand .failed > span:last-child { color: var(--red); }
@@ -829,7 +829,6 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
 /* Words written to be heard, then the ready ones: what plays them, the words, their sound, each in one
    upright line. */
 .p-own { position: relative; display: grid; align-content: center; height: 104px; padding: 0 128px 0 64px; border-radius: 12px; background: var(--seg); transition: background 120ms; }
-.p-own.off { background: var(--side); }
 #p-own-say .cand { position: absolute; inset: 0; justify-content: space-between; }
 #p-own-say .cand :is(.wave, button > span:last-child:not(.play)) { margin-left: auto; }
 #p-own-dir { position: relative; justify-self: start; max-width: 100%; margin: 0 0 2px -6px; overflow: hidden; text-overflow: ellipsis; }
@@ -903,6 +902,7 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
 .cands .cand[data-model] .say-file { bottom: 20px; }
 .cands .cand[data-model] .wave { margin-bottom: 14px; }
 .cands .cand[data-model]::after { content: attr(data-model); position: absolute; left: 50px; right: 36px; bottom: 7px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; opacity: .6; pointer-events: none; }
+#p-take { scroll-margin: 16px; }
 .p-foot { display: flex; align-items: center; justify-content: flex-end; gap: 16px; margin-top: 16px; }
 #p-reach { color: var(--sub); text-align: right; }
 #p-take { max-width: 60%; }

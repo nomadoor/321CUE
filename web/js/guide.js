@@ -67,10 +67,10 @@ const VOICE_GUIDE = [
     say: () => "声の作り方は2つあります。どんな声かを文章で書く方法と、録音した声をまねる方法（ボイスクローン）です。どちらかを選んでください。",
     done: () => guideChose || hasVoices() || $("p-caption").value !== guideFrom.caption },
   { ...makes, hand: true, pass: hasVoices,
-    say: () => ($("p-by-audio").inert ? "どんな声かを書いて、「声を作る」を押してください。" : "録音を入れてください。その人の声で、どんなセリフも話せるようになります。自分の声か、使う許可のある声を使ってください。") + firstLoad(),
+    say: () => ($("p-by-audio").inert ? "性別や年齢、声の高さや響きを書いて、「声を作る」を押してください。たとえば「二十代の女性の声。やや高めで、明るく澄んだ声質。」のように書きます。" : "録音を入れてください。その人の声で、どんなセリフも話せるようになります。自分の声か、使う許可のある声を使ってください。") + firstLoad(),
     done: hasVoices },
   { ...picks, at: () => hasVoices() && $("p-cands"), prep: true,
-    say: () => { const n = $("p-cands").querySelectorAll(".say").length; return !n ? "声を作っています。" : n > 1 || person.generating ? "声ができました。聴きくらべて、気に入った声を押してください。" : "声ができました。押して、聴いてみてください。"; },
+    say: () => { const n = $("p-cands").querySelectorAll(".say").length; return !n ? "声を作っています。" : n > 1 || person.generating ? "声ができました。どの声も、下のセリフを続けて話します。聴きくらべて、気に入った声を押してください。" : "声ができました。押すと、下のセリフを続けて話します。"; },
     done: chosenVoice },
   { ...picks, at: () => chosenVoice() && $("p-cands"),
     say: () => `この声でよければ、「${person.name}の声にする」を押してください。`,
@@ -176,7 +176,7 @@ function followGuide(t) {
   if ($("g-prep")) paintPrep($("g-prep"), state.health);
   const to = typeof side === "function" ? side() : side, stand = `${guideAt} ${to}`;
   place(box, c, { side: to, align, gap: 14 });
-  if (box.dataset.stand !== stand) { if (r) on.scrollIntoView({ block: "nearest" }); box.dataset.stand = stand; box.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: "ease-out" }); }
+  if (box.dataset.stand !== stand) { if (r) for (const e of [till && till(), on]) if (e) e.scrollIntoView({ block: "nearest" }); box.dataset.stand = stand; box.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: "ease-out" }); }
 }
 function hideGuide() {
   guideAt = -1;
