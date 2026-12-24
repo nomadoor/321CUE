@@ -9,11 +9,18 @@ use candle_core::{DType, Device, Tensor};
 use candle_nn::VarBuilder;
 use candle_transformers::models::modernbert::{Config, ModernBert};
 use serde::Serialize;
+use sha2::Digest;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, RwLock};
 
 pub const REPO: &str = "cl-nagoya/ruri-v3-130m";
-const FILES: [&str; 3] = ["config.json", "tokenizer.json", "model.safetensors"];
+/// The version downloaded, and its files with their SHA-256: another put in their place is not read.
+const REVISION: &str = "e3114c6ee10dbab8b4b235fbc6dcf9dd4d5ac1a6";
+const FILES: [(&str, &str); 3] = [
+    ("config.json", "d1dd6fc1235582f38e4d6820d4ca5b4e8e7a118320a9e346dffec162c2793284"),
+    ("tokenizer.json", "0a94ac9a0a02c067bdef25b72ae9f4ee33f48f552e55988d444f6d25eeb1d062"),
+    ("model.safetensors", "1c342581efc23d0b50b92fb11ac1eeb02719691bcc59bdc0dc0b09a36b4fc6d1"),
+];
 
 #[derive(Serialize, Clone, PartialEq)]
 #[serde(tag = "state", content = "detail", rename_all = "lowercase")]
@@ -137,7 +144,7 @@ impl Embeddings {
             .join("snapshots");
         if let Ok(rd) = std::fs::read_dir(&hf) {
             for d in rd.flatten() {
-                if FILES.iter().all(|f| d.path().join(f).exists()) {
+                if FILES.iter().all(|(f, _)| d.path().join(f).exists()) {
                     return Ok(d.path());
                 }
             }
@@ -145,14 +152,17 @@ impl Embeddings {
         let own = self.data.join("models").join(REPO.split('/').next_back().unwrap());
         std::fs::create_dir_all(&own)?;
         let client = reqwest::Client::new();
-        for f in FILES {
+        for (f, want) in FILES {
             let path = own.join(f);
             if path.exists() {
                 continue;
             }
             self.set(&format!("モデルをダウンロードしています（{f}、初回のみ）"));
-            let url = format!("https://huggingface.co/{REPO}/resolve/main/{f}");
+            let url = format!("https://huggingface.co/{REPO}/resolve/{REVISION}/{f}");
             let bytes = client.get(&url).send().await?.error_for_status()?.bytes().await?;
+            if crate::speech::hex(&sha2::Sha256::digest(&bytes)) != want {
+                return Err(anyhow!("ダウンロードしたモデルが壊れています（{f} の SHA-256 が一致しません）"));
+            }
             let tmp = path.with_extension("part");
             std::fs::write(&tmp, &bytes)?;
             std::fs::rename(&tmp, &path)?;

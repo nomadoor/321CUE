@@ -1243,16 +1243,22 @@ async fn set_gap(State(h): State<App>, Json(b): Json<GapBody>) -> Response {
     }
 }
 
-/// Whether a request is this computer's own: its Host is local (else a site whose name was pointed
-/// at 127.0.0.1 could read everything) and its Origin, sent by browsers, is too (else any open site
-/// could post here). Agents and command lines send no Origin.
+/// Whether a request is this app's own: its Host is local (else a site whose name was pointed at
+/// 127.0.0.1 could read everything), and its Origin, sent by browsers, is that very host and port
+/// (else any open page could post here, another program's page on this computer too). What a browser
+/// says comes from another page is refused, but for a link followed to here. Agents and command
+/// lines send neither.
 fn from_here(headers: &axum::http::HeaderMap) -> bool {
     let local = |a: &str| {
         let host = a.rsplit_once(':').filter(|(_, p)| p.bytes().all(|b| b.is_ascii_digit())).map_or(a, |(h, _)| h);
         ["127.0.0.1", "localhost", "[::1]"].iter().any(|l| host.eq_ignore_ascii_case(l))
     };
-    let ok = |name, f: &dyn Fn(&str) -> bool| headers.get(name).is_none_or(|v| v.to_str().is_ok_and(f));
-    ok(header::HOST, &local) && ok(header::ORIGIN, &|o| o.strip_prefix("http://").is_some_and(local))
+    let said = |name: &str| headers.get(name).map(|v| v.to_str().unwrap_or("?"));
+    let host = said("host");
+    host.is_none_or(local)
+        && said("origin").is_none_or(|o| o.strip_prefix("http://").is_some_and(|o| host.is_some_and(|h| o.eq_ignore_ascii_case(h))))
+        && (matches!(said("sec-fetch-site"), None | Some("same-origin" | "none"))
+            || (said("sec-fetch-mode") == Some("navigate") && said("sec-fetch-dest") == Some("document")))
 }
 
 async fn local_only(req: axum::extract::Request, next: axum::middleware::Next) -> Response {
@@ -2080,7 +2086,9 @@ mod tests {
             from_here(&h)
         };
         assert!(ask("127.0.0.1:3210", None));
-        assert!(ask("localhost", Some("http://localhost:3210")));
+        assert!(ask("localhost:3210", Some("http://localhost:3210")));
+        assert!(!ask("localhost:3210", Some("http://localhost:8080")), "another program's page");
+        assert!(!ask("localhost:3210", Some("http://127.0.0.1:3210")));
         assert!(ask("[::1]:3210", Some("http://[::1]:3210")));
         assert!(!ask("evil.example:3210", None));
         assert!(!ask("localhost.evil.example", None));
@@ -2088,6 +2096,14 @@ mod tests {
         assert!(!ask("127.0.0.1:3210", Some("http://localhost.evil.example")));
         assert!(!ask("127.0.0.1:3210", Some("http://localhost:1@evil.example")));
         assert!(!ask("127.0.0.1:3210", Some("null")));
+        let fetch = |site: &str, mode: &str, dest: &str| {
+            let h = [("host", "127.0.0.1:3210"), ("sec-fetch-site", site), ("sec-fetch-mode", mode), ("sec-fetch-dest", dest)];
+            from_here(&h.into_iter().map(|(k, v)| (k.parse::<header::HeaderName>().unwrap(), v.parse().unwrap())).collect())
+        };
+        assert!(fetch("same-origin", "cors", "empty") && fetch("none", "navigate", "document"));
+        assert!(fetch("cross-site", "navigate", "document"), "a link to here");
+        assert!(!fetch("cross-site", "no-cors", "image") && !fetch("same-site", "no-cors", "script"));
+        assert!(!fetch("cross-site", "navigate", "iframe"));
     }
 
     /// A change to how acting is said to the voice moves the keys: the sample's takes are then made anew.

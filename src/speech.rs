@@ -19,7 +19,8 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::sync::mpsc;
 
-/// The release 321CUE is written against, and the worker protocol of it.
+/// The release 321CUE is written against, and the worker protocol of it. Its files are known by
+/// their content (`BUILDS`): one put in their place later is not run. Change the two together.
 pub const VERSION: &str = "0.20.0";
 const PROTOCOL: u64 = 4;
 
@@ -58,15 +59,20 @@ pub fn info(m: &Model) -> ModelInfo {
     ModelInfo { inputs: Inputs { reference: true, voice_caption: m.caption, ..Default::default() }, params }
 }
 
-/// Which build to run here: its name in the release, the program in it, and whether it is the
-/// Windows build run from WSL.
-fn build() -> Option<(&'static str, &'static str, bool)> {
+/// The builds of the release: their names, the program in them, the SHA-256 of their zips.
+const WINDOWS: Build = ("windows-x64-vulkan", "speech.exe", "cf375bfb105aa46ec982c041cd03826d7ff8aff98e31d2cc5cb103bafa3f30c2");
+const MAC: Build = ("macos-arm64-metal", "speech", "51a42cc2b0ad5e084de9f82d9d382af9b777bfeb4f7f058c7fcbc1607940be3a");
+const LINUX: Build = ("linux-x64-vulkan", "speech", "5f674b2d7ea2303a75f85f28255b30738c66922c9538e5f45c7eb2ad93265389");
+type Build = (&'static str, &'static str, &'static str);
+
+/// Which build to run here, and whether it is the Windows one run from WSL.
+fn build() -> Option<(Build, bool)> {
     if cfg!(target_os = "windows") {
-        Some(("windows-x64-vulkan", "speech.exe", false))
+        Some((WINDOWS, false))
     } else if cfg!(all(target_os = "macos", target_arch = "aarch64")) {
-        Some(("macos-arm64-metal", "speech", false))
+        Some((MAC, false))
     } else if cfg!(all(target_os = "linux", target_arch = "x86_64")) {
-        if wsl() { Some(("windows-x64-vulkan", "speech.exe", true)) } else { Some(("linux-x64-vulkan", "speech", false)) }
+        Some(if wsl() { (WINDOWS, true) } else { (LINUX, false) })
     } else {
         None
     }
@@ -144,7 +150,7 @@ impl Speech {
 
     /// The program, fetched first if it is not here.
     async fn program(&self) -> Result<(PathBuf, bool)> {
-        let (build, exe, wsl) = build().context("この OS に対応した speech.cpp はありません")?;
+        let ((build, exe, want), wsl) = build().context("この OS に対応した speech.cpp はありません")?;
         let dir = self.data.join("engines").join(format!("speech-{VERSION}-{build}"));
         let path = dir.join(exe);
         if path.exists() {
@@ -153,16 +159,7 @@ impl Speech {
         self.say("音声エンジンをダウンロードしています（初回のみ）");
         let base = format!("https://github.com/nyosegawa/speech.cpp/releases/download/v{VERSION}");
         let file = format!("speech-{VERSION}-{build}.zip");
-        let client = reqwest::Client::new();
-        let sums = client.get(format!("{base}/SHA256SUMS")).send().await?.error_for_status()?.text().await?;
-        let want = sums
-            .lines()
-            .find_map(|l| match l.split_whitespace().collect::<Vec<_>>()[..] {
-                [hash, name] if name.trim_start_matches('*') == file => Some(hash.to_lowercase()),
-                _ => None,
-            })
-            .with_context(|| format!("SHA256SUMS に {file} がありません"))?;
-        let mut resp = client.get(format!("{base}/{file}")).send().await?.error_for_status()?;
+        let mut resp = reqwest::get(format!("{base}/{file}")).await?.error_for_status()?;
         let total = resp.content_length().unwrap_or(0);
         let mut zip = Vec::with_capacity(total as usize);
         while let Some(c) = resp.chunk().await? {
@@ -438,7 +435,7 @@ fn pulled(line: &str) -> Option<String> {
     Some(format!("{size}　{}", parts.find(|p| p.ends_with('%'))?))
 }
 
-fn hex(b: &[u8]) -> String {
+pub fn hex(b: &[u8]) -> String {
     b.iter().map(|x| format!("{x:02x}")).collect()
 }
 
