@@ -32,12 +32,13 @@ jobs:
             target
           key: mac-${{ hashFiles('Cargo.lock') }}
       - run: LINE="700 299" tools/mac/try.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: 321CUE-mac
+          path: target/mac/321CUE-mac.zip
+      - run: tools/mac/update.sh
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: shown
           path: target/mac/shown
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: 321CUE-mac
-          path: target/mac/321CUE-mac.zip
