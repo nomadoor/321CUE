@@ -2,7 +2,7 @@
 
 [![English](https://img.shields.io/badge/lang-English-blue)](README.md) [![日本語](https://img.shields.io/badge/lang-%E6%97%A5%E6%9C%AC%E8%AA%9E-red)](README.ja.md)
 
-[<img src="docs/images/site-en.png" alt="321CUE, a script editor that turns Japanese lines into voices as you write. Each row has a speaker, its acting, the line and four takes, and the voices are lined up on the timeline below">](https://nomadoor.github.io/321CUE/en/)
+[<img src="docs/images/site-en.png" alt="321CUE, a script editor that turns Japanese lines into voices as you write. Each row has a speaker, acting, the line and four takes, and the voices are lined up on the timeline below">](https://nomadoor.github.io/321CUE/en/)
 
 321CUE is text-to-speech software for making audio dramas and narration in Japanese. If you don't like how a line is said, change its words or its acting, and only that line is read again, right away.
 
@@ -33,7 +33,7 @@ The app itself can be shown in English or Japanese.
 
 The warnings appear because the app has no developer signature.
 
-It downloads about 500 MB when you first open it, and about 1.7 GB when you first make a voice. It works without a GPU, but voices take longer to make.
+321CUE downloads about 500 MB when you first open it, and about 1.7 GB when you first make a voice. It works without a GPU, but voices take longer to make.
 
 ## More
 

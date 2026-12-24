@@ -51,9 +51,9 @@ It is in `site/`. Build it again after changing anything in `site/` or `web/`.
 python3 site/build.py
 ```
 
-## Licenses of the parts
+## Third-party licenses
 
-Make [THIRD_PARTY.txt](../THIRD_PARTY.txt) again after changing the parts used.
+Make [THIRD_PARTY.txt](../THIRD_PARTY.txt) again after changing the dependencies.
 
 ```bash
 python3 tools/licenses.py

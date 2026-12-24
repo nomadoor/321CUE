@@ -21,7 +21,7 @@
 
 1. [321CUE-windows.zip](https://github.com/nomadoor/321CUE/releases/latest/download/321CUE-windows.zip) をダウンロードし、右クリックして「すべて展開」する
 2. 中の `install.cmd` をダブルクリックする
-3. 「WindowsによってPCが保護されました」と出たら、「詳細情報」の「実行」を押す
+3. 「WindowsによってPCが保護されました」と出たら、「詳細情報」、「実行」の順に押す
 
 ### Mac（M1以降、macOS 15以降）
 

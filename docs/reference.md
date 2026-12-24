@@ -6,11 +6,11 @@ On a Mac, use ⌘ in place of Ctrl, and option in place of Alt.
 
 | Key | What it does |
 |---|---|
-| Space | Play and stop (when you are not writing) |
-| Alt + Enter | Play and stop (while you are writing, too) |
+| Space | Play and pause (when you are not writing) |
+| Alt + Enter | Play and pause (while you are writing, too) |
 | Ctrl + Enter | Play from the line the cursor is in |
 | Alt + 1 to 4 | Listen to a take of the line the cursor is in. The take in use does not change |
-| I / O | Set the start (IN) / the end (OUT) of what is played to the current position |
+| I / O | Set the start (IN) / end (OUT) of the playback range to the current position |
 | P | Pin or unpin the clips selected on the timeline |
 | Delete | Delete the selected lines or clips |
 | Ctrl + Z / Ctrl + Y | Undo / redo |
@@ -21,8 +21,8 @@ On a Mac, use ⌘ in place of Ctrl, and option in place of Alt.
 Each line is read four times (takes). You can change the number in Settings, from 1 to 8.
 
 - Rest the pointer on a number to hear that take. Click it to use it
-- The button at the right end of a line keeps the take in use and makes the others again
-- When you change the acting, the speaking speed or the persona's voice, the take you were using stays as "old". Click it to go back to that voice
+- The button at the right end of a line keeps the take in use and regenerates the others
+- When you change the speaking speed or the persona's voice, the take you were using stays as "old". Click it to go back to that voice
 - Choose "Manual" from the arrow beside "Auto" at the top, and no voice is made until you click "Generate"
 
 A voice made under the same conditions is not made again. If you change something and then change it back, the voices made before are used.
@@ -34,7 +34,7 @@ While 321CUE is open, an agent can connect over MCP (Streamable HTTP) at `http:/
 An agent can read and write the script, make the voices, change the pauses, export, create personas and so on. It gets the list of tools, with what each one does, when it connects.
 
 - You can keep editing the same script while the agent writes. If you both change the same line, yours is kept
-- You can take back what the agent changed with Undo
+- Undo also works on what the agent changed
 - An agent cannot hear the voices. Listen to the takes and the personas' voices yourself, and choose them
 
 ## Where files are kept
@@ -43,7 +43,7 @@ An agent can read and write the script, make the voices, change the pauses, expo
 |---|---|---|
 | Scripts and the voices of their lines | `C:\Users\<name>\321CUE` | `~/321CUE` |
 | Personas, settings and the speech engine | `%LOCALAPPDATA%\321cue` | `~/.local/share/321cue` |
-| The models that make the voices | `%LOCALAPPDATA%\speech.cpp` | On a Mac, `~/Library/Caches/speech.cpp` |
+| The models that make the voices | `%LOCALAPPDATA%\speech.cpp` | On a Mac, `~/Library/Caches/speech.cpp`; on Linux, `~/.cache/speech.cpp` |
 
 You can change the folders for scripts and personas in Settings.
 
@@ -60,7 +60,7 @@ To remove 321CUE, delete the app and the last two folders in the first table. On
 
 ## Models
 
-You choose a model when you make a persona's voice. A voice and its model go together, so the model changes only when you change to a voice made with another one.
+You choose a model when you make a persona's voice. A voice and its model go together, so the model changes only when you switch to a voice made with another model.
 
 | Model | |
 |---|---|
@@ -85,7 +85,7 @@ These are for starting 321CUE from a terminal. No window opens then, so open `ht
 | `--personas` | The one chosen in Settings, or else `personas` in the folder in the table above | The folder of personas |
 | `--port` | `3210` | The port |
 | `--takes` | `4` | Takes made for each line. If you changed the number in Settings, that number is used |
-| `--workers` | `4` | How many voices are asked for at once |
+| `--workers` | `4` | How many voices to make at once |
 | `--backend` | The one chosen in Settings | `speech` uses only the built-in engine. `irodori` uses an external server as well. `mock` is for trying the app with no GPU and no downloads: a tone sounds in place of a voice |
 | `--irodori-url` | The one written in Settings | The URL of the external server |
 | `--no-embed` | | Does not use the model that finds acting words (about 500 MB). Only the words in the list can be used |

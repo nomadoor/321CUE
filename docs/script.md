@@ -16,7 +16,7 @@ A script is an ordinary text file (.txt). Whether you choose things on the scree
 | Written | Meaning |
 |---|---|
 | `@name line` | A spoken line. Put one space after the name |
-| `@name(acting) line` | A spoken line with acting for the whole of it. No space between the name and `(` |
+| `@name(acting) line` | A spoken line with acting for the whole line. No space between the name and `(` |
 | `# name` | The start of a scene |
 | `// text` | A note. It is not read aloud |
 
