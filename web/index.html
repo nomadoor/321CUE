@@ -102,6 +102,7 @@
     <div id="scripts"></div>
   </div>
   <div class="grow"></div>
+  <button id="to-update" class="item" data-tip="アップデート" hidden><svg class="ic"><use href="#i-download"/></svg><span class="name">アップデート</span></button>
   <div class="side-foot">
     <a id="to-settings" class="item" href="#/settings" role="button"><svg class="ic"><use href="#i-gear"/></svg><span class="name">設定</span></a>
     <div class="themes" id="side-theme" role="group" aria-label="テーマ"><button data-theme="light" data-tip="ライト" aria-label="ライト"><svg class="ic"><use href="#i-sun"/></svg></button><button data-theme="dark" data-tip="ダーク" aria-label="ダーク"><svg class="ic"><use href="#i-moon"/></svg></button></div>
@@ -330,6 +331,11 @@
       <div class="f"><div class="fl">使い方のガイド<div class="note">実際の画面で、順番に説明します</div></div><div class="fv">
         <button id="set-guide" class="btn">台本の書き方</button>
         <button id="set-guide-voice" class="btn">声の作り方</button>
+      </div></div>
+      <div class="f"><div class="fl">バージョン<div class="note" id="set-version"></div></div><div class="fv">
+        <button id="set-update" class="btn">アップデートを確認</button>
+        <a class="note" id="set-changes" href="https://github.com/nomadoor/321CUE/releases/latest" target="_blank" hidden>変更点</a>
+        <span class="note" id="set-update-msg"></span>
       </div></div>
       <div class="f"><div class="fl">321CUE の終了<div class="note">タブを閉じても、321CUE は動き続けます</div></div><div class="fv">
         <button id="set-quit" class="btn">終了</button>

@@ -13,6 +13,7 @@ mod persona;
 mod script;
 mod sidecar;
 mod embed;
+mod update;
 mod window;
 
 use axum::{
@@ -79,6 +80,9 @@ struct Hub {
     acting: Arc<acting::Acting>,
     /// Told when the page's 終了 is pressed.
     quit: Arc<tokio::sync::Notify>,
+    /// Opened again when it has ended: another version is in its place.
+    again: std::sync::atomic::AtomicBool,
+    update: update::Update,
     /// Its own window, when it has one.
     window: Option<window::Handle>,
     /// This start's own (see key_file).
@@ -204,7 +208,10 @@ fn main() -> std::process::ExitCode {
     // Ends the child processes with it, and does not wait for a model still loading.
     rt.shutdown_timeout(Duration::from_secs(2));
     match r {
-        Ok(()) => std::process::ExitCode::SUCCESS,
+        Ok(again) => {
+            if again { update::open_again() }
+            std::process::ExitCode::SUCCESS
+        }
         Err(e) => {
             if alone { desktop::say(&format!("{e:#}")) } else { eprintln!("Error: {e:?}") }
             std::process::ExitCode::FAILURE
@@ -245,7 +252,8 @@ async fn come_forward(page: &str, port: u16) -> Option<bool> {
 }
 
 /// `window`: started from the Start menu or by a double click, so the page is shown in a window of its own.
-async fn run(args: Args, window: Option<window::Handle>) -> anyhow::Result<()> {
+/// True when it is to be opened again.
+async fn run(args: Args, window: Option<window::Handle>) -> anyhow::Result<bool> {
     let alone = window.is_some();
     // The port first: a second start touches nothing, and only opens the page of the first.
     let addr = std::net::SocketAddr::from(([127, 0, 0, 1], args.port));
@@ -256,9 +264,9 @@ async fn run(args: Args, window: Option<window::Handle>) -> anyhow::Result<()> {
             if alone {
                 desktop::let_front();
                 match come_forward(&page, args.port).await {
-                    Some(true) => return Ok(()),
+                    Some(true) => return Ok(false),
                     // The first was started from a terminal, with no window: its page in the browser.
-                    Some(false) => return Ok(desktop::browse(&page)?),
+                    Some(false) => return Ok(desktop::browse(&page).map(|_| false)?),
                     None => {}
                 }
             }
@@ -322,7 +330,9 @@ async fn run(args: Args, window: Option<window::Handle>) -> anyhow::Result<()> {
     let script_shown = script.clone();
     let engine = set.start(script)?;
     let quit = Arc::new(tokio::sync::Notify::new());
-    let hub = Arc::new(Hub { cur: std::sync::RwLock::new(engine), port: args.port, set, acting, quit: quit.clone(), window: window.clone(), key });
+    let hub = Arc::new(Hub { cur: std::sync::RwLock::new(engine), port: args.port, set, acting, quit: quit.clone(), again: false.into(), update: Default::default(), window: window.clone(), key });
+    let h = hub.clone();
+    tokio::spawn(async move { h.update.tidy().await });
     let app = Router::new()
         .route("/", get(index))
         .route("/app.js", get(app_js))
@@ -338,6 +348,8 @@ async fn run(args: Args, window: Option<window::Handle>) -> anyhow::Result<()> {
         .route("/api/settings", get(get_settings).patch(patch_settings))
         .route("/api/cleanup", post(cleanup))
         .route("/api/quit", post(quit_app))
+        .route("/api/update", get(update_state).post(update_place))
+        .route("/api/update/ask", post(update_ask))
         .route("/api/front", post(front))
         .route("/api/reveal", post(reveal))
         .route("/api/pick-folder", post(pick_folder))
@@ -403,7 +415,7 @@ async fn run(args: Args, window: Option<window::Handle>) -> anyhow::Result<()> {
         r = axum::serve(listener, app) => r?,
         _ = quit.notified() => hub.set.backend().end().await,
     }
-    Ok(())
+    Ok(hub.again.load(std::sync::atomic::Ordering::Relaxed))
 }
 
 #[derive(Deserialize)]
@@ -418,7 +430,13 @@ async fn front(State(h): State<App>, Query(q): Query<FrontQuery>) -> Response {
     proof.into_response()
 }
 
-async fn quit_app(State(h): State<App>) -> StatusCode {
+#[derive(Deserialize)]
+struct QuitQuery {
+    #[serde(default)]
+    again: bool,
+}
+async fn quit_app(State(h): State<App>, Query(q): Query<QuitQuery>) -> StatusCode {
+    h.again.store(q.again, std::sync::atomic::Ordering::Relaxed);
     let quit = h.quit.clone();
     // After this answer has gone out.
     tokio::spawn(async move {
@@ -426,6 +444,31 @@ async fn quit_app(State(h): State<App>) -> StatusCode {
         quit.notify_one();
     });
     StatusCode::NO_CONTENT
+}
+
+/// `can`: only with a window of its own, as people have it, is it put in place and opened again.
+async fn update_state(State(h): State<App>) -> impl IntoResponse {
+    Json(serde_json::json!({
+        "version": env!("CARGO_PKG_VERSION"),
+        "can": h.window.is_some() && update::can(),
+        "percent": h.update.percent.load(std::sync::atomic::Ordering::Relaxed),
+    }))
+}
+/// Asks GitHub for a newer version: null when there is none.
+async fn update_ask() -> Response {
+    match update::ask().await {
+        Ok(newer) => Json(newer).into_response(),
+        Err(e) => {
+            eprintln!("{e:#}");
+            fail(StatusCode::BAD_GATEWAY, "アップデートを確認できませんでした")
+        }
+    }
+}
+async fn update_place(State(h): State<App>) -> Response {
+    match h.update.place().await {
+        Ok(()) => StatusCode::NO_CONTENT.into_response(),
+        Err(e) => fail(StatusCode::INTERNAL_SERVER_ERROR, e),
+    }
 }
 
 // no-cache: a new build of the page is used at the next load, not an old copy.
@@ -614,6 +657,12 @@ fn put_sample(root: &std::path::Path, personas: &std::path::Path, (name, text): 
     }
     std::fs::write(script, text)
 }
+/// Nothing written in a sample, nothing chosen or moved (its .json), no take made.
+fn untouched(root: &std::path::Path, (name, text): (&str, &str)) -> bool {
+    let script = root.join(name);
+    let takes = std::fs::read_dir(script.with_extension("takes")).into_iter().flatten().flatten().flat_map(|d| std::fs::read_dir(d.path())).flatten().count();
+    std::fs::read_to_string(&script).is_ok_and(|t| t == text) && !script.with_extension("json").exists() && takes <= SAMPLE_TAKES.len()
+}
 /// The sample in each language the page has, by the name its guide opens. The lines and acting are the
 /// same, so the takes are too.
 const SAMPLES: [(&str, &str); 2] = [
@@ -657,12 +706,6 @@ fn typed_dir(t: &str) -> Result<PathBuf, String> {
     }
     if !p.is_dir() {
         return Err(format!("フォルダが見つかりません：{}", p.display()));
-/// Nothing written in a sample, nothing chosen or moved (its .json), no take made.
-fn untouched(root: &std::path::Path, (name, text): (&str, &str)) -> bool {
-    let script = root.join(name);
-    let takes = std::fs::read_dir(script.with_extension("takes")).into_iter().flatten().flatten().flat_map(|d| std::fs::read_dir(d.path())).flatten().count();
-    std::fs::read_to_string(&script).is_ok_and(|t| t == text) && !script.with_extension("json").exists() && takes <= SAMPLE_TAKES.len()
-}
     }
     Ok(p)
 }
@@ -2125,7 +2168,7 @@ async fn open_script(State(h): State<App>, Json(b): Json<NameBody>) -> Response 
         Err(err) => return fail(StatusCode::INTERNAL_SERVER_ERROR, format!("{err:#}")),
     }
     // The first start puts a sample before any page has told its language. While its guide is still
-    // on, the one in the other language, not written in, goes to the bin.
+    // on, the one in the other language, still as it was put, goes to the bin.
     if b.sample
         && read_settings(&h.set.data)["guide"] == true
         && untouched(&h.set.root(), other)
@@ -2326,9 +2369,6 @@ mod tests {
             .collect();
         assert_eq!(keys, SAMPLE_TAKES.map(|(k, _)| k));
         assert!(dir.join(sample.0).with_extension("takes").join(&keys[0]).join("1.wav").exists());
-        std::fs::remove_dir_all(&dir).unwrap();
-    }
-}
         assert!(untouched(&dir, sample));
         let json = dir.join(sample.0).with_extension("json");
         std::fs::write(&json, "{}").unwrap();
@@ -2336,3 +2376,6 @@ mod tests {
         std::fs::remove_file(json).unwrap();
         std::fs::write(dir.join(sample.0).with_extension("takes").join(&keys[0]).join("2.wav"), "").unwrap();
         assert!(!untouched(&dir, sample), "a take was made");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+}

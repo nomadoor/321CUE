@@ -18,7 +18,8 @@ let serverForms = null;
 function told(s) {
   const words = SERVER[LANG];
   if (!words || !s) return s;
-  if (words[s] !== undefined) return words[s];
+  // Its own words only: a group may be called constructor.
+  if (Object.hasOwn(words, s)) return words[s];
   serverForms ||= Object.keys(words).filter(k => k.includes("{0}")).sort((a, b) => b.length - a.length)
     .map(k => [new RegExp(`^${k.split(/\{\d\}/).map(x => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("([^]*?)")}$`), words[k], [...k.matchAll(/(.?)\{\d\}/g)].map(m => m[1] === "「")]);
   for (const [form, to, names] of serverForms) {
@@ -394,6 +395,17 @@ WORDS.en = {
 "終了できませんでした": "Could not quit",
 "保存できなかった変更があります。321CUE を終了しますか？": "Some changes could not be saved. Quit 321CUE?",
 "生成中のテイクは保存されません。321CUE を終了しますか？": "Takes being generated will not be saved. Quit 321CUE?",
+"バージョン": "Version",
+"変更点": "What’s new",
+"アップデート": "Update",
+"アップデートを確認": "Check for updates",
+"確認しています": "Checking…",
+"最新です": "Up to date",
+"{0} にアップデート": "Update to {0}",
+"321CUE {0} にアップデートしますか？\nダウンロードが終わると、321CUE を開き直します。": "Update to 321CUE {0}?\n321CUE will restart when the download is done.",
+"ダウンロード中": "Downloading",
+"ダウンロード中 {0}%": "Downloading {0}%",
+"開き直しています": "Restarting",
 "321CUE を終了しました。このタブは閉じてかまいません": "321CUE has quit. You can close this tab",
 
 "321CUEへようこそ！": "Welcome to 321CUE!",
@@ -436,6 +448,11 @@ WORDS.en = {
 
 // What the server says.
 SERVER.en = {
+"アップデートを確認できませんでした": "Could not check for updates",
+"ダウンロードできませんでした（{0}）": "Could not download it ({0})",
+"SHA-256 が一致しません": "its SHA-256 does not match",
+"321CUE を入れ替えられませんでした（{0}）": "Could not replace 321CUE ({0})",
+"321CUE を「アプリケーション」に入れて開き直してから、アップデートしてください": "Move 321CUE to the Applications folder and reopen it, then update",
 "話す速さ": "Speaking speed",
 "元の声への忠実度": "Closeness to the original voice",
 "演技タグへの忠実度": "Closeness to the acting tags",
@@ -1111,7 +1128,9 @@ audio.muted = MUTED;
 let current = null;      // {url, el}
 let scene = null;        // {parts, nodes, t0, at, end}: the timeline playing on one clock
 let playingShown = "";   // the rows marked as sounding now
+let stops = 0;           // how many times all was stopped: what waits to go on after a stop does not
 function stopAll() {
+  stops++;
   audio.pause();
   const v = document.getElementById("tv");
   if (v && !v.paused) v.pause();
@@ -6758,7 +6777,7 @@ function paintWave(box, url, look = url, n = 1) {
   const step = () => { if (!going) walk(); };
   const walk = () => {
     const on = current && (n > 1 ? current.el === box : current.url === url) && sounds();
-    const at = on ? ((current.say || 0) + (audio.duration ? audio.currentTime / audio.duration : 0)) / n : 0;
+    const at = on ? ((n > 1 && current.say || 0) + (audio.duration ? audio.currentTime / audio.duration : 0)) / n : 0;
     [...w.children].forEach((b, i) => b.classList.toggle("past", on && i / 16 <= at));
     going = box.isConnected && (on || box.matches(":hover"));
     if (going) requestAnimationFrame(walk);
@@ -6809,7 +6828,8 @@ function sayCell(p, v, ln, words, press, after = []) {
   const next = (k, kept, heard) => {
     waits = null;
     if (k === all.length) return;
-    if (!urls[k]) waits = () => next(k, kept, heard);
+    const had = stops;
+    if (!urls[k]) waits = () => { if (stops === had) next(k, kept, heard); };
     else if (!current && !scene && audio.src === heard && c.offsetParent && (kept || c.matches(":hover"))) go(k, kept);
   };
   const fill = async () => {
@@ -6818,9 +6838,9 @@ function sayCell(p, v, ln, words, press, after = []) {
     const turn = c.turn;
     for (let k = 1; k < all.length; k++) {
       if (urls[k]) continue;
-      const r = await trial(all[k]);
+      const r = await trial(all[k]).catch(() => null);
       if (!c.isConnected || turn !== c.turn) return;
-      if (!r.ok) break;
+      if (!r || !r.ok) break;
       urls[k] = (await r.json()).url;
       if (waits) waits();
     }
@@ -6872,13 +6892,13 @@ function sayCell(p, v, ln, words, press, after = []) {
     const turn = c.turn;
     button("ask busy", null).append(el("span", "", T`生成中…`));
     // Not `send`: 321CUE does not wait to end for a voice to be made.
-    const r = await trial(ln);
+    const r = await trial(ln).catch(() => null);
     if (!c.isConnected || turn !== c.turn) return false;
     c.busy = false;
-    if (!r.ok) {
+    if (!r || !r.ok) {
       const b = button("ask failed", () => c.make(true));
       b.append(el("span", "", T`生成できませんでした`));
-      b.title = await said(r);
+      b.title = r ? await said(r) : T`321CUE から返事がありません`;
       return false;
     }
     const url = (await r.json()).url;
@@ -7475,8 +7495,10 @@ $("set-url-save").onclick = () => setBackend({ kind: "irodori", url: $("set-url"
 $("set-url-off").onclick = () => setBackend({ kind: "speech" });
 $("set-url").addEventListener("keydown", e => { if (e.key === "Enter") $("set-url-save").click(); });
 onChoice($("set-theme"), "theme", setTheme);
-onChoice($("set-lang"), "lang", l => {
+onChoice($("set-lang"), "lang", async l => {
   if (l === LANG) return;
+  // The field just left is being saved.
+  while (sending.size) await Promise.allSettled([...sending]);
   localStorage.setItem("cue.lang", l);
   sessionStorage.setItem("cue.settings", "1");
   location.reload();
@@ -7524,8 +7546,9 @@ $("set-cleanup").onclick = async () => {
 };
 // Ends 321CUE. In its own window the × calls it, and there is no button for it here.
 $("set-quit").closest(".f").hidden = !!window.ipc;
-$("set-quit").onclick = leave;
-async function leave() {
+$("set-quit").onclick = () => leave();
+// `again`: opened again at once, as the version put in its place meanwhile.
+async function leave(again) {
   const stay = () => { if (window.ipc) window.ipc.postMessage("stay"); };
   refused = false;
   // Whatever is being typed is kept: a field is saved when it is left.
@@ -7541,12 +7564,55 @@ async function leave() {
   } catch { refused = true; }
   if (refused && !confirm(T`保存できなかった変更があります。321CUE を終了しますか？`)) { stay(); return; }
   if (state && state.lines_generating && !confirm(T`生成中のテイクは保存されません。321CUE を終了しますか？`)) { stay(); return; }
-  const r = await send("POST", "/api/quit").catch(() => null);
+  const r = await send("POST", `/api/quit${again ? "?again=true" : ""}`).catch(() => null);
   if (!r || !r.ok) { $("set-quit-msg").textContent = T`終了できませんでした`; stay(); return; }
   es.close();
   for (const n of document.body.children) n.inert = true;
   $("ended").hidden = false;
 }
+// ---------- a newer 321CUE ----------
+let newer = null, updating = false;
+function paintUpdate(doing) {
+  $("to-update").hidden = !newer;
+  $("set-changes").hidden = !newer;
+  $("to-update").querySelector(".name").textContent = doing || T`アップデート`;
+  $("to-update").dataset.tip = $("set-update").textContent = doing || (newer ? T`${newer} にアップデート` : T`アップデートを確認`);
+  $("to-update").disabled = $("set-update").disabled = !!doing;
+}
+// Asked at each start, in silence, and by its button. Not `send`: 321CUE does not wait for GitHub to end.
+async function askUpdate() {
+  $("set-update-msg").textContent = "";
+  const r = await request("POST", "/api/update/ask").catch(() => null);
+  if (r && r.ok) newer = await r.json();
+  paintUpdate();
+  $("set-update-msg").textContent = newer ? "" : !r ? T`321CUE から返事がありません` : r.ok ? T`最新です` : await said(r);
+}
+async function update() {
+  if (updating || !confirm(T`321CUE ${newer} にアップデートしますか？\nダウンロードが終わると、321CUE を開き直します。`)) return;
+  updating = true;
+  $("set-update-msg").textContent = "";
+  paintUpdate(T`ダウンロード中`);
+  const far = setInterval(async () => {
+    const s = await getJson("/api/update").catch(() => null);
+    if (updating && s) paintUpdate(T`ダウンロード中 ${s.percent}%`);
+  }, 400);
+  const r = await request("POST", "/api/update").catch(() => null);
+  clearInterval(far);
+  updating = false;
+  paintUpdate(r && r.ok ? T`開き直しています` : "");
+  if (r && r.ok) { await leave(true); if ($("ended").hidden) paintUpdate(); return; }
+  const why = r ? await said(r) : T`321CUE から返事がありません`;
+  $("set-update-msg").textContent = why;
+  if ($("view-settings").hidden) flash(why, 8000);
+}
+$("to-update").onclick = update;
+$("set-update").onclick = () => (newer ? update() : (paintUpdate(T`確認しています`), askUpdate()));
+getJson("/api/update").then(s => {
+  $("set-version").textContent = s.version;
+  $("set-update").hidden = !s.can;
+  if (s.can) askUpdate();
+}).catch(() => {});
+
 // 生成: makes what waits now: the lines not yet sent (the one being written, in auto too) and, in
 // manual, every line waiting. ▾ chooses how: 自動 or 手動.
 function paintGen() {

@@ -355,6 +355,17 @@ WORDS.en = {
 "終了できませんでした": "Could not quit",
 "保存できなかった変更があります。321CUE を終了しますか？": "Some changes could not be saved. Quit 321CUE?",
 "生成中のテイクは保存されません。321CUE を終了しますか？": "Takes being generated will not be saved. Quit 321CUE?",
+"バージョン": "Version",
+"変更点": "What’s new",
+"アップデート": "Update",
+"アップデートを確認": "Check for updates",
+"確認しています": "Checking…",
+"最新です": "Up to date",
+"{0} にアップデート": "Update to {0}",
+"321CUE {0} にアップデートしますか？\nダウンロードが終わると、321CUE を開き直します。": "Update to 321CUE {0}?\n321CUE will restart when the download is done.",
+"ダウンロード中": "Downloading",
+"ダウンロード中 {0}%": "Downloading {0}%",
+"開き直しています": "Restarting",
 "321CUE を終了しました。このタブは閉じてかまいません": "321CUE has quit. You can close this tab",
 
 "321CUEへようこそ！": "Welcome to 321CUE!",
@@ -397,6 +408,11 @@ WORDS.en = {
 
 // What the server says.
 SERVER.en = {
+"アップデートを確認できませんでした": "Could not check for updates",
+"ダウンロードできませんでした（{0}）": "Could not download it ({0})",
+"SHA-256 が一致しません": "its SHA-256 does not match",
+"321CUE を入れ替えられませんでした（{0}）": "Could not replace 321CUE ({0})",
+"321CUE を「アプリケーション」に入れて開き直してから、アップデートしてください": "Move 321CUE to the Applications folder and reopen it, then update",
 "話す速さ": "Speaking speed",
 "元の声への忠実度": "Closeness to the original voice",
 "演技タグへの忠実度": "Closeness to the acting tags",
