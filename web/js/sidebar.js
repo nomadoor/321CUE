@@ -734,6 +734,8 @@ function setNarrow(on) {
   requestAnimationFrame(() => { paintMarks(); paintTimeline(); });
 }
 // One button, in the same top row whether the sidebar is open or folded.
+// The cat of the tab's icon, drawn once for both.
+$("cat").src = document.querySelector("link[rel=icon]").href;
 $("fold").onclick = () => setNarrow(!document.body.classList.contains("narrow"));
 // Drag the edge to change the width; double-click for the usual width.
 const SIDE_W = 200;
