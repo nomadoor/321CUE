@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Puts 321CUE's own page into the site: site/app/{index.html,app.js,style.css,data.js,faces/}.
+"""Puts 321CUE's own page into the site: site/app/{index.html,app.js,style.css,data.js,faces/},
+and the version of the latest release under the download buttons of site/index.html.
 
 Run again after web/ changes:  python3 site/build.py
 """
-import json, re, shutil
+import json, re, shutil, subprocess
 from pathlib import Path
 
 site = Path(__file__).parent
@@ -45,3 +46,9 @@ sounds.sort(key=lambda s: s["label"] != "あくび")   # the one with a voice he
 items += [{**next(i for i in items if i["label"] == l.split("、")[0]), "label": l} for l in sorted(written) if "、" in l]
 assert written <= {i["label"] for i in items}, written - {i["label"] for i in items}
 (app / "data.js").write_text(f"const ACTING = {json.dumps({'acting': {'groups': list(KINDS.items()), 'items': [i for i in items if i['label'] in voiced]}, 'known': items, 'sound': {'groups': list(KINDS.items()), 'items': sounds}}, ensure_ascii=False)};\n")
+
+# The version the download buttons give: the latest release, not the one being made (Cargo.toml).
+tag = subprocess.run(["gh", "release", "view", "-R", "nomadoor/321CUE", "--json", "tagName", "--jq", ".tagName"], check=True, capture_output=True, text=True).stdout.strip()
+page, n = re.subn(r'(<p class="ver"><span>)[^<]*', lambda m: m[1] + tag, (site / "index.html").read_text())
+assert tag and n == 2
+(site / "index.html").write_text(page)

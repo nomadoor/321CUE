@@ -46,6 +46,8 @@ h2 { margin: 0 0 8px; font-size: 19px; line-height: 1.6; font-weight: 700; color
 .btn { white-space: nowrap; display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 16px; border-radius: 8px; background: var(--fill); color: var(--head); font-size: 14px; font-weight: 700; text-decoration: none; transition: background .15s; }
 .btn svg { width: 16px; height: 16px; fill: currentColor; }
 .btn svg.line { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.text .ver { display: flex; justify-content: center; gap: 14px; margin: 10px 0 0; font-size: 12px; color: var(--mute); }
+.ver a { color: inherit; }
 .end { text-align: center; }
 .btn:hover { background: #2a2a2a; color: var(--head); }
 .btn.main, .btn.main:hover { background: var(--head); color: #111; }
