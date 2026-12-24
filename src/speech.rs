@@ -50,6 +50,10 @@ fn model(label: &str) -> Option<&'static Model> {
     MODELS.iter().find(|m| m.name == label)
 }
 
+fn loaded(m: &Model) -> String {
+    format!("{} 読み込み済み", m.name)
+}
+
 pub fn info(m: &Model) -> ModelInfo {
     // irodori_params tells few-step models by these marks in a checkpoint's name.
     let mut params = irodori_params(if m.few { "x-pdd-" } else { "x" });
@@ -145,7 +149,12 @@ impl Speech {
     }
 
     pub fn status(&self) -> String {
-        self.status.lock().unwrap().clone()
+        let s = self.status.lock().unwrap().clone();
+        // A worker that ended by itself leaves this behind.
+        match &*self.worker.lock().unwrap() {
+            Some(w) if s == loaded(w.model) && !w.alive.load(Ordering::SeqCst) => "音声モデルは読み込まれていません".into(),
+            _ => s,
+        }
     }
 
     /// The program, fetched first if it is not here.
@@ -231,7 +240,7 @@ impl Speech {
             self.say("音声モデルを読み込んでいます");
             let w = Worker::start(&exe, wsl, m, &self.log()).await?;
             *self.worker.lock().unwrap() = Some(w);
-            self.say(format!("{} 読み込み済み", m.name));
+            self.say(loaded(m));
             Ok(())
         }
         .await;
