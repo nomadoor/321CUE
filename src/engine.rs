@@ -513,7 +513,7 @@ impl Engine {
             // The line's present key: a take adopted under other conditions is kept as 旧
             // when another is chosen, so the line can go back to it.
             let key = self.key_at(&mut g, dialogue);
-            let e = g.sidecar.get_mut(dialogue).context("no such line")?;
+            let e = g.sidecar.get_mut(dialogue).context("このセリフが見つかりません")?;
             // A line put in above meanwhile makes the number another line's: its takes are not this one's.
             if let (Some(t), Some(key)) = (&take, &key) {
                 let of = |x: &str| x.split('/').next().unwrap_or_default().to_string();
@@ -538,7 +538,7 @@ impl Engine {
     pub fn set_pin(&self, dialogue: usize, at: Option<f64>) -> Result<()> {
         {
             let mut g = self.inner.lock().unwrap();
-            let e = g.sidecar.get_mut(dialogue).context("no such line")?;
+            let e = g.sidecar.get_mut(dialogue).context("このセリフが見つかりません")?;
             e.at = at.map(|x| (x.max(0.0) * 100.0).round() / 100.0);
             self.save_sidecar(&g)?;
         }
@@ -624,7 +624,7 @@ impl Engine {
     pub fn set_line_gain(&self, dialogue: usize, gain: Option<f64>) -> Result<()> {
         {
             let mut g = self.inner.lock().unwrap();
-            let e = g.sidecar.get_mut(dialogue).context("no such line")?;
+            let e = g.sidecar.get_mut(dialogue).context("このセリフが見つかりません")?;
             e.gain = gain.map(|x| (x.clamp(-60.0, 24.0) * 10.0).round() / 10.0).filter(|x| *x != 0.0);
             self.save_sidecar(&g)?;
         }
@@ -639,7 +639,7 @@ impl Engine {
             let mut g = self.inner.lock().unwrap();
             let speakers: Vec<_> = script::parse(&g.text).into_iter().filter(|l| l.kind == Kind::Dialogue).map(|l| l.speaker).collect();
             let (min, max) = backend::SPEED;
-            anyhow::ensure!(dialogues.iter().all(|d| *d < g.sidecar.len()), "no such line");
+            anyhow::ensure!(dialogues.iter().all(|d| *d < g.sidecar.len()), "このセリフが見つかりません");
             for &d in dialogues {
                 // As far as its persona's own speed leaves room for.
                 // Nothing chosen, now or before: the first take is what plays, so it is the one that was the line's.
@@ -714,7 +714,7 @@ impl Engine {
     pub fn set_gap(&self, dialogue: usize, gap: Option<f64>) -> Result<()> {
         {
             let mut g = self.inner.lock().unwrap();
-            let e = g.sidecar.get_mut(dialogue).context("no such line")?;
+            let e = g.sidecar.get_mut(dialogue).context("このセリフが見つかりません")?;
             e.gap = gap.map(|x| (x * 100.0).round() / 100.0);
             self.save_sidecar(&g)?;
         }
@@ -1356,12 +1356,12 @@ impl Engine {
     pub fn close(&self) {
         self.closed.store(true, Ordering::SeqCst);
         self.work.notify_waiters();
-    }
-
         // What is being made now would be thrown away, and the next script's takes wait for it.
         self.inner.lock().unwrap().cancel.values().for_each(|stop| stop.notify_one());
         // A take being written is let finish: the folder may be moved next.
         drop(self.writing.lock().unwrap());
+    }
+
     fn holding(&self) -> bool {
         self.holds.load(Ordering::SeqCst) > 0 || self.personas.generating()
     }
@@ -1529,12 +1529,12 @@ impl Engine {
             let outcome: Result<(), GenError> = (|| {
                 let wav = result?;
                 let io = |e: std::io::Error| GenError::GenerationFailed(format!("書き込めません: {e}"));
-                std::fs::create_dir_all(&dir).map_err(io)?;
-                // What made it, so a take can be told apart when the software or model changes.
                 let _writing = self.writing.lock().unwrap();
                 if self.is_closed() {
                     return Ok(());
                 }
+                std::fs::create_dir_all(&dir).map_err(io)?;
+                // What made it, so a take can be told apart when the software or model changes.
                 let made_by = {
                     let g = self.inner.lock().unwrap();
                     let h = g.health.as_ref();
@@ -2602,8 +2602,6 @@ mod model_tests {
     }
 
     #[tokio::test]
-    async fn the_server_is_switched_once_for_each_model() {
-    #[tokio::test]
     async fn closing_a_script_ends_the_take_being_made() {
         let (dir, e) = setup("closed", 1);
         e.refresh_health().await;
@@ -2616,6 +2614,8 @@ mod model_tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    #[tokio::test]
+    async fn the_server_is_switched_once_for_each_model() {
         let (dir, e) = setup("switch", 2);
         std::fs::write(dir.join("personas/B.json"), r#"{"model":"偽の声2"}"#).unwrap();
         e.refresh_health().await;

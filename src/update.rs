@@ -131,7 +131,7 @@ impl Update {
     /// What is broken on its way is found when it is unpacked: a zip has the sum of each of its files.
     async fn download(&self) -> Result<Vec<u8>> {
         let (file, _) = FILE.context("no release for this computer")?;
-        let version = ask().await?.context("no newer version")?;
+        let version = ask().await?.context("新しいバージョンがありません")?;
         let mut resp = web()?.get(format!("{RELEASES}/download/v{version}/{file}")).send().await?.error_for_status()?;
         let total = resp.content_length().unwrap_or(0);
         let mut zip = Vec::new();
