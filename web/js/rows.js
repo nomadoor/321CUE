@@ -714,7 +714,7 @@ function paintTakes(i, side) {
         c.textContent = "!";
         c.title = `${ls.error}\n${T`クリックで作り直す`}`;
         c.onclick = () => api("POST", "/api/generate", { raw: row.raw });
-      } else if (any || (ls && ls.generating)) {
+      } else if (!(ls && ls.again) && (any || (ls && ls.generating))) {
         c.classList.add("queued");
         c.textContent = String(k + 1);
         c.title = T`生成待ち`;
