@@ -896,7 +896,11 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
 .cands .hold { width: 36px; height: 100%; flex-shrink: 0; display: grid; place-items: center; opacity: .4; }
 .cands .hold:is(:hover, .on) { opacity: 1; }
 .cands .hold.on .ic { fill: currentColor; }
-/* Told apart only when voices of more than one model stand side by side. */
+/* The name of a recording under its wave; the model under that, told only when voices of more than one stand side by side. */
+.cands .cand :has(> .say-file) .wave { margin-bottom: 14px; }
+.cands .cand .say-file { position: absolute; left: 50px; right: 12px; bottom: 7px; font-size: 11px; line-height: 14px; }
+.cands .cand[data-model] :has(> .say-file) .wave { margin-bottom: 28px; }
+.cands .cand[data-model] .say-file { bottom: 20px; }
 .cands .cand[data-model] .wave { margin-bottom: 14px; }
 .cands .cand[data-model]::after { content: attr(data-model); position: absolute; left: 50px; right: 36px; bottom: 7px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; opacity: .6; pointer-events: none; }
 .p-foot { display: flex; align-items: center; justify-content: flex-end; gap: 16px; margin-top: 16px; }

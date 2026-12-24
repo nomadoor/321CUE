@@ -690,6 +690,7 @@ async fn get_settings(State(h): State<App>) -> Response {
         "always_manual": read_settings(&s.data)["always_manual"].clone(),
         "personas": s.personas().dir,
         "guide": read_settings(&s.data)["guide"].as_bool().unwrap_or(false),
+        "guide_voice": read_settings(&s.data)["guide_voice"].as_bool().unwrap_or(true),
         "root": s.root(),
         "samples": samples(&s.data),
     }))
@@ -703,6 +704,8 @@ struct SettingsPatch {
     nsfw: Option<bool>,
     /// Whether the guide is shown when the page opens.
     guide: Option<bool>,
+    /// Whether the one on the persona pages is still to be shown.
+    guide_voice: Option<bool>,
     takes: Option<u32>,
     samples: Option<serde_json::Value>,
     /// `{"kind": "irodori", "on": true}`: that voice software waits for "生成".
@@ -796,8 +799,9 @@ async fn patch_settings(State(h): State<App>, Json(b): Json<SettingsPatch>) -> R
         }
         h.acting.set_nsfw(on);
     }
-    if let Some(on) = b.guide {
-        if let Err(e) = write_setting(data, "guide", on.into()) {
+    for (key, on) in [("guide", b.guide), ("guide_voice", b.guide_voice)] {
+        let Some(on) = on else { continue };
+        if let Err(e) = write_setting(data, key, on.into()) {
             return fail(StatusCode::INTERNAL_SERVER_ERROR, e);
         }
     }
