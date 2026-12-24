@@ -853,7 +853,7 @@ async function renamePerson() {
   if (!res.ok) { flash(await res.text()); $("p-name").textContent = old; return; }
   const r = await res.json();
   const left = r.left.length ? `。${r.left.map(f => `「${stemOf(f)}」`).join("")}は読み込めず、変更していません` : "";
-  flash(`「${old}」を「${name}」に変更しました（台本${r.scripts}本の${r.lines}行も変更）${left}`, left ? 8000 : undefined);
+  flash(`「${old}」を「${name}」に変更しました${r.lines ? `（台本${r.scripts}本の${r.lines}行も変更）` : ""}${left}`, left ? 8000 : undefined);
   location.hash = personPage(name);
 }
 $("p-name").addEventListener("keydown", e => { if (!e.isComposing && e.key === "Enter") { e.preventDefault(); $("p-name").blur(); } if (e.key === "Escape") { $("p-name").textContent = person.name; $("p-name").blur(); } });

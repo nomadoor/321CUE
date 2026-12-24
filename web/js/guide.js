@@ -41,35 +41,44 @@ const GUIDE = [
   { typed: true, at: () => (rows[focusedIndex()] || guideRow).el.querySelector(".text"),
     say: () => spoken().length > guideFrom.count ? "続きのセリフを書いてください。" : "行を足しましょう。セリフの終わりで Enter を押してください。",
     done: () => spoken().filter(wordsOf).length > guideFrom.written },
-  { at: () => guideRow.el.querySelector(".side"), align: "right", prep: true, pass: () => !state.auto && !guideTakes(),
+  { at: () => guideRow.el.querySelector(".side"), align: "right", prep: true, press: ".cell.ready", pass: () => !state.auto && !guideTakes(),
     say: () => guideTakes() ? "声ができました。聴きくらべて、気に入った数字を押してください。"
       : (lineState(rows.indexOf(guideRow)) || {}).error ? "声を作れませんでした。" : "声を作っています。",
     done: () => guideChose },
   { at: () => $("export"), align: "right", say: () => "これで、ひととおりです。音声にするときは、ここから書き出します。新しい声は、左の「ペルソナ」で作れます。録音した声をまねることもできます。" },
 ];
 const onPersonas = () => /^#\/(people|person\/)/.test(location.hash);
-const voiced = () => state && state.personas.find(p => p.voice_url);
-const byAudio = () => !$("p-by-audio").inert;
-// Each of these stands on what the one before opened, so 次へ does what is asked for (go).
+const hasVoices = () => person && (person.generating > 0 || person.candidates.some(c => c.seed !== person.chosen));
+// As it is seen: while others are made in its place, the one put on is not there.
+const chosenVoice = () => person && wornBy(person) && $("p-cands").querySelector(".say.on");
+const firstLoad = () => (state.health.loaded ? "" : "最初の1回だけ、約2GBをダウンロードします。");
+// A new persona is made, given a voice, and told where that is changed. What only the reader can
+// decide (hand) has no 次へ.
+const makes = { at: () => $("p-how").parentElement, till: () => ($("p-error").textContent ? $("p-error") : $("p-how")).parentElement };
+const picks = { hand: true, till: () => $("p-take") };
 const VOICE_GUIDE = [
-  { at: () => voiced() && $("tiles").querySelector(`[data-name="${CSS.escape(voiced().name)}"]`),
-    pass: () => location.hash.startsWith("#/person/") || !voiced(),
-    say: () => `ペルソナは、セリフを話す人です。${voiced().name}を押してください。`,
-    go: () => { location.hash = personPage(voiced().name); }, done: () => !$("view-person").hidden },
-  { at: () => $("p-change"), pass: () => person && casting(person),
-    say: () => `${person.name}の声は、別の声に変えられます。ここを押してください。`,
-    go: () => $("p-change").click(), done: () => casting(person) },
-  { at: () => $("p-how").parentElement,
-    say: () => `声の作り方は2つあります。どんな声かを文章で書く方法と、録音した声をまねる方法（ボイスクローン）です。${guideFrom.audio ? "" : "「音声から作る」を押してください。"}`,
-    go: () => (guideFrom.audio ? stepGuide(guideAt + 1) : $("p-how").querySelector("[data-how=audio]").click()), done: () => !guideFrom.audio && byAudio() },
-  { at: () => $("p-how").parentElement,
-    say: () => "ここに録音を入れると、その人の声で、どんなセリフも話せるようになります。自分の声か、使う許可のある声を入れてください。",
-    done: () => person.candidates.length > guideFrom.made },
-  { at: () => $("p-cands"), till: () => $("p-take"),
-    say: () => `できた声は、ここに並びます。選んで「${person.name}の声にする」を押すまで、${person.voice_url ? "いまの声は変わりません" : "声は決まりません"}。` },
+  { at: () => $("tiles").querySelector(".add"), pass: () => location.hash.startsWith("#/person/"),
+    say: () => "ペルソナは、セリフを話す人です。1人作ってみましょう。「新しいペルソナ」を押してください。",
+    go: () => newPerson(), done: () => !$("view-person").hidden },
+  { at: () => person && casting(person) && $("p-name"), pass: () => document.activeElement !== $("p-name"),
+    say: () => "名前を付けて、Enter を押してください。",
+    go: () => $("p-name").blur(), done: () => document.activeElement !== $("p-name") },
+  { ...makes, press: "#p-how [data-how]", pass: () => hasVoices() || makeError || person && person.error,
+    say: () => "声の作り方は2つあります。どんな声かを文章で書く方法と、録音した声をまねる方法（ボイスクローン）です。どちらかを選んでください。",
+    done: () => guideChose || hasVoices() || $("p-caption").value !== guideFrom.caption },
+  { ...makes, hand: true, pass: hasVoices,
+    say: () => ($("p-by-audio").inert ? "どんな声かを書いて、「声を作る」を押してください。" : "録音を入れてください。その人の声で、どんなセリフも話せるようになります。自分の声か、使う許可のある声を使ってください。") + firstLoad(),
+    done: hasVoices },
+  { ...picks, at: () => hasVoices() && $("p-cands"), prep: true,
+    say: () => { const n = $("p-cands").querySelectorAll(".say").length; return !n ? "声を作っています。" : n > 1 || person.generating ? "声ができました。聴きくらべて、気に入った声を押してください。" : "声ができました。押して、聴いてみてください。"; },
+    done: chosenVoice },
+  { ...picks, at: () => chosenVoice() && $("p-cands"),
+    say: () => `この声でよければ、「${person.name}の声にする」を押してください。`,
+    done: () => !casting(person) && person.voice_url !== guideFrom.voice },
+  { at: () => $("p-change"), say: () => `${person.name}の声が決まりました。あとで変えたくなったら、ここから変えられます。` },
 ];
 let steps = GUIDE;
-document.addEventListener("click", e => { if (steps[guideAt] && steps[guideAt].prep && e.target.closest(".cell.ready")) guideChose = true; }, true);
+document.addEventListener("click", e => { const s = steps[guideAt]; if (s && s.press && e.target.closest(s.press)) guideChose = true; }, true);
 function paintGuide() {
   const s = steps[guideAt], box = $("guide"), say = s.say(), act = s.act && s.act();
   const now = `${guideAt} ${say}`;
@@ -84,7 +93,7 @@ function paintGuide() {
   if (last) button("btn small main", "閉じる", endGuide);
   else {
     button("g-skip", "ガイドを終える", endGuide);
-    button("btn small", "次へ", s.go || (() => stepGuide(guideAt + 1)));
+    if (!s.hand) button("btn small", "次へ", s.go || (() => stepGuide(guideAt + 1)));
     if (act) button("btn small main", act[0], act[1]);
   }
   box.appendChild(foot);
@@ -93,7 +102,7 @@ const guideFirst = () => (spoken().find(x => !x.p.acting && wordsOf(x)) || spoke
 function stepGuide(n) {
   while (steps[n].pass && steps[n].pass()) n++;
   guideAt = n;
-  guideFrom = steps === GUIDE ? guideNow(spoken()) : { made: person ? person.candidates.length : 0, audio: byAudio() };
+  guideFrom = steps === GUIDE ? guideNow(spoken()) : { caption: $("p-caption").value, voice: person && person.voice_url };
   guideHeard = guideChose = false;
 }
 // How letters are chosen, shown on the line itself: a hand goes over a few of them, again and again,
@@ -133,23 +142,22 @@ function followGuide(t) {
     if (!rows.length) return;
     if (!rows.includes(guideRow)) guideRow = guideFirst();
   } else {
-    const seen = () => { const e = steps[guideAt].at(); return e && e.offsetParent; };
-    // The voice is chosen, or the page left with all said: that was it.
+    const box = $("guide"), done = steps[guideAt].done, seen = () => { const e = steps[guideAt].at(); return e && e.offsetParent; };
+    if (!box.hidden && done && done()) stepGuide(guideAt + 1);
+    // Left for another page: it is told from the start the next time, unless all was done.
     if (guideAt === steps.length - 1 && !seen()) { endGuide(); return; }
-    // Left for another page: it is told from the start the next time.
-    if (!onPersonas()) { hideGuide(); return; }
+    if (!onPersonas()) { if (fromScript && changing === false) endGuide(); else hideGuide(); return; }
     guideFrame = requestAnimationFrame(followGuide);
-    // Gone back a page, or the page is not in yet.
-    if (!seen()) stepGuide(0);
-    // Not over a persona being named.
-    $("guide").hidden = $("guide-spot").hidden = !seen() || document.activeElement === $("p-name");
-    if ($("guide").hidden) return;
+    // Gone back a page, or the page is not in yet: it goes on from what is there.
+    if (box.hidden || !seen()) stepGuide(0);
+    box.hidden = $("guide-spot").hidden = !seen();
+    if (box.hidden) return;
   }
   // Not in the middle of a word: a step of writing is done once the hand has stopped.
   const text = currentText();
   if (text !== guideText) { guideText = text; guideStill = t; }
   const s = steps[guideAt];
-  if (s.done && s.done() && (!s.typed || t - guideStill > 1500)) stepGuide(guideAt + 1);
+  if (steps === GUIDE && s.done && s.done() && (!s.typed || t - guideStill > 1500)) stepGuide(guideAt + 1);
   paintGuide();
   showDrag(t);
   // Its name and its place for acting are there to be pressed, though the hand is not on the line.
