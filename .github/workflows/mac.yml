@@ -5,11 +5,13 @@ on:
   push:
     branches: [mac]
   workflow_dispatch:
+    inputs:
+      image: { description: "GitHub's Mac (macos-15, macos-26)", default: macos-15 }
 permissions:
   contents: read
 jobs:
   app:
-    runs-on: macos-15
+    runs-on: ${{ inputs.image || 'macos-15' }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
