@@ -125,6 +125,12 @@ shot 4-made
 "$hand" click 120 264; sleep 2; "$hand" drag 480 494 50; sleep 2; shot 4-moved
 gaps=$(python3 -c 'import glob,json,os; print(*[l["gap"] for f in glob.glob(os.path.expanduser("~/321CUE/*.json")) for l in json.load(open(f))["lines"] if l.get("gap")])')
 case "$gaps" in 1.[789]*|2.[012]*) ok "a clip is moved" yes yes;; *) ok "a clip is moved" "$gaps" "about 2.0";; esac
+# The first line of a new script stays in sight when Enter takes the caret from it.
+"$hand" ime com.apple.keylayout.ABC; "$hand" click 169 239; sleep 2
+key 'keystroke "abc"' 1; key 'key code 36' 2; shot 12-new-script
+ok "a new script" "$(ls ~/321CUE/*.txt | wc -l | tr -d ' ')" 2
+screencapture -x -R440,140,200,26 "$shown/../line.png"; sips -s format bmp "$shown/../line.png" --out "$shown/../line.bmp" > /dev/null
+ok "its first line is seen" "$(python3 -c 'import sys; print("yes" if len(set(open(sys.argv[1], "rb").read()[200:])) > 12 else "no")' "$shown/../line.bmp")" yes
 tail -3 ~/.local/share/321cue/speech.log
 state '[(l["raw"][:12], len(l.get("takes") or [])) for l in s["lines"]]'
 mkdir -p "$shown/voices"; find ~/321CUE -name '*.wav' -newer "$shown/1-opened.png" -exec cp {} "$shown/voices/" \; ; ls -la "$shown/voices"

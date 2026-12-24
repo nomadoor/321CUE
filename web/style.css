@@ -268,6 +268,9 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
    Rows out of sight are not laid out, painted or hit-tested, so a keystroke or a frame of playing costs
    the same in a long script as in a short one. Each keeps its height meanwhile. */
 .row { display: grid; grid-template-columns: var(--pad) var(--who) var(--act) minmax(0, 1fr) var(--side-col); padding-right: 8px; align-items: start; position: relative; content-visibility: auto; contain-intrinsic-block-size: auto 36px; transition: opacity 120ms; }
+/* WebKit (a Mac) leaves such a row blank for good once the caret goes from it, when it was made with the
+   caret in it: a new script's first line vanished at Enter. There every row is drawn. */
+@supports (-webkit-hyphens: none) { .row { content-visibility: visible; } }
 .row > * { grid-row: 1; }
 .row > .handle { grid-column: 1; height: 36px; display: flex; align-items: center; justify-content: flex-end; padding-right: 6px; }
 .row .handle button { position: relative; width: 20px; height: 28px; display: flex; align-items: center; justify-content: center; cursor: grab; color: var(--faint); visibility: hidden; }
