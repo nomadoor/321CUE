@@ -817,21 +817,29 @@ function rowAtY(y) {
   });
   return best;
 }
+// The line a drag from line a has reached: another one counts once the hand is at its middle (half a
+// line into a tall one), so going just out of a line chooses that line alone.
+function rowReached(a, y) {
+  const j = rowAtY(y);
+  if (j === a) return a;
+  const b = rows[j].el.getBoundingClientRect(), into = j < a ? b.bottom - y : y - b.top;
+  return into < Math.min(b.height / 2, 23) ? j + Math.sign(a - j) : j;
+}
 // Lines chosen while the hand is down; the editor scrolls when the hand nears its top or bottom.
 function pickRows(a, e) {
   if (document.activeElement && document.activeElement.closest && document.activeElement.closest("#editor")) document.activeElement.blur();
   getSelection().removeAllRanges();
   closeSelbar();
-  rowPick = { a, b: rowAtY(e.clientY) };
+  rowPick = { a, b: rowReached(a, e.clientY) };
   paintPicked();
   let lastY = e.clientY;
   const timer = setInterval(() => {
     const b = editor.getBoundingClientRect();
     const v = lastY < b.top + 32 ? -12 : lastY > b.bottom - 32 ? 12 : 0;
-    if (v) { editor.scrollTop += v; rowPick.b = rowAtY(lastY); paintPicked(); }
+    if (v) { editor.scrollTop += v; rowPick.b = rowReached(a, lastY); paintPicked(); }
   }, 30);
   hold(e, { still: true, slack: 0,
-    move: ev => { lastY = ev.clientY; rowPick.b = rowAtY(ev.clientY); paintPicked(); },
+    move: ev => { lastY = ev.clientY; rowPick.b = rowReached(a, ev.clientY); paintPicked(); },
     done: () => { clearInterval(timer); paintPicked(true); } });
 }
 // A chosen line's name or acting: what is picked there goes to all of the chosen lines.
