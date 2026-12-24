@@ -6,8 +6,8 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 New-Item -ItemType Directory -Force $To | Out-Null
-Copy-Item $Exe "$To\321cue.exe"
-Copy-Item "$PSScriptRoot\321cue.ico" "$To\321cue.ico"
+Copy-Item -LiteralPath $Exe "$To\321cue.exe"
+Copy-Item -LiteralPath "$PSScriptRoot\321cue.ico" "$To\321cue.ico"
 $s = (New-Object -ComObject WScript.Shell).CreateShortcut("$Menu\321CUE.lnk")
 $s.TargetPath = "$To\321cue.exe"
 $s.WorkingDirectory = $To

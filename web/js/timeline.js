@@ -265,7 +265,7 @@ function numField(o, onInput, onCommit) {
   const f = el("span", "fld");
   f.dataset.k = o.k;
   // The number sits over an unseen copy of its widest form ("-24.0", "+12.0"), right-aligned,
-  // so the field keeps one width whatever it shows, typed into or not (Panorama Studio's way).
+  // so the field keeps one width whatever it shows, typed into or not.
   const v = el("span", "fld-v"), u = el("span", "fld-u", o.unit), n = el("span", "fld-n");
   const sign = o.unit === "dB";
   const text = x => `${sign && x > 0 ? "+" : ""}${(x || 0).toFixed(o.dec)}`;

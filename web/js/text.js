@@ -435,7 +435,7 @@ function showTip(key, rect, text, now, above) {
   const put = () => {
     if (tipOn !== key) return;
     if (MAC) text = text.replace("Ctrl+Y", "Shift+Cmd+Z").replace("Ctrl+", "Cmd+").replace("Alt+", "Option+");
-    // "Name (Key)": the key drawn after the words as a faint mark, as Panorama Studio does.
+    // "Name (Key)": the key drawn after the words as a faint mark.
     const m = /^(.*\S)\s*\(([^()]+)\)$/.exec(text);
     const isKey = m && m[2].split(/, |\+/).every(k => k.length === 1 || /^(Ctrl|Shift|Alt|Option|Cmd|Space|Del|Esc|Enter|Tab|Drag|Wheel|Click|Double-click)$/.test(k));
     tipEl.textContent = isKey ? m[1] : text;

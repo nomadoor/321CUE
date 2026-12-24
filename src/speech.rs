@@ -19,8 +19,8 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::sync::mpsc;
 
-/// The release 321CUE is written against, and the worker protocol of it. Its files are known by
-/// their content (`BUILDS`): one put in their place later is not run. Change the two together.
+/// The release 321CUE is written against, and the worker protocol of it. What is downloaded is
+/// checked against the hashes below before it is unpacked: change them together.
 pub const VERSION: &str = "0.20.0";
 const PROTOCOL: u64 = 4;
 
