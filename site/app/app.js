@@ -128,9 +128,7 @@ WORDS.en = {
 "削除 · クリップを選ぶと使えます": "Delete · Select a clip first",
 "音量 · クリップを選ぶと使えます": "Volume · Select a clip first",
 "選択中のクリップの音量 · 左右にドラッグで変更（Shift で微調整）、クリックで入力、ダブルクリックで 0dB": "Volume of the selected clips · Drag left or right to change (Shift for fine steps), click to type, double-click for 0dB",
-"倍": "×",
-"話す速さ · セリフを選ぶと使えます": "Speaking speed · Select a line first",
-"選択中のセリフの話す速さ · 左右にドラッグで変更（Shift で微調整）、クリックで入力、ダブルクリックで 1.00倍": "Speaking speed of the selected lines · Drag left or right to change (Shift for fine steps), click to type, double-click for 1.00×",
+"{0}倍": "{0}×",
 "縮小": "Zoom out",
 "拡大": "Zoom in",
 "消音": "Mute",
@@ -273,10 +271,10 @@ WORDS.en = {
 "「生成」を押したときに生成": "Generate when you click “Generate”",
 "設定で「常に手動で生成」がオンになっています": "“Always generate manually” is on in Settings",
 "音声はまだありません": "No audio yet",
-"旧": "old",
+"前": "old",
 "{0}秒　": "{0}s  ",
-"変更前の設定で作ったテイク。": "Made with the previous settings. ",
-"変更前の設定のテイクを採用": "Use the take made with the previous settings",
+"変える前の声。": "The voice from before the change. ",
+"変える前の声を採用": "Use the voice from before the change",
 "採用中": "In use",
 "クリックで採用": "Click to use",
 "テイク{0}を採用": "Use take {0}",
@@ -2744,7 +2742,7 @@ function setPaintContext() {
 // A row is painted from its place, its line, what the server knows of it and the context above. When
 // none of these changed since it was last painted, painting it again would draw the same thing.
 function rowKey(i) {
-  return `${i}\u0000${rows[i].raw}\u0000${JSON.stringify(lineState(i))}\u0000${paintContext}`;
+  return `${i}\u0000${rows[i].raw}\u0000${JSON.stringify(lineState(i))}\u0000${speedOf(rows[i], i)}\u0000${paintContext}`;
 }
 // Paint the rows that changed, and fit all their acting labels in one pass of measuring.
 function paintRows(all) {
@@ -2843,15 +2841,19 @@ function paintLineActing(row, p) {
   }
   // The whole height of the line answers the hand; what is drawn sits by the words, inside it.
   // Actings put together stand one under another, each pressed on its own.
-  lab.classList.toggle("none", !p.acting);
+  const spd = speedOf(row);
+  lab.classList.toggle("none", !p.acting && spd === 1);
   lab.textContent = "";
-  if (!p.acting) { lab.appendChild(el("span", "in", T`＋演技`)); lab.title = ""; lab.classList.remove("err"); return; }
+  if (!p.acting && spd === 1) { lab.appendChild(el("span", "in", T`＋演技`)); lab.title = ""; lab.classList.remove("err"); return; }
   const conv = state && state.acting && state.acting.acting;
-  const known = !!conv && (conv[p.acting] || actingKnown(p.acting));
-  lab.appendChild(el("span", "in")).appendChild(actingName(p.acting));
+  const known = !p.acting || !!conv && (conv[p.acting] || actingKnown(p.acting));
+  const to = lab.appendChild(el("span", "in"));
+  if (p.acting) to.appendChild(actingName(p.acting));
+  // Only that it is faster or slower: by how much is told to the hand, and in its window.
+  if (spd !== 1) to.appendChild(icon(spd > 1 ? "faster" : "slower", "ic spd"));
   lab.classList.toggle("err", !!conv && !known);
   // Cut short when long: the whole is told to the hand on it.
-  lab.title = conv && !known ? T`演技タグに変換できません` : p.acting;
+  lab.title = [conv && !known ? T`演技タグに変換できません` : p.acting, spd !== 1 && T`${spd}倍`].filter(Boolean).join(" · ");
 }
 // An acting as written, put together or not (得意げに、早口で): one name, its dot the first one's colour.
 function actingName(acting) {
@@ -2874,6 +2876,44 @@ function setLineActing(row, label) {
   dropPick();
   save();
 }
+// How fast a line is spoken, times what is usual for its persona. Kept on the row for the moment its
+// words are new and nothing is known of them yet.
+function speedOf(row, i = rows.indexOf(row)) {
+  const ls = lineState(i);
+  if (ls && ls.dialogue != null) row.speed = (TL().lines[ls.dialogue] || {}).speed || 1;
+  return row.speed || 1;
+}
+// Set in the same window as the acting, for both are how the line is spoken: its voice is made again.
+function speedRow(row) {
+  const h = state && state.health, d = h && [h, ...Object.values(h.by_model || {})].flatMap(m => m.params || []).find(d => d.key === "speed");
+  if (!d) return null;   // no model at hand takes one
+  const p = persona(parseRaw(readRow(row)).speaker), usual = (p && p.speed) || 1;
+  // As far as the persona's own speed leaves room for, on the same steps.
+  const min = Math.ceil(d.min / usual / d.step - 1e-6) * d.step, max = Math.floor(d.max / usual / d.step + 1e-6) * d.step;
+  const r = el("div", "pk-set"), s = el("input", "range"), v = el("span");
+  Object.assign(s, { type: "range", min, max, step: d.step, value: speedOf(row) });
+  s.setAttribute("aria-label", told(d.label));
+  const now = () => Math.round(s.value * 100) / 100;
+  const show = () => { v.textContent = T`${now()}倍`; s.style.setProperty("--at", `${100 * (s.value - min) / (max - min)}%`); };
+  // Among chosen lines, every spoken one of them gets it.
+  const i = rows.indexOf(row), of = [i, ...pickedBesides(i)].map(j => rows[j]).filter(r => parseRaw(r.raw).kind === "dialogue");
+  const mixed = of.some(r => speedOf(r) !== speedOf(row));
+  let sent = mixed ? null : speedOf(row);
+  const put = () => {
+    const x = now();
+    if (x === sent) return;
+    sent = x;
+    show();
+    tlEdit(number => api("POST", "/api/linespeed", { dialogues: of.map(number), speed: x }));
+  };
+  s.oninput = show;
+  // A press where it stands is no change to the browser, but makes lines of several speeds one.
+  s.onchange = s.onclick = put;
+  r.append(el("span", "", told(d.label)), s, v);
+  show();
+  if (mixed) v.textContent = "—";
+  return r;
+}
 // The window for a line's own acting, under the place it was asked from.
 // typing: asked while typing the line, which is typed on at its head after the window closes.
 function lineActingPicker(row, r, typing, head, from) {
@@ -2893,7 +2933,7 @@ function lineActingPicker(row, r, typing, head, from) {
   const many = pickedBesides(rows.indexOf(row)).length > 0;
   const done = label => { closeSelbar(true); setLineActing(row, label); if (!many) after(); };
   candidatePicker(selbar, "acting", T`この行全体の演技`, c => done(c.label), cur ? () => done(null) : null, cur,
-    { onFree: q => done(q), onCancel: () => { closeSelbar(true); after(); }, onBack: () => { closeSelbar(true); after(); } });
+    { foot: speedRow(row), onFree: q => done(q), onCancel: () => { closeSelbar(true); after(); }, onBack: () => { closeSelbar(true); after(); } });
 }
 function openLineActing(row, lab, byKey) {
   const typing = row.el.classList.contains("focus");
@@ -3013,9 +3053,9 @@ function paintTakes(i, side) {
   // Takes made under conditions that no longer hold (another model, voice, setting): faint,
   // heard and chosen like the others, so the line can stay with them or go back to them.
   for (const t of (ls && ls.old_takes) || []) {
-    const c = takeCell(T`旧`, t.url, `old ${chosen === t.id ? "adopted" : ""}`);
-    c.title = (t.seconds ? T`${t.seconds.toFixed(1)}秒　` : "") + T`変更前の設定で作ったテイク。` + (chosen === t.id ? T`採用中` : T`クリックで採用`);
-    c.setAttribute("aria-label", T`変更前の設定のテイクを採用`);
+    const c = takeCell(T`前`, t.url, `old ${chosen === t.id ? "adopted" : ""}`);
+    c.title = (t.seconds ? T`${t.seconds.toFixed(1)}秒　` : "") + T`変える前の声。` + (chosen === t.id ? T`採用中` : T`クリックで採用`);
+    c.setAttribute("aria-label", T`変える前の声を採用`);
     c.onclick = () => press(i, t.id);
     box.appendChild(c);
   }
@@ -4451,6 +4491,10 @@ async function candidatePicker(box, want, cap, onPick, onRemove, current, extra 
   }
   const bodyEl = el("div", "pk-body");
   box.append(top, bodyEl);
+  if (extra.foot) {
+    box.append(extra.foot);
+    extra.foot.onkeydown = e => { if (e.key === "Escape") { e.preventDefault(); extra.onCancel(); } };
+  }
   const typed = () => ({ q: inp.value.trim() });
   const pick = c => onPick(c);
   const freeIn = q => extra.onFree(q);
@@ -5355,7 +5399,6 @@ function laneLevel(key) {
   const l = laneOf(key);
   return l.mute || (solo && !l.solo) ? 0 : dbf(l.gain);
 }
-const lineSpeedOf = it => (it.dialogue != null && TL().lines[it.dialogue] && TL().lines[it.dialogue].speed) || 1;
 const lineGainOf = it => (it.dialogue != null && TL().lines[it.dialogue] && TL().lines[it.dialogue].gain) || 0;
 const mediaUrl = f => `/media?f=${encodeURIComponent(f)}`;
 // Chosen on the timeline: "l<row's id>" for a line (it keeps it wherever the line goes), "s<id>" for a sound.
@@ -5672,10 +5715,6 @@ function paintSelTools() {
   const gains = [...lines.map(lineGainOf), ...sounds.map(s => s.gain || 0)];
   // Only when it changes: a level may be being typed in it.
   redrawn($("tl-vol"), [lines.map(x => [x.key, x.dialogue]), sounds.map(s => s.id), gains], () => levelSeat(lines, sounds, gains));
-  // Only where a model takes a speed at all, as slow and as fast as it goes.
-  const h = state && state.health, d = h && [h, ...Object.values(h.by_model || {})].flatMap(m => m.params || []).find(d => d.key === "speed");
-  const speeds = lines.map(lineSpeedOf);
-  redrawn($("tl-speed"), [lines.map(x => [x.key, x.dialogue]), speeds, d], () => d ? speedSeat(lines, speeds, d) : []);
 }
 function levelSeat(lines, sounds, gains) {
   const none = !gains.length;
@@ -5694,20 +5733,6 @@ function levelSeat(lines, sounds, gains) {
   // Back to 0dB as a lane's level is: a double-click on the figure, not a button of its own.
   f.addEventListener("dblclick", e => { e.stopPropagation(); if (!none && gains.some(g => Math.abs(g) > 1e-6)) commit(0); });
   return [icon("vol"), f];
-}
-// Beside the level: how fast the chosen lines are spoken, times what is usual for their personas.
-function speedSeat(lines, speeds, { min, max }) {
-  const none = !speeds.length, same = speeds.every(x => x === speeds[0]);
-  const of = lines.map(rowOf).filter(Boolean);
-  $("tl-speed").classList.toggle("idle", none);
-  const commit = v => tlEdit(async number => {
-    for (const row of of) await api("POST", "/api/linespeed", { dialogue: number(row), speed: v });
-  });
-  const f = numField({ k: "speed", value: none || !same ? 1 : speeds[0], min, max, step: 0.01, dec: 2, unit: T`倍`, off: none }, () => {}, commit);
-  if (!none && !same) f.querySelector(".fld-v").textContent = "—";
-  f.dataset.tip = none ? T`話す速さ · セリフを選ぶと使えます` : T`選択中のセリフの話す速さ · 左右にドラッグで変更（Shift で微調整）、クリックで入力、ダブルクリックで 1.00倍`;
-  f.addEventListener("dblclick", e => { e.stopPropagation(); if (speeds.some(x => x !== 1)) commit(1); });
-  return [icon("speed"), f];
 }
 $("tl-pin").onclick = () => { if (!$("tl-pin").hasAttribute("aria-disabled")) togglePin(); };
 $("tl-trash").onclick = () => removeChosen();
@@ -6772,7 +6797,7 @@ function paintParams(p, params, none) {
   for (const r of box.children) if (r.show && !r.querySelector(".dragging, .editing, :active")) r.show(paramsOf(p));
 }
 function paramRow(name, d) {
-  const r = el("div", "param"), s = el("input");
+  const r = el("div", "param"), s = el("input", "range");
   const dec = d.step < 1 ? String(d.step).split(".")[1].length : 0;
   const put = async x => {
     if (x === d.default) x = null;   // the same as never set: the voices made so are found again

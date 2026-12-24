@@ -43,7 +43,7 @@
   // played on a clock that makes no sound: a browser holds back a real one until the page is pressed.
   const silent = () => {
     const node = () => ({ gain: { value: 1, setValueAtTime() {}, linearRampToValueAtTime() {} }, connect() {}, start() {}, stop() {} });
-    return { state: "running", destination: null, get currentTime() { return performance.now() / 1000; }, createGain: node, createBufferSource: node, decodeAudioData: async () => ({}) };
+    return { state: "running", destination: null, get currentTime() { return performance.now() / 1000; }, createGain: node, createBufferSource: node, decodeAudioData: b => new OfflineAudioContext(1, 1, 24000).decodeAudioData(b) };
   };
   let loud = false;
   // Turned off while something sounds, it goes on in silence; turned on, what comes next sounds.
