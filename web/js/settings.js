@@ -183,7 +183,7 @@ let newer = null, updating = false;
 function paintUpdate(doing) {
   $("to-update").hidden = !newer;
   $("set-changes").hidden = !newer;
-  $("to-update").querySelector(".name").textContent = doing || T`アップデート`;
+  $("to-update").querySelector(".name").textContent = $("to-update").ariaLabel = doing || T`アップデート`;
   $("to-update").dataset.tip = $("set-update").textContent = doing || (newer ? T`${newer} にアップデート` : T`アップデートを確認`);
   $("to-update").disabled = $("set-update").disabled = !!doing;
 }
