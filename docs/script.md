@@ -22,6 +22,8 @@ A script is an ordinary text file (.txt). Whether you choose things on the scree
 
 A line without a mark at the start is a note too.
 
+A script written like `ニナ「おはよう」` or `ニナ: おはよう` is split into a line for each speaker when you paste it in the Rich view. In `ニナ（小声で）「おはよう」`, `（小声で）` becomes the acting for the whole line.
+
 ## Inside a spoken line
 
 | Written | Meaning |
