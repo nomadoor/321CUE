@@ -4,7 +4,7 @@ and the version of the latest release under the download buttons of site/index.h
 
 Run again after web/ changes:  python3 site/build.py
 """
-import json, re, shutil, subprocess
+import hashlib, json, re, shutil, subprocess
 from pathlib import Path
 
 site = Path(__file__).parent
@@ -26,7 +26,6 @@ def put(old, new):
 put('<link rel="stylesheet" href="/style.css">', '<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="embed.css">')
 put('<script src="/theme.js"></script>', '<script>document.documentElement.dataset.theme = "dark";</script>')
 put('<script src="/app.js"></script>', "".join(f'<script src="{s}.js"></script>' for s in ("voices", "data", "fake", "app", "demo")))
-(app / "index.html").write_text(html)
 
 # The acting words that have voices here, in the app's order and groups.
 preset = json.loads((root / "presets/irodori_v5.json").read_text())
@@ -51,4 +50,13 @@ assert written <= {i["label"] for i in items}, written - {i["label"] for i in it
 tag = subprocess.run(["gh", "release", "view", "-R", "nomadoor/321CUE", "--json", "tagName", "--jq", ".tagName"], check=True, capture_output=True, text=True).stdout.strip()
 page, n = re.subn(r'(<p class="ver"><span>)[^<]*', lambda m: m[1] + tag, (site / "index.html").read_text())
 assert tag and n == 2
-(site / "index.html").write_text(page)
+
+# Every file is asked for with a name of this build, so a browser never puts a kept old one among the new.
+files = [site / "site.js", site / "style.css", *sorted(p for p in app.iterdir() if p.suffix in (".js", ".css"))]
+v = hashlib.sha256(b"".join(p.read_bytes() for p in files) + html.encode()).hexdigest()[:8]
+def stamp(text, want):
+    text, n = re.subn(r'((?:href|src)="[a-z]+\.(?:js|css))(?:\?v=\w+)?"', rf'\1?v={v}"', text)
+    assert n == want, n
+    return text
+(app / "index.html").write_text(stamp(html, 7))
+(site / "index.html").write_text(stamp(page, 2))

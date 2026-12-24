@@ -127,16 +127,16 @@
         const item = [...selbar.querySelectorAll(".pk-item")].filter(b => b.textContent === word && b.getBoundingClientRect().bottom <= list.bottom && b.getBoundingClientRect().top >= list.top).pop();
         if (!item) throw new Error(`${word} is not in view`);
         await press(item, .4);
-        await until(() => rows[0].raw.includes(`(${word})`) && cells(0).length === 4 && cells(0)[1].dataset.url.includes(CUE.voicesOf(rows[0].raw)[1].f));
+        await until(() => rows[0].raw.includes(`(${word})`) && cells(0).length === 4 && cells(0)[0].dataset.url.includes(CUE.voicesOf(rows[0].raw)[0].f));
       };
       const text = () => rows[0].el.querySelector(".text");
       say("演技をつけない声");
-      await hear(cells(0)[1]);
+      await hear(cells(0)[0]);
       say("行全体に「怒って」をつける");
       await press(rows[0].el.querySelector(".lineact > .in"), .5);
       await pick("anger", "怒って");
-      await hear(cells(0)[1]);
-      say("後半だけを選んで、「声をひそめて」をつける");
+      await hear(cells(0)[0]);
+      say("後半だけを選んで、「泣きそうに」をつける");
       closeSelbar(true);
       await rest(200);
       const all = text().textContent, from = all.indexOf("でも"), to = all.lastIndexOf("。");
@@ -152,8 +152,8 @@
       await until(button);
       await rest(400);
       await press(button());
-      await pick("fear", "声をひそめて");
-      await hear(cells(0)[1]);
+      await pick("sadness", "泣きそうに");
+      await hear(cells(0)[0]);
       await rest(400);
     },
     async filler({ rest, until, press, type, hear, cells, glide, spot }) {

@@ -1,4 +1,5 @@
 "use strict";
+const V = new URL(document.currentScript.src).search.slice(1);   // names this build of the files (build.py)
 const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const ICON = {
   again: '<path d="M19.9 13A8 8 0 1 1 18 6.7L20 9"/><path d="M20 4v5h-5"/>',
@@ -51,7 +52,7 @@ const figs = [...document.querySelectorAll("figure")].map(box => {
   const frame = document.createElement("iframe");
   frame.dataset.fig = kind;
   frame.title = `321CUE の画面：${box.parentElement.querySelector("h2").textContent}`;
-  frame.src = `app/index.html${location.search}#/`;
+  frame.src = `app/index.html${location.search ? `${location.search}&` : "?"}${V}#/`;
   veil.before(frame);
   const f = { box, frame, seen: false, inView: false, state: "wait", cue: () => frame.contentWindow && frame.contentWindow.CUE };
   const button = (icon, text) => { again.innerHTML = `<svg viewBox="0 0 24 24">${ICON[icon]}</svg>${text}`; };
@@ -90,7 +91,7 @@ const figs = [...document.querySelectorAll("figure")].map(box => {
 const next = document.getElementById("next");
 function lead() {
   const below = figs[1].box.parentElement;
-  if (below.getBoundingClientRect().top < innerHeight * .6) return;
+  if (figs[1].inView) return;   // already there: it goes on by itself
   const y = scrollY, gone = () => { if (Math.abs(scrollY - y) < 40) return; next.classList.remove("on"); removeEventListener("scroll", gone); };
   next.firstElementChild.onclick = () => below.scrollIntoView();
   addEventListener("scroll", gone);
