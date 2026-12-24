@@ -3,7 +3,7 @@
 
 use crate::acting::{Acting, Want};
 use crate::backend::{self, Backend, GenError, Health, Request};
-use crate::persona::Personas;
+use crate::persona::{Personas, plain_file};
 use crate::script::{self, Kind};
 use crate::sidecar::{self, Entry, Sidecar};
 use anyhow::{Context, Result};
@@ -636,6 +636,12 @@ impl Engine {
         Ok(())
     }
 
+    /// The file of a take, `<key>/<seed>`, as a script's file or an address names it.
+    pub fn take_path(&self, id: &str) -> Option<PathBuf> {
+        let (key, n) = id.split_once('/')?;
+        (plain_file(key) && plain_file(n)).then(|| self.takes_dir().join(key).join(format!("{n}.wav")))
+    }
+
     /// A file of a sound, by its path relative to the script's folder, if it is in a `<台本>.media/`
     /// there: this script's, or that of the name it had, or of the one it was copied from.
     pub fn media_path(&self, rel: &str) -> Option<PathBuf> {
@@ -649,8 +655,7 @@ impl Engine {
     /// The reference video's file, if one is set and it is there.
     pub fn video_path(&self) -> Option<PathBuf> {
         let v = self.inner.lock().unwrap().video.clone()?;
-        let p = self.dir().join(v);
-        p.is_file().then_some(p)
+        self.media_path(&v)
     }
 
     pub fn script_dir(&self) -> PathBuf {
@@ -789,6 +794,9 @@ impl Engine {
     }
 
     pub fn redo(&self, key: &str) -> Result<()> {
+        if !plain_file(key) {
+            anyhow::bail!("テイクが見つかりません");
+        }
         let dir = self.takes_dir().join(key);
         let mut adopted: HashSet<String> = {
             let g = self.inner.lock().unwrap();
@@ -848,7 +856,10 @@ impl Engine {
         };
         let v: Value = serde_json::from_slice(&bytes).map_err(|e| format!("ペルソナ「{name}」のファイルを読み込めません: {e}"))?;
         let (voice, voice_model) = voice.unzip();
-        let ref_wav = voice.or_else(|| v["ref_wav"].as_str().map(|s| self.personas.dir.join(s)));
+        if voice.is_none() && v["ref_wav"].is_string() && self.personas.voice_of(&v).is_none() {
+            return Err(format!("「{name}」の声のファイルは、ペルソナのフォルダに置いてください"));
+        }
+        let ref_wav = voice.or_else(|| self.personas.voice_of(&v));
         let ref_sha = match &ref_wav {
             None => None,
             Some(path) => {
@@ -1567,8 +1578,7 @@ impl Engine {
                         if id.starts_with(&format!("{key}/")) || view.old_takes.iter().any(|t| t.id == id) {
                             continue;
                         }
-                        let path = self.takes_dir().join(format!("{id}.wav"));
-                        if path.exists() {
+                        if let Some(path) = self.take_path(&id).filter(|p| p.is_file()) {
                             view.old_takes.push(TakeView { url: format!("/takes/{id}.wav"), seconds: backend::wav_file_seconds(&path), id });
                         }
                     }
@@ -1636,7 +1646,7 @@ impl Engine {
             auto: self.auto(),
             always_manual: self.cfg.always_manual,
             can_pick: cfg!(any(windows, target_os = "macos")),
-            video: g.video.clone().filter(|v| self.dir().join(v).is_file()),
+            video: g.video.clone().filter(|v| self.media_path(v).is_some()),
             timeline: sidecar::Timeline { lines: g.sidecar.clone(), sounds: g.sounds.clone(), lanes: g.lanes.clone() },
         }
     }
@@ -1712,7 +1722,7 @@ impl Engine {
                 None => end.map_or(l.gap.unwrap_or(0.0).max(0.0), |e| (e + l.gap.unwrap_or(sidecar::DEFAULT_GAP)).max(0.0)),
             };
             let id = l.adopted.clone().or_else(|| l.takes.iter().flatten().next().map(|t| t.id.clone()));
-            match id.and_then(|id| std::fs::read(self.takes_dir().join(format!("{id}.wav"))).ok()) {
+            match id.and_then(|id| std::fs::read(self.take_path(&id)?).ok()) {
                 Some(b) => {
                     let seconds = backend::wav_seconds(&b).unwrap_or(0.0);
                     end = Some(start + seconds);
@@ -1827,7 +1837,7 @@ fn rename_lane(lanes: &mut std::collections::BTreeMap<String, sidecar::Lane>, ol
 
 /// Whether a path of a sidecar's is a file right in a `<台本>.media/` beside the script.
 fn is_media(rel: &str) -> bool {
-    let plain = |s: &str| !s.is_empty() && !s.starts_with('.') && !s.contains(['/', '\\']);
+    let plain = |s: &str| !s.starts_with('.') && plain_file(s);
     rel.split_once('/').is_some_and(|(dir, file)| dir.strip_suffix(".media").is_some_and(plain) && plain(file))
 }
 
@@ -2147,6 +2157,35 @@ mod model_tests {
             changed: broadcast::channel(64).0,
         };
         (dir.clone(), Engine::new(cfg, Arc::new(Backend::mock())).unwrap())
+    }
+
+    /// A script or a persona someone gave names files of its own folder only: no other file, and no
+    /// other computer (Windows would tell it who asks).
+    #[tokio::test]
+    async fn a_file_given_by_someone_opens_nothing_outside_its_folder() {
+        let (dir, e) = setup("given", 1);
+        let away = dir.join("外");
+        std::fs::create_dir_all(&away).unwrap();
+        std::fs::write(away.join("1.wav"), backend::wav_bytes(&[0; 4800], 24_000)).unwrap();
+        std::fs::create_dir_all(e.takes_dir()).unwrap();
+        let out = away.to_string_lossy().into_owned();
+        for id in ["../外/1".to_string(), format!("{out}/1"), r"\\server\share/1".into(), r"C:\x/1".into(), "C:/1".into(), "k/../1".into(), "1".into()] {
+            assert_eq!(e.take_path(&id), None, "{id}");
+            e.inner.lock().unwrap().sidecar[0].take = Some(id);
+            assert!(e.state().lines[0].old_takes.is_empty());
+        }
+        for v in ["外/1.wav".to_string(), format!("{out}/1.wav"), r"\\server\share.media/1.wav".into(), "C:.media/1.wav".into()] {
+            e.set_video(Some(v), None).unwrap();
+            assert_eq!((e.video_path(), e.state().video), (None, None));
+        }
+        assert!(e.redo("../外").is_err() && away.join("1.wav").exists());
+        for r in [format!("{out}/1.wav"), "../外/1.wav".into(), r"\\server\share\1.wav".into()] {
+            std::fs::write(dir.join("personas/A.json"), json!({ "ref_wav": r }).to_string()).unwrap();
+            e.reconcile();
+            assert!(e.state().lines[0].key.is_none(), "{r}");
+            assert_eq!(e.personas.view("A").voice_url, None);
+        }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[tokio::test]

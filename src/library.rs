@@ -19,12 +19,7 @@ pub const LAST: &str = ".321cue-last";
 /// The script opened last, if it is still there (and still under the root).
 pub fn last(root: &Path) -> Option<PathBuf> {
     let rel = std::fs::read_to_string(root.join(LAST)).ok()?;
-    let rel = rel.trim();
-    if rel.is_empty() || rel.split('/').any(|p| p.is_empty() || p == "." || p == "..") {
-        return None;
-    }
-    let p = root.join(rel);
-    p.is_file().then_some(p)
+    resolve(root, &rel).ok().filter(|p| p.is_file())
 }
 
 /// Kept as the script opened last; nothing is said if it cannot be written.
@@ -271,6 +266,8 @@ mod tests {
         set_last(&d, &d.join("章/b.txt"));
         assert_eq!(last(&d), Some(d.join("章/b.txt")));
         std::fs::write(d.join(LAST), "../外.txt").unwrap();
+        assert_eq!(last(&d), None);
+        std::fs::write(d.join(LAST), r"\\server\share\a.txt").unwrap();
         assert_eq!(last(&d), None);
         std::fs::write(d.join(LAST), "章/消えた.txt").unwrap();
         assert_eq!(last(&d), None);

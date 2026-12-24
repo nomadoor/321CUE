@@ -2021,13 +2021,9 @@ async fn persona_file(State(h): State<App>, req: axum::extract::Request) -> Resp
 }
 
 async fn take_file(State(h): State<App>, Path(path): Path<String>, req: axum::extract::Request) -> Response {
-    if path.split('/').any(|p| p.is_empty() || p == "." || p == "..") || !path.ends_with(".wav") {
+    let Some(file) = path.strip_suffix(".wav").and_then(|id| h.cur().take_path(id)).filter(|p| p.is_file()) else {
         return StatusCode::NOT_FOUND.into_response();
-    }
-    let file = h.cur().takes_dir().join(&path);
-    if !file.is_file() {
-        return StatusCode::NOT_FOUND.into_response();
-    }
+    };
     match tower_http::services::ServeFile::new_with_mime(file, &"audio/wav".parse().unwrap()).try_call(req).await {
         Ok(r) => {
             let mut r = r.into_response();
