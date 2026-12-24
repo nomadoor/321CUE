@@ -25,7 +25,7 @@
   .row .who { padding-left: 0; }
   .row .lineact { display: none; }
   [data-fig="acting"] .row .lineact { display: block; grid-column: 4; align-self: start; justify-self: start; position: relative; z-index: 1; margin-left: 6px; padding-top: 6px; }
-  [data-fig="acting"] .row.dialogue .text { padding-top: 26px !important; }
+  [data-fig="acting"] .row.dialogue .text { padding-top: 36px !important; }
   #ac.wide { grid-template-columns: repeat(2, 128px); }
   .row .side { padding-left: 4px; }
   .row.dialogue .text { font-size: 13px; }

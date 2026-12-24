@@ -117,9 +117,8 @@
       await press(cells(4)[2], .55, .8);
       await rest(900);
     },
-    async acting({ rest, until, press, hear, cells }) {
+    async acting({ rest, until, press, hear, cells, glide, spot, down, up }) {
       const pick = async (group, word) => {
-        if (selbar.hidden || !selbar.querySelector(".pk-item")) await press(rows[0].el.querySelector(".lineact > .in"), .5);
         await until(() => !selbar.hidden && selbar.querySelector(".pk-item"));
         await rest(200);
         await press([...selbar.querySelectorAll(".pk-tab")].find(b => b.textContent === GROUP_EMOJI[group]));
@@ -128,16 +127,33 @@
         const item = [...selbar.querySelectorAll(".pk-item")].filter(b => b.textContent === word && b.getBoundingClientRect().bottom <= list.bottom && b.getBoundingClientRect().top >= list.top).pop();
         if (!item) throw new Error(`${word} is not in view`);
         await press(item, .4);
-        await until(() => cells(0).length === 4 && cells(0)[0].dataset.url.includes(CUE.voicesOf(rows[0].raw)[0].f) && parseRaw(rows[0].raw).acting === word);
+        await until(() => rows[0].raw.includes(`(${word})`) && cells(0).length === 4 && cells(0)[1].dataset.url.includes(CUE.voicesOf(rows[0].raw)[1].f));
       };
+      const text = () => rows[0].el.querySelector(".text");
       say("演技をつけない声");
-      await hear(cells(0)[0]);
-      say("「怒って」をつける");
+      await hear(cells(0)[1]);
+      say("行全体に「怒って」をつける");
+      await press(rows[0].el.querySelector(".lineact > .in"), .5);
       await pick("anger", "怒って");
-      await hear(cells(0)[0]);
-      say("「声をひそめて」に替える");
+      await hear(cells(0)[1]);
+      say("後半だけを選んで、「声をひそめて」をつける");
+      closeSelbar(true);
+      await rest(200);
+      const all = text().textContent, from = all.indexOf("でも"), to = all.lastIndexOf("。");
+      const at = (n, fx) => spot({ getBoundingClientRect: () => rangeAt(text(), n, n + 1).getBoundingClientRect() }, fx);
+      await glide(at(from, .05));
+      await rest(150);
+      down();
+      await rest(100);
+      await glide(at(to - 1, .95), 1, 1.8);
+      await rest(200);
+      up();
+      const button = () => !selbar.hidden && [...selbar.querySelectorAll("button")].find(b => b.textContent === "演技" && !b.disabled);
+      await until(button);
+      await rest(400);
+      await press(button());
       await pick("fear", "声をひそめて");
-      await hear(cells(0)[0]);
+      await hear(cells(0)[1]);
       await rest(400);
     },
     async filler({ rest, until, press, type, hear, cells, glide, spot }) {

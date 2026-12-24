@@ -15,8 +15,8 @@ if (!location.hash) location.hash = "#/";
   }[FIG];
   const NAME = "通話中";
   const NONE = "このページの見本には、この声がありません。アプリでは、どのセリフも声になります";
-  // A space between the marks and the words changes nothing in the voice.
-  const bare = raw => raw.replace(/[\s　]+/g, "");
+  // A space between the marks and the words changes nothing in the voice, nor does a 。 chosen with them.
+  const bare = raw => raw.replace(/[\s　]+/g, "").replace(/。(\]\([^)]*\))/g, "$1。");
   const BY = Object.fromEntries(Object.entries(VOICES).map(([k, v]) => [bare(k), v]));
   const why = raw => /\(あくび\)/.test(raw) ? "あくびのあとに「ふわあ……」と文字でも書くと、声になります" : NONE;
   const voicesOf = raw => BY[bare(raw)] || null;
