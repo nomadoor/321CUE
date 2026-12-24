@@ -66,7 +66,7 @@ const figs = [...document.querySelectorAll("figure")].map(box => {
   f.show = async () => {
     const cue = f.cue();
     if (!cue || !cue.ready) return;
-    for (const o of figs) if (o !== f && o.state === "show") o.stop();
+    for (const o of figs) if (o !== f && o.cue() && o.cue().ready) { if (o.state === "show") o.stop(); else if (o.cue().sounding().length) o.cue().end(); }
     f.state = "show";
     f.seen = true;
     const me = f.turn = Symbol();
@@ -80,6 +80,15 @@ const figs = [...document.querySelectorAll("figure")].map(box => {
     if (kind === "write") lead();
   };
   f.stop = () => { f.turn = null; f.cue().end(); f.idle(); };
+  // Left for another figure before its end: its voice sinks, and it is shown from the start the next time.
+  f.leave = async () => {
+    const me = f.turn;
+    f.state = "leave";
+    for (let k = 9; k >= 0 && f.turn === me; k--) { f.cue().volume(vol * k / 10); await new Promise(r => setTimeout(r, 35)); }
+    if (f.turn === me) f.stop();
+    f.cue().volume(vol);
+    f.seen = false;
+  };
   veil.onclick = () => { if (f.state === "show") f.stop(); };
   again.onclick = () => f.state === "show" ? f.stop() : f.show();
   button("again", "実演を見る");
@@ -91,7 +100,7 @@ const figs = [...document.querySelectorAll("figure")].map(box => {
 const next = document.getElementById("next");
 function lead() {
   const below = figs[1].box.parentElement;
-  if (figs[1].inView) return;   // already there: it goes on by itself
+  if (looked() === figs[1]) return;   // already there: it goes on by itself
   const y = scrollY, gone = () => { if (Math.abs(scrollY - y) < 40) return; next.classList.remove("on"); removeEventListener("scroll", gone); };
   next.firstElementChild.onclick = () => below.scrollIntoView();
   addEventListener("scroll", gone);
@@ -102,8 +111,7 @@ const eye = new IntersectionObserver(es => {
   for (const e of es) {
     const f = figs.find(x => x.box === e.target);
     f.inView = e.intersectionRatio >= .4;
-    // Scrolled away before its end: shown again from the start the next time.
-    if (f.state === "show" && e.intersectionRatio < .15) { f.stop(); f.seen = false; }
+    if (f.state === "show" && e.intersectionRatio < .15) f.leave();
   }
 }, { threshold: [0, .15, .4] });
 for (const f of figs) eye.observe(f.box);
@@ -122,12 +130,20 @@ for (const b of ask.querySelectorAll("[data-loud]")) b.addEventListener("click",
 ask.showModal();
 ask.focus();   // neither button looks chosen already
 paintSound();
-// Shown once each, when the figure is in view and nothing else goes on.
+// The figure looked at: of those in view, the one nearest the middle of the window.
+function looked() {
+  const far = f => { const r = f.box.getBoundingClientRect(); return Math.abs(r.top + r.height / 2 - innerHeight / 2); };
+  return figs.filter(f => f.inView).sort((a, b) => far(a) - far(b))[0];
+}
+let scrolled = 0;
+addEventListener("scroll", () => { scrolled = performance.now(); }, { passive: true });
+// Shown once each, when the page has come to rest on it; one still going on elsewhere gives way.
 if (!still) setInterval(() => {
-  if (ask.open || greeting || document.hidden || figs.some(f => f.state === "show")) return;
-  const f = figs.find(f => f.inView && !f.seen && f.cue() && f.cue().ready);
-  if (f) f.show();
-}, 300);
+  if (ask.open || greeting || document.hidden || performance.now() - scrolled < 200) return;
+  const f = looked(), on = figs.find(o => o.state === "show" || o.state === "leave");
+  if (!f || f === on || f.seen || !f.cue() || !f.cue().ready) return;
+  if (!on) f.show(); else if (on.state === "show") on.leave();
+}, 100);
 
 // ---------- the dots at the sides: still, until a voice spreads through them ----------
 const LOUD = {};         // url → the loudness of each 1/50 s, once read
