@@ -3484,21 +3484,30 @@ function speakerNear(i) {
   for (let k = i + 1; k < rows.length; k++) { const q = parseRaw(rows[k].raw); if (q.kind === "dialogue") return q.speaker; }
   return state && state.personas[0] ? state.personas[0].name : null;
 }
-// A script as it is usually written, 名前「セリフ」 or 名前：セリフ (its acting in parens after the name),
-// as lines of this one. A name no persona has is taken for one when it comes twice, or when every line
-// is written 名前「セリフ」: 注：… or 私は思った「…」 alone is not somebody speaking.
-const CAST = /^[ 　\t]*([^ 　\t「」『』（）()：:、。，．,.!?！？…[\]\\/／*"<>＜＞|@＠#＃]{1,20})(?:[ 　\t]*[（(]([^（）()]*)[）)])?[ 　\t]*(?:(?:[：:][ 　\t]*)?「(.*)」|[：:](?!\/\/|\\)(.+))[ 　\t]*$/;
-function castLines(lines, known) {
-  const found = lines.map(l => { const m = CAST.exec(l); return m && !/^\d+$/.test(m[1]) ? m : null; });   // 12:30
-  const every = found.filter(Boolean).length > 1 && lines.every((l, i) => (found[i] && found[i][3] !== undefined) || !l.trim());
+// A script as it is usually written, 名前「セリフ」 or 名前：セリフ (its acting in parens beside it), as
+// lines of this one. A name no persona has is taken for one when it comes twice; one that comes once
+// is, too, with 「」 in a script of them. What else such a script holds is not said by anybody: its
+// other lines, 登場人物：… and SE：… are notes. A text with nobody speaking is left as it is.
+const CAST = /^[ 　\t]*([^ 　\t「」『』（）()：:、。，．,.!?！？…[\]\\/／*"<>＜＞|@＠#＃]{1,20})(?:[ 　\t]*[（(]([^（）()]*)[）)])?[ 　\t]*(?:(?:[：:][ 　\t]*)?「(.*)」(?:[ 　\t]*[（(]([^（）()]*)[）)])?|[：:](?!\/\/|\\)(.+))[ 　\t]*$/;
+const CUE = /^(\d+|SE|ＳＥ|BGM|ＢＧＭ|効果音|場所|場面|時間|注)$/i;
+function castLines(given, known) {
+  // Words in 「」 may go on over some lines.
+  const lines = given.join("\n").replace(/^[^\n「」]+「[^「」]*」/gm, q => q.replace(/[ 　\t]*\n[ 　\t]*/g, "")).split("\n");
+  const found = lines.map(l => CAST.exec(l));
+  const times = new Map();
+  for (const f of found) if (f) times.set(f[1], (times.get(f[1]) || 0) + 1);
+  const sure = f => !!f && !CUE.test(f[1]) && (known(f[1]) || times.get(f[1]) > 1);
+  const quoted = f => !!f && f[3] !== undefined;
+  const play = found.some(f => quoted(f) && sure(f)) || (found.filter(quoted).length > 1 && lines.every((l, i) => quoted(found[i]) || !l.trim()));
+  if (!play && !found.some(sure)) return given;
   return lines.map((l, i) => {
-    if (!found[i]) return l;
-    const [, who, acting = "", quoted, open] = found[i];
-    if (!known(who) && !every && found.filter(f => f && f[1] === who).length < 2) return l;
+    const f = found[i];
+    if (!sure(f) && !(play && quoted(f) && !CUE.test(f[1]))) return (play || f) && l.trim() && !MARK.test(lstrip(l)) ? `// ${l.trim()}` : l;
     // 「はい」「どうぞ」: two of them, not one with 」「 in it.
     let depth = 0;
-    const one = quoted !== undefined && [...quoted].every(c => (depth += (c === "「") - (c === "」")) >= 0);
-    return `@${who}${acting.trim() ? `(${acting.trim()})` : ""} ${open !== undefined ? open.trim() : one ? quoted.trim() : `「${quoted}」`}`;
+    const one = quoted(f) && [...f[3]].every(c => (depth += (c === "「") - (c === "」")) >= 0);
+    const acting = [f[2], f[4]].map(x => (x || "").trim()).filter(Boolean).join("、");
+    return `@${f[1]}${acting ? `(${acting})` : ""} ${!quoted(f) ? f[5].trim() : one ? f[3].trim() : `「${f[3]}」`}`;
   });
 }
 const castByPersona = lines => castLines(lines, who => !!persona(who));
@@ -3506,14 +3515,14 @@ function pasteLines(row, s) {
   const text = row.el.querySelector(".text");
   if (!getSelection().isCollapsed) document.execCommand("delete");
   const body = text.textContent, off = Math.max(caretOffset(text), headLen(body));
-  const typed = s.replace(/\r\n?/g, "\n").replace(/\n+$/, "").split("\n");
-  const lines = castByPersona(typed);
+  const lines = castByPersona(s.replace(/\r\n?/g, "\n").replace(/\n+$/, "").split("\n"));
   const marked = l => /^[ 　\t]*([@＠#＃>＞]|\/\/|／／)/.test(l);
   const after = body.slice(off);
   let i = rows.indexOf(row);
   // A marked line pasted where nothing is written yet takes the line's place, name and all.
   const empty = !body.slice(headLen(body), off).trim();
-  text.textContent = (empty && marked(lines[0]) ? lines[0] : body.slice(0, off) + typed[0]) + (lines.length === 1 ? after : "");
+  if (!empty && marked(lines[0])) lines.unshift("");   // else it begins on a line of its own
+  text.textContent = (empty && marked(lines[0]) ? lines[0] : body.slice(0, off) + lines[0]) + (lines.length === 1 ? after : "");
   row.dirty = true;
   row.raw = readRow(row);
   row.dirty = false;
