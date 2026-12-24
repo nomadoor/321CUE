@@ -1227,7 +1227,7 @@ struct FixBody {
 async fn persona_fix(State(h): State<App>, Path(name): Path<String>, Json(b): Json<FixBody>) -> Response {
     let e = h.cur();
     if let Err(r) = check_name(&name) { return r; }
-    match e.personas.fix(&name, b.seed).and_then(|()| e.personas.update(&name, None, None, None, b.params, None)) {
+    match e.personas.fix(&name, b.seed, b.params) {
         Ok(()) => { e.personas_changed(); StatusCode::NO_CONTENT.into_response() }
         Err(err) => fail(StatusCode::BAD_REQUEST, format!("{err:#}")),
     }

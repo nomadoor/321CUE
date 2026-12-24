@@ -121,6 +121,17 @@ fn cast_model(v: &Value) -> Option<String> {
     model_in(&v["cast_model"]).or_else(|| model_in(&v["model"]))
 }
 
+/// The adjustments given over those there; null takes one out (back to the model's default).
+fn merge_params(v: &mut Value, params: Option<Value>) {
+    let Some(Value::Object(m)) = params else { return };
+    if !v["params"].is_object() {
+        v["params"] = json!({});
+    }
+    for (k, x) in m {
+        if x.is_null() { v["params"].as_object_mut().unwrap().remove(&k); } else { v["params"][&k] = x; }
+    }
+}
+
 fn seconds_now() -> u64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() % 1_000_000).unwrap_or(0)
 }
@@ -400,15 +411,7 @@ impl Personas {
         let _one = self.writing.lock().unwrap();
         let p = self.file(name);
         let mut v = self.own(name)?;
-        if let Some(Value::Object(m)) = params {
-            // Merge: a null value takes the key out (back to the model's default).
-            if !v["params"].is_object() {
-                v["params"] = json!({});
-            }
-            for (k, x) in m {
-                if x.is_null() { v["params"].as_object_mut().unwrap().remove(&k); } else { v["params"][&k] = x; }
-            }
-        }
+        merge_params(&mut v, params);
         if let Some(m) = model {
             // A voice and its model go together: with a voice there, it is for the next candidates.
             self.note_models(name, &mut v);
@@ -445,8 +448,8 @@ impl Personas {
     }
 
     /// Make a candidate the persona's voice. The two change places: the voice so far goes where
-    /// the candidate was, held, so it can be compared and taken back.
-    pub fn fix(&self, name: &str, seed: u64) -> Result<()> {
+    /// the candidate was, held, so it can be compared and taken back. `params`: as `update` takes them.
+    pub fn fix(&self, name: &str, seed: u64, params: Option<Value>) -> Result<()> {
         if self.busy.lock().unwrap().get(name).is_some_and(|n| n.contains(&(seed % 10))) {
             bail!("声の生成が終わってから変更してください");
         }
@@ -481,6 +484,7 @@ impl Personas {
         }
         v.as_object_mut().map(|o| o.remove("cast_model"));
         v["held"] = json!(held);
+        merge_params(&mut v, params);
         write_json(&p, &v)?;
         std::fs::remove_file(src)?;
         Ok(())
@@ -752,14 +756,14 @@ mod tests {
         assert!(v.voice_url.is_none(), "heard first, not made the voice by itself");
         let c = &v.candidates[0];
         assert_eq!((c.seed % 10, c.held, c.file.as_deref()), (0, true, Some("声.m4a")));
-        ps.fix("あ", c.seed).unwrap();
+        ps.fix("あ", c.seed, None).unwrap();
         let v = ps.view("あ");
         assert_eq!(v.voice_file.as_deref(), Some("声.m4a"));
         assert!((v.voice_seconds.unwrap() - 1.0).abs() < 0.01);
         assert!(v.candidates.is_empty());
         // One made from words takes its place: the recording goes down where that was, held.
         std::fs::write(ps.cand_dir("あ").join("42.wav"), wav(24_000)).unwrap();
-        ps.fix("あ", 42).unwrap();
+        ps.fix("あ", 42, None).unwrap();
         let v = ps.view("あ");
         assert_eq!(v.voice_file, None);
         assert_eq!(v.candidates.len(), 1);
@@ -767,7 +771,7 @@ mod tests {
         assert_eq!((c.seed % 10, c.held, c.file.as_deref()), (2, true, Some("声.m4a")));
         assert_eq!(std::fs::read(ps.candidate_file("あ", c.seed).unwrap()).unwrap(), wav(48_000));
         // And back again: nothing is lost on the way.
-        ps.fix("あ", c.seed).unwrap();
+        ps.fix("あ", c.seed, None).unwrap();
         let v = ps.view("あ");
         assert_eq!(v.voice_file.as_deref(), Some("声.m4a"));
         assert_eq!((v.candidates[0].seed % 10, v.candidates[0].file.as_deref()), (2, None));
@@ -815,7 +819,7 @@ mod tests {
         std::fs::write(ps.cand_dir("あ").join("10.wav"), wav(100)).unwrap();
         model("乙");
         assert_eq!(ps.view("あ").candidates[0].model.as_deref(), Some("甲"));
-        ps.fix("あ", 10).unwrap();
+        ps.fix("あ", 10, None).unwrap();
         assert_eq!(ps.view("あ").model.as_deref(), Some("甲"), "the voice brings its model");
         // With a voice there, another model is for what is made next, not for the voice.
         model("乙");
@@ -825,12 +829,12 @@ mod tests {
         let c = ps.view("あ").candidates[0].clone();
         assert_eq!(c.model.as_deref(), Some("乙"));
         assert_eq!(ps.candidate_voice("あ", c.seed).unwrap().1.as_deref(), Some("乙"));
-        ps.fix("あ", c.seed).unwrap();
+        ps.fix("あ", c.seed, None).unwrap();
         let v = ps.view("あ");
         assert_eq!((v.model.as_deref(), v.cast_model.as_deref()), (Some("乙"), Some("乙")));
         // The voice so far goes down with its own model, and comes back with it.
         assert_eq!(v.candidates[0].model.as_deref(), Some("甲"));
-        ps.fix("あ", v.candidates[0].seed).unwrap();
+        ps.fix("あ", v.candidates[0].seed, None).unwrap();
         assert_eq!(ps.view("あ").model.as_deref(), Some("甲"));
         let _ = std::fs::remove_dir_all(&d);
     }
@@ -845,9 +849,10 @@ mod tests {
         p.update("あいこ", None, None, Some("v5-Small".into()), None, None).unwrap();
         std::fs::create_dir_all(p.cand_dir("あいこ")).unwrap();
         std::fs::write(p.cand_dir("あいこ").join("7.wav"), b"RIFF").unwrap();
-        p.fix("あいこ", 7).unwrap();
+        p.fix("あいこ", 7, Some(json!({ "speed": 0.9 }))).unwrap();
         assert!(p.view("あいこ").voice_url.unwrap().starts_with("/personas/あいこ.wav?v="));
         assert!(dir.join("あいこ.wav").exists());
+        assert_eq!(p.view("あいこ").params["speed"], 0.9, "what it was tried with goes with it");
         let id = p.add_image("png", b"PNG").unwrap();
         p.set_image("あいこ", &id).unwrap();
         assert!(p.view("あいこ").image_url.unwrap().starts_with("/personas/images/"));
@@ -893,7 +898,7 @@ mod tests {
             std::fs::write(p.cand_dir("あ").join(format!("{seed}.wav")), format!("RIFF{seed}")).unwrap();
         }
         p.hold("あ", 11, true).unwrap();
-        p.fix("あ", 13).unwrap();
+        p.fix("あ", 13, None).unwrap();
         assert!(p.hold("あ", 99, true).is_err());
         assert!(p.ask_candidates("あ", None).unwrap());
         assert_eq!(p.view("あ").making, [0, 2, 3]);
