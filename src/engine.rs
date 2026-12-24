@@ -320,13 +320,17 @@ pub fn read_script(path: &Path) -> std::io::Result<String> {
 }
 
 pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<()> {
-    let tmp = path.with_extension(format!(
-        "{}.tmp",
-        path.extension().and_then(|e| e.to_str()).unwrap_or("")
-    ));
-    std::fs::write(&tmp, bytes)?;
-    std::fs::rename(&tmp, path)?;
-    Ok(())
+    use std::io::Write;
+    static N: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
+    let tmp = path.with_extension(format!("{ext}.{}.tmp", N.fetch_add(1, Ordering::Relaxed)));
+    // Made new: one lying there already may be a link in a folder someone gave, and lead to another file.
+    let _ = std::fs::remove_file(&tmp);
+    let r = std::fs::File::create_new(&tmp).and_then(|mut f| f.write_all(bytes)).and_then(|_| std::fs::rename(&tmp, path));
+    if r.is_err() {
+        let _ = std::fs::remove_file(&tmp);
+    }
+    Ok(r?)
 }
 
 impl Engine {
@@ -724,9 +728,12 @@ impl Engine {
             Ok(())
         };
         let Ok(rd) = std::fs::read_dir(self.takes_dir()) else { return Ok((0, 0, 0)) };
-        // Not a link to a folder: what is in it is not takes of this script.
+        // Not a link to a folder, nor a folder of another name (the whole may be a link): takes stand under a key.
         for d in rd.flatten().filter(|d| d.file_type().is_ok_and(|t| t.is_dir())).map(|d| d.path()) {
             let key = d.file_name().unwrap_or_default().to_string_lossy().into_owned();
+            if key.len() != 16 || !key.bytes().all(|b| b.is_ascii_hexdigit()) {
+                continue;
+            }
             let discarded = d.join("discarded");
             if discarded.exists() {
                 gone(&discarded)?;
@@ -818,7 +825,7 @@ impl Engine {
             .iter()
             .map(|s| s.clone().filter(|n| adopted.contains(&format!("{key}/{n}"))).unwrap_or_default())
             .collect();
-        std::fs::write(dir.join("slots"), kept.join("\n"))?;
+        write_atomic(&dir.join("slots"), kept.join("\n").as_bytes())?;
         if let Ok(rd) = std::fs::read_dir(&dir) {
             for f in rd.flatten() {
                 let name = f.file_name().to_string_lossy().into_owned();
@@ -838,7 +845,7 @@ impl Engine {
             .ok()
             .and_then(|s| s.trim().parse().ok())
             .unwrap_or(0);
-        std::fs::write(dir.join("round"), (round + 1).to_string())?;
+        write_atomic(&dir.join("round"), (round + 1).to_string().as_bytes())?;
         // Asking to redo a line is asking for it, in manual mode too.
         {
             let mut g = self.inner.lock().unwrap();
@@ -982,7 +989,7 @@ impl Engine {
             .map_err(|e| e.to_string())?
             .map_err(|e| format!("{e:#}"))?;
         std::fs::create_dir_all(path.parent().unwrap()).map_err(|e| e.to_string())?;
-        std::fs::write(&path, made).map_err(|e| e.to_string())?;
+        write_atomic(&path, &made).map_err(|e| e.to_string())?;
         Ok(url)
     }
 
@@ -1478,7 +1485,7 @@ impl Engine {
                     "generation_seconds": elapsed,
                     "made": chrono_now(),
                 });
-                std::fs::write(dir.join(format!("{}.json", job.seed)), serde_json::to_vec_pretty(&meta).unwrap_or_default()).map_err(io)?;
+                write_atomic(&dir.join(format!("{}.json", job.seed)), &serde_json::to_vec_pretty(&meta).unwrap_or_default()).map_err(|e| GenError::GenerationFailed(format!("{e:#}")))?;
                 write_atomic(&dir.join(format!("{}.wav", job.seed)), &wav).map_err(|e| GenError::GenerationFailed(format!("{e:#}")))?;
                 Ok(())
             })();
@@ -1692,6 +1699,9 @@ impl Engine {
         let (mix, apart) = to.map_or((true, true), |(split, _)| (!split, split));
         let st = self.state();
         let out = to.map_or_else(|| self.export_dir(), |(split, d)| self.export_into(split, d));
+        if to.is_none() && out.is_symlink() {
+            anyhow::bail!("書き出し先「{}」は、ほかの場所へのリンクです。書き出しの画面で、フォルダを選んでください", out.display());
+        }
         std::fs::create_dir_all(&out)?;
         // Line files of an earlier export would be mistaken for this one's: taken away. The folder is
         // this script's own (`export_into`), and one already there was asked about first.
@@ -2196,9 +2206,21 @@ mod model_tests {
         #[cfg(unix)]
         {
             e.refresh_health().await;
-            std::os::unix::fs::symlink(&away, e.takes_dir().join("abc")).unwrap();
+            std::os::unix::fs::symlink(&away, e.takes_dir().join("0123456789abcdef")).unwrap();
             e.cleanup(false).unwrap();
-            assert!(away.join("1.wav").exists() && e.redo("abc").is_err());
+            assert!(away.join("1.wav").exists() && e.redo("0123456789abcdef").is_err());
+            // Nor is another file written over by way of a link.
+            std::os::unix::fs::symlink(away.join("人.json"), e.takes_dir().join("x.json")).unwrap();
+            write_atomic(&e.takes_dir().join("x.json"), b"new").unwrap();
+            assert_eq!(std::fs::read_to_string(away.join("人.json")).unwrap(), "{}");
+            // A folder of takes that is itself a link: only what stands under a key is takes.
+            std::fs::remove_dir_all(e.takes_dir()).unwrap();
+            std::fs::create_dir_all(away.join("写真")).unwrap();
+            std::fs::write(away.join("写真/a.png"), "x").unwrap();
+            std::os::unix::fs::symlink(&away, e.takes_dir()).unwrap();
+            e.cleanup(false).unwrap();
+            assert!(away.join("写真/a.png").exists());
+            std::fs::remove_file(e.takes_dir()).unwrap();
         }
         for r in [format!("{out}/1.wav"), "../外/1.wav".into(), r"\\server\share\1.wav".into()] {
             std::fs::write(dir.join("personas/A.json"), json!({ "ref_wav": r }).to_string()).unwrap();

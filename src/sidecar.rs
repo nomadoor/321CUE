@@ -107,6 +107,8 @@ impl Sidecar {
             for x in [&mut s.start, &mut s.from, &mut s.len, &mut s.seconds, &mut s.fade_in, &mut s.fade_out] {
                 *x = x.clamp(0.0, DAY);
             }
+            // The page draws every lane down to the last one with a sound.
+            s.lane = s.lane.min(63);
         }
         self
     }
@@ -218,9 +220,9 @@ mod tests {
 
     #[test]
     fn times_no_timeline_has_are_brought_in() {
-        let s: Sidecar = serde_json::from_str(r#"{"version":1,"lines":[{"line":"@a 1","at":1e300,"gap":-1e300}],"sounds":[{"id":"1","file":"x","name":"x","seconds":-5,"lane":0,"start":1e300,"from":0,"len":2}]}"#).unwrap();
+        let s: Sidecar = serde_json::from_str(r#"{"version":1,"lines":[{"line":"@a 1","at":1e300,"gap":-1e300}],"sounds":[{"id":"1","file":"x","name":"x","seconds":-5,"lane":4294967295,"start":1e300,"from":0,"len":2}]}"#).unwrap();
         let s = s.sane();
-        assert_eq!((s.lines[0].at, s.lines[0].gap, s.sounds[0].start, s.sounds[0].seconds, s.sounds[0].len), (Some(86_400.0), Some(-86_400.0), 86_400.0, 0.0, 2.0));
+        assert_eq!((s.lines[0].at, s.lines[0].gap, s.sounds[0].start, s.sounds[0].seconds, s.sounds[0].len, s.sounds[0].lane), (Some(86_400.0), Some(-86_400.0), 86_400.0, 0.0, 2.0, 63));
     }
 
     #[test]

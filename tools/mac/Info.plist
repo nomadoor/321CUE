@@ -16,6 +16,6 @@
 	<key>NSHighResolutionCapable</key><true/>
 	<!-- The page is 321CUE's own, on http://127.0.0.1. -->
 	<key>NSAppTransportSecurity</key>
-	<dict><key>NSAllowsArbitraryLoadsInWebContent</key><true/></dict>
+	<dict><key>NSAllowsLocalNetworking</key><true/></dict>
 </dict>
 </plist>

@@ -1,6 +1,7 @@
 //! The scripts under one root folder. The app has no notion of a work: people group scripts
 //! in ordinary folders, and the sidebar shows those folders as a tree.
 
+use crate::engine::write_atomic;
 use anyhow::{Result, bail};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
@@ -25,7 +26,7 @@ pub fn last(root: &Path) -> Option<PathBuf> {
 /// Kept as the script opened last; nothing is said if it cannot be written.
 pub fn set_last(root: &Path, script: &Path) {
     if let Some(r) = rel(root, script) {
-        let _ = std::fs::write(root.join(LAST), r);
+        let _ = write_atomic(&root.join(LAST), r.as_bytes());
     }
 }
 
@@ -119,7 +120,7 @@ pub fn order(root: &Path) -> Order {
 pub fn set_order(root: &Path, dir: &str, names: Vec<String>) -> Result<()> {
     let mut o = order(root);
     o.insert(dir.trim_matches('/').to_string(), names);
-    std::fs::write(root.join(ORDER), serde_json::to_string_pretty(&o)?)?;
+    write_atomic(&root.join(ORDER), serde_json::to_string_pretty(&o)?.as_bytes())?;
     Ok(())
 }
 
@@ -136,7 +137,7 @@ pub fn order_renamed(root: &Path, dir: &str, from: &str, to: &str) {
                 *n = to.to_string();
             }
         }
-        let _ = std::fs::write(root.join(ORDER), serde_json::to_string_pretty(&o).unwrap_or_default());
+        let _ = write_atomic(&root.join(ORDER), serde_json::to_string_pretty(&o).unwrap_or_default().as_bytes());
     }
 }
 /// A folder renamed: the orders kept for it and for the folders in it follow.
@@ -149,7 +150,7 @@ pub fn order_moved_dir(root: &Path, from: &str, to: &str) {
             (k, v)
         })
         .collect();
-    let _ = std::fs::write(root.join(ORDER), serde_json::to_string_pretty(&n).unwrap_or_default());
+    let _ = write_atomic(&root.join(ORDER), serde_json::to_string_pretty(&n).unwrap_or_default().as_bytes());
 }
 
 /// `path` relative to `root` with `/`, if it is inside.

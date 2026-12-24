@@ -1404,7 +1404,8 @@ async fn put_video(State(h): State<App>, Query(q): Query<VideoQuery>, body: axum
     let tmp = path.with_file_name(format!("{name}.part"));
     let run = async {
         tokio::fs::create_dir_all(path.parent().unwrap()).await?;
-        let mut f = tokio::fs::File::create(&tmp).await?;
+        let _ = tokio::fs::remove_file(&tmp).await;
+        let mut f = tokio::fs::File::create_new(&tmp).await?;
         let mut st = body.into_data_stream();
         while let Some(chunk) = st.next().await {
             f.write_all(&chunk.map_err(std::io::Error::other)?).await?;
