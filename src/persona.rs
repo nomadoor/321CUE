@@ -264,11 +264,13 @@ impl Personas {
         self.busy.lock().unwrap().values().any(|n| !n.is_empty())
     }
 
-    fn file(&self, name: &str) -> PathBuf {
-        self.dir.join(format!("{name}.json"))
+    /// A name comes from a script too, where anything can stand after the @: one that would lead out of
+    /// this folder is nobody's.
+    pub fn file(&self, name: &str) -> PathBuf {
+        self.dir.join(format!("{}.json", if plain_file(name) { name } else { "?" }))
     }
     fn cand_dir(&self, name: &str) -> PathBuf {
-        self.dir.join(format!("{name}.candidates"))
+        self.dir.join(format!("{}.candidates", if plain_file(name) { name } else { "?" }))
     }
 
     pub fn names(&self) -> Vec<String> {

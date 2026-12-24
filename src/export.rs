@@ -37,7 +37,7 @@ pub fn read_wav(bytes: &[u8]) -> Result<(Format, &[u8])> {
                 bits: u16at(14),
             });
         } else if id == b"data" {
-            let Some(f) = fmt else { bail!("WAV ファイルに形式の情報がありません") };
+            let Some(f) = fmt.filter(|f| f.rate > 0 && f.block() > 0) else { bail!("WAV ファイルに形式の情報がありません") };
             let end = (body + size).min(bytes.len());
             return Ok((f, &bytes[body..end]));
         }
@@ -161,6 +161,10 @@ pub fn mix(parts: &[Part]) -> Result<(Vec<u8>, f32)> {
         let total = chans[0].len() as f64 / rate as f64;
         let from = p.from.clamp(0.0, total);
         let len = p.len.unwrap_or(total - from).min(total - from).max(0.0);
+        // The whole is held in memory: three hours are 4 GB.
+        if p.start + len > 3.0 * 3600.0 {
+            bail!("1つの音声にまとめられるのは、3時間までです");
+        }
         let a = (p.start.max(0.0) * RATE).round() as usize;
         let n = (len * RATE).round() as usize;
         if l.len() < a + n {
@@ -432,6 +436,15 @@ mod tests {
         let b = wav_bytes(&vec![2u8; 12_000 * 2], 24_000); // 0.5 s
         let j = join(&[a, b], 300).unwrap();
         assert!((wav_seconds(&j).unwrap() - 1.8).abs() < 1e-9);
+    }
+
+    #[test]
+    fn a_broken_sound_is_refused_and_no_mix_is_endless() {
+        let part = |wav, start| Part { wav, start, from: 0.0, len: None, gain: 1.0, fade_in: 0.0, fade_out: 0.0 };
+        let wav = |rate, channels, n: usize| write_wav(Format { tag: 1, channels, rate, bits: 16 }, &vec![0; n]);
+        assert!(mix(&[part(wav(0, 1, 0), 0.0)]).is_err() && mix(&[part(wav(0, 1, 100), 0.0)]).is_err() && mix(&[part(wav(24_000, 0, 100), 0.0)]).is_err());
+        assert_eq!(wav_seconds(&wav(0, 1, 100)), None);
+        assert!(mix(&[part(wav(24_000, 1, 100), 1e300)]).is_err());
     }
 
     #[test]

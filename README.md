@@ -224,7 +224,7 @@ Windows でもそのまま動く。設定・ペルソナ・エンジンは `%LOC
 
 ```bash
 rustup target add x86_64-pc-windows-gnu
-cargo zigbuild --release --target x86_64-pc-windows-gnu
+cargo zigbuild --release --locked --target x86_64-pc-windows-gnu
 ```
 
 できた `321cue.exe` をスタートメニューに足す（管理者の権限は要らない）。

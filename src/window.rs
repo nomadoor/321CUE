@@ -50,7 +50,7 @@ mod view {
         platform::run_return::EventLoopExtRunReturn,
         window::{Theme, Window as Frame, WindowBuilder},
     };
-    use wry::{WebContext, WebView, WebViewBuilder};
+    use wry::{NewWindowResponse, WebContext, WebView, WebViewBuilder};
 
     #[derive(Clone)]
     pub struct Handle(Arc<Mutex<EventLoopProxy<Ask>>>);
@@ -82,6 +82,12 @@ mod view {
         if dark { Theme::Dark } else { Theme::Light }
     }
 
+    fn outside(to: &str) {
+        if ["http://", "https://"].iter().any(|s| to.starts_with(s)) {
+            let _ = crate::desktop::browse(to);
+        }
+    }
+
     fn open(el: &EventLoopWindowTarget<Ask>, web: &mut WebContext, h: &Handle, page: &str, quit: Arc<Notify>) -> anyhow::Result<Shown> {
         let data = crate::data_dir();
         let b = WindowBuilder::new()
@@ -96,13 +102,8 @@ mod view {
             .with_ipc_handler(move |r| i.ask(if r.body() == "stay" { Ask::Stay } else { Ask::Dark(r.body() == "dark") }))
             // Only the app itself is shown here; any other address opens in the browser. Not a file
             // dropped on the window, nor another program's kind of address: those would be run.
-            .with_navigation_handler(move |to| {
-                let own = to.starts_with(&here);
-                if !own && ["http://", "https://"].iter().any(|s| to.starts_with(s)) {
-                    let _ = crate::desktop::browse(&to);
-                }
-                own
-            })
+            .with_navigation_handler(move |to| to.starts_with(&here) || { outside(&to); false })
+            .with_new_window_req_handler(|to, _| { outside(&to); NewWindowResponse::Deny })
             .with_url(page)
             .build(&frame)?;
         #[cfg(target_os = "macos")]
@@ -423,6 +424,10 @@ mod view {
                 if std::fs::read(&p).ok().as_deref() != Some(DLL) {
                     let _ = std::fs::create_dir_all(crate::data_dir());
                     let _ = std::fs::write(&p, DLL);
+                    // Not another one, left there because it could not be written over.
+                    if std::fs::read(&p).ok().as_deref() != Some(DLL) {
+                        return 0;
+                    }
                 }
                 let w: Vec<u16> = p.as_os_str().encode_wide().chain([0]).collect();
                 unsafe { LoadLibraryW(w.as_ptr()) as usize }
