@@ -454,6 +454,8 @@ WORDS.en = {
 SERVER.en = {
 "アップデートを確認できませんでした": "Could not check for updates",
 "ダウンロードできませんでした（{0}）": "Could not download it ({0})",
+"新しいバージョンがありません": "there is no newer version",
+"このセリフが見つかりません": "The line was not found",
 "321CUE を入れ替えられませんでした（{0}）": "Could not replace 321CUE ({0})",
 "321CUE を「アプリケーション」に入れて開き直してから、アップデートしてください": "Move 321CUE to the Applications folder and reopen it, then update",
 "話す速さ": "Speaking speed",
@@ -1953,7 +1955,7 @@ let searchTimer = null;
 $("search").addEventListener("input", () => { clearTimeout(searchTimer); searchTimer = setTimeout(runSearch, 180); });
 $("search").addEventListener("keydown", e => {
   if (e.key === "Escape") { $("search").value = ""; runSearch(); $("search").blur(); }
-  if (e.key === "Enter") { const first = $("results").querySelector(".item"); if (first) first.click(); }
+  if (e.key === "Enter" && !e.isComposing) { const first = $("results").querySelector(".item"); if (first) first.click(); }
 });
 async function runSearch() {
   const q = $("search").value.trim();
@@ -2887,9 +2889,10 @@ function speedOf(row, i = rows.indexOf(row)) {
 function speedRow(row) {
   const h = state && state.health, d = h && [h, ...Object.values(h.by_model || {})].flatMap(m => m.params || []).find(d => d.key === "speed");
   if (!d) return null;   // no model at hand takes one
-  const p = persona(parseRaw(readRow(row)).speaker), usual = (p && p.speed) || 1;
+  const p = persona(parseRaw(readRow(row)).speaker), usual = Math.min(d.max, Math.max(d.min, (p && p.speed) || 1));   // 0.1.0 let it go further
   // As far as the persona's own speed leaves room for, on the same steps.
-  const min = Math.ceil(d.min / usual / d.step - 1e-6) * d.step, max = Math.floor(d.max / usual / d.step + 1e-6) * d.step;
+  // Rounded: a hair past a step (0.6000000000000001) and the last step, 1, would be out of reach.
+  const at = n => Math.round(n * d.step * 100) / 100, min = at(Math.ceil(d.min / usual / d.step - 1e-6)), max = at(Math.floor(d.max / usual / d.step + 1e-6));
   const r = el("div", "pk-set"), s = el("input", "range"), v = el("span");
   Object.assign(s, { type: "range", min, max, step: d.step, value: speedOf(row) });
   s.setAttribute("aria-label", told(d.label));
@@ -2904,7 +2907,7 @@ function speedRow(row) {
     if (x === sent) return;
     sent = x;
     show();
-    tlEdit(number => api("POST", "/api/linespeed", { dialogues: of.map(number), speed: x }));
+    tlEdit(number => api("POST", "/api/linespeed", { dialogues: of.map(number).filter(n => n !== null), speed: x }));
   };
   s.oninput = show;
   // A press where it stands is no change to the browser, but makes lines of several speeds one.
@@ -4097,10 +4100,20 @@ function historyKey(e, row) {
   // Text mode: the line is typed as it is, and the browser's own undo goes back a key at a time.
   // Rich: the line is drawn again at each key, so the browser has nothing to go back to; what was
   // typed is kept as a step of the script's history and that is undone.
-  // Once all that was typed is taken back so (not by hand), the next step back is the script's.
+  // Once all that was typed is taken back so (not by hand), the next step back is the script's; so is
+  // what was written into the line here (a mark's other half, a word chosen), which the browser cannot take back.
   const forth = k === "y" || e.shiftKey;
-  if (row && row.dirty && (forth || !row.undone || !undoStack.length || readRow(row) !== row.raw)) return false;
+  if (row && row.dirty && forth) return false;
   e.preventDefault();
+  if (row && row.dirty) {
+    const was = readRow(row);
+    if (!row.undone || was !== row.raw) {
+      document.execCommand("undo");
+      if (readRow(row) !== was) return true;
+    }
+    // Nothing before it either: the line is left as it is, for the browser to redo.
+    if (!undoStack.length && state.text.split("\n")[rows.indexOf(row)] === was) return true;
+  }
   if (forth) redo(); else undo();
   return true;
 }
@@ -5724,7 +5737,7 @@ function levelSeat(lines, sounds, gains) {
   $("tl-vol").classList.toggle("idle", none);
   const live = v => [...lines.map(x => x.key), ...sounds.map(s => `s${s.id}`)].forEach((k, n) => { const c = clipEls.get(k); if (c) c.firstChild.style.transform = `scaleY(${Math.min(4, dbf(v) / dbf(gains[n]))})`; });
   const commit = v => tlEdit(async number => {
-    for (const row of of) await api("POST", "/api/linegain", { dialogue: number(row), gain: v || null });
+    await sendAll(of.map(row => ["POST", "/api/linegain", { row, gain: v || null }]), number);
     for (const s of sounds) await api("PATCH", `/api/sounds/${s.id}`, { gain: v });
   });
   const f = numField({ k: "vol", value: g0, min: LV_MIN, max: LV_MAX, step: 0.1, dec: 1, unit: "dB", off: none }, live, commit);
@@ -7541,7 +7554,7 @@ async function paintSettings() {
     // or chosen by its folder button.
     if (!$("set-paths").contains(document.activeElement)) $("set-paths").replaceChildren(...[[T`台本`, "root", cfg.root], [T`ペルソナ`, "personas", cfg.personas]].map(([name, which, path]) => {
       const [field, inp] = folderField(path);
-      inp.onkeydown = e => { if (e.key === "Enter") inp.blur(); if (e.key === "Escape") { inp.value = path; inp.blur(); } };
+      inp.onkeydown = e => { if (e.isComposing) return; if (e.key === "Enter") inp.blur(); if (e.key === "Escape") { inp.value = path; inp.blur(); } };
       inp.onchange = async () => {
         $("set-paths-msg").textContent = "";
         const r = await send("PATCH", "/api/settings", { [which]: inp.value, untitled: T`無題` });
@@ -7571,7 +7584,7 @@ async function setBackend(body) {
 }
 $("set-url-save").onclick = () => setBackend({ kind: "irodori", url: $("set-url").value.trim() });
 $("set-url-off").onclick = () => setBackend({ kind: "speech" });
-$("set-url").addEventListener("keydown", e => { if (e.key === "Enter") $("set-url-save").click(); });
+$("set-url").addEventListener("keydown", e => { if (e.key === "Enter" && !e.isComposing) $("set-url-save").click(); });
 onChoice($("set-theme"), "theme", setTheme);
 onChoice($("set-lang"), "lang", async l => {
   if (l === LANG) return;
@@ -8326,16 +8339,12 @@ function acPick(k) {
     if (ctx.head || ctx.want === "sound") { const nx = after[shut ? 1 : 0]; if (nx && SPACE(nx)) end += 1; put += nx === "　" ? "　" : " "; }
   }
   if (ctx.t) {
-    const body = ctx.t.textContent;
-    ctx.t.textContent = body.slice(0, ctx.from) + put + body.slice(end);
-    placeCaret(ctx.t, ctx.from + put.length);
-    ctx.row.dirty = true;
-    fitHead(ctx.row);
-    idleCommit(ctx.row);
-    paintThreads();
-    return;
-  }
-  plain.setSelectionRange(ctx.from, end);
+    const at = n => { placeCaret(ctx.t, n); return getSelection().getRangeAt(0).cloneRange(); };
+    const to = at(end), r = at(ctx.from);
+    r.setEnd(to.endContainer, to.endOffset);
+    getSelection().removeAllRanges();
+    getSelection().addRange(r);
+  } else plain.setSelectionRange(ctx.from, end);
   // Through the text's own typing, so its own undo (Ctrl+Z) takes it back.
   document.execCommand("insertText", false, put);
   acShut = null;
