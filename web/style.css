@@ -838,6 +838,7 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
 .p-set { display: flex; align-items: center; gap: 12px; margin: 24px 0 12px; font-size: 12px; color: var(--sub); }
 #p-sets { font-size: 13px; }
 #p-lines .say { height: 56px; }
+#p-lines { scroll-margin: 16px; }
 #p-lines .say:hover { background: var(--side); }
 #p-lines .say.on { background: var(--seg); }
 #p-lines .tt { flex: 1; min-width: 0; }
@@ -902,7 +903,6 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
 .cands .cand[data-model] .say-file { bottom: 20px; }
 .cands .cand[data-model] .wave { margin-bottom: 14px; }
 .cands .cand[data-model]::after { content: attr(data-model); position: absolute; left: 50px; right: 36px; bottom: 7px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; opacity: .6; pointer-events: none; }
-#p-take { scroll-margin: 16px; }
 .p-foot { display: flex; align-items: center; justify-content: flex-end; gap: 16px; margin-top: 16px; }
 #p-reach { color: var(--sub); text-align: right; }
 #p-take { max-width: 60%; }

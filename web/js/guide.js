@@ -55,7 +55,10 @@ const firstLoad = () => (state.health.loaded ? "" : "最初の1回だけ、約2G
 // A new persona is made, given a voice, and told where that is changed. What only the reader can
 // decide (hand) has no 次へ.
 const makes = { at: () => $("p-how").parentElement, till: () => ($("p-error").textContent ? $("p-error") : $("p-how")).parentElement };
-const picks = { hand: true, till: () => $("p-take") };
+// The voices and the lines they speak are seen together: the box stands in the empty column beside
+// them, or, where there is none, over the reader's own line, which is not needed yet.
+const besideLines = () => $("p-hear").getBoundingClientRect().left - $("view-person").getBoundingClientRect().left > 330;
+const picks = { hand: true, till: () => $("p-lines"), near: () => $(besideLines() ? "p-hear" : "p-own"), side: () => (besideLines() ? "left" : "over") };
 const VOICE_GUIDE = [
   { at: () => $("tiles").querySelector(".add"), pass: () => location.hash.startsWith("#/person/"),
     say: () => "ペルソナは、セリフを話す人です。1人作ってみましょう。「新しいペルソナ」を押してください。",
@@ -70,7 +73,7 @@ const VOICE_GUIDE = [
     say: () => ($("p-by-audio").inert ? "性別や年齢、声の高さや響きを書いて、「声を作る」を押してください。たとえば「二十代の女性の声。やや高めで、明るく澄んだ声質。」のように書きます。" : "録音を入れてください。その人の声で、どんなセリフも話せるようになります。自分の声か、使う許可のある声を使ってください。") + firstLoad(),
     done: hasVoices },
   { ...picks, at: () => hasVoices() && $("p-cands"), prep: true,
-    say: () => { const n = $("p-cands").querySelectorAll(".say").length; return !n ? "声を作っています。" : n > 1 || person.generating ? "声ができました。どの声も、下のセリフを続けて話します。聴きくらべて、気に入った声を押してください。" : "声ができました。押すと、下のセリフを続けて話します。"; },
+    say: () => { const n = $("p-cands").querySelectorAll(".say").length, told = "「候補が話すセリフ」を上から順に話します。"; return !n ? `声を作っています。できた声は、${told}` : n > 1 || person.generating ? `声ができました。どの声も、${told}聴きくらべて、気に入った声を押してください。` : `声ができました。押すと、${told}`; },
     done: chosenVoice },
   { ...picks, at: () => chosenVoice() && $("p-cands"),
     say: () => `この声でよければ、「${person.name}の声にする」を押してください。`,
@@ -164,7 +167,7 @@ function followGuide(t) {
   const row = steps === GUIDE ? guideRow.el : null;
   document.querySelectorAll(".row.guided").forEach(e => { if (e !== row) e.classList.remove("guided"); });
   if (row) row.classList.add("guided");
-  const { at, till, side, align } = steps[guideAt], box = $("guide"), spot = $("guide-spot"), on = at();
+  const { at, till, near, side, align } = steps[guideAt], box = $("guide"), spot = $("guide-spot"), on = at();
   let r = on && on.offsetParent ? on.getBoundingClientRect() : null;
   if (r && till) { const q = till().getBoundingClientRect(); r = { left: r.left, top: r.top, right: Math.max(r.right, q.right), bottom: q.bottom }; }
   // While the script is read aloud, all of it is there to be followed.
@@ -175,7 +178,7 @@ function followGuide(t) {
   Object.assign(spot.style, { left: `${c.left - pad}px`, top: `${c.top - pad}px`, width: `${c.right - c.left + pad * 2}px`, height: `${c.bottom - c.top + pad * 2}px` });
   if ($("g-prep")) paintPrep($("g-prep"), state.health);
   const to = typeof side === "function" ? side() : side, stand = `${guideAt} ${to}`;
-  place(box, c, { side: to, align, gap: 14 });
+  place(box, near ? near().getBoundingClientRect() : c, { side: to, align, gap: near ? 20 : 14 });
   if (box.dataset.stand !== stand) { if (r) for (const e of [till && till(), on]) if (e) e.scrollIntoView({ block: "nearest" }); box.dataset.stand = stand; box.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: "ease-out" }); }
 }
 function hideGuide() {

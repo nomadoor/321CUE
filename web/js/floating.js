@@ -6,6 +6,8 @@ function place(box, r, { side = "below", align = "left", gap = 4 } = {}) {
   const fit = (v, size, page) => Math.max(edge, Math.min(page - size - edge, v));
   let left, top;
   if (side === "right") { left = r.right + gap; top = r.top - 4; }
+  else if (side === "left") { left = r.left - w - gap; top = r.top - 4; }
+  else if (side === "over") { left = r.left; top = r.top; }
   else {
     left = align === "right" ? r.right - w : align === "center" ? (r.left + r.right - w) / 2 : r.left;
     const above = r.top - h - gap, below = r.bottom + gap;
