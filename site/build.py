@@ -23,6 +23,7 @@ def put(old, new):
     assert html.count(old) == 1, old
     html = html.replace(old, new)
 put('<link rel="stylesheet" href="/style.css">', '<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="embed.css">')
+put('<script src="/theme.js"></script>', '<script>document.documentElement.dataset.theme = "dark";</script>')
 put('<script src="/app.js"></script>', "".join(f'<script src="{s}.js"></script>' for s in ("voices", "data", "fake", "app", "demo")))
 (app / "index.html").write_text(html)
 

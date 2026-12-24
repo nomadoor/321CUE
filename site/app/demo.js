@@ -169,7 +169,7 @@
       await press($("tl-play"));
       await until(() => scene && scene.at, 8000);
       // Stopped in the quiet at the end of the second, before a sound of the third.
-      const end = scene.items[1].end;
+      const end = scene.parts[1].end;
       await glide(spot($("tl-stop")));
       await until(() => !scene || sceneTime() > end - .35, 15000);
       await press($("tl-stop"));
@@ -246,7 +246,7 @@
   }, true);
   // What sounds now, for the page's dots: [{url, t}] in seconds.
   function sounding() {
-    if (scene && scene.at) { const t = sceneTime(); return scene.items.filter(i => i.start <= t && t < i.end).map(i => ({ url: i.url, t: t - i.start })); }
+    if (scene && scene.at) { const t = sceneTime(); return scene.parts.filter(i => i.start <= t && t < i.end).map(i => ({ url: i.url, t: t - i.start })); }
     return current && !audio.paused ? [{ url: current.url, t: audio.currentTime }] : [];
   }
   // How loud, from the page around: the app's own level, not kept.

@@ -14,11 +14,11 @@ if (!location.hash) location.hash = "#/";
     timeline: SCENE + "@ニナ ていうか、起こしてよ。\n",
   }[FIG];
   const NAME = "通話中";
-  const NONE = "このページの見本には、この声がない。アプリでは、どのセリフも声になる";
+  const NONE = "このページの見本には、この声がありません。アプリでは、どのセリフも声になります";
   // A space between the marks and the words changes nothing in the voice.
   const bare = raw => raw.replace(/[\s　]+/g, "");
   const BY = Object.fromEntries(Object.entries(VOICES).map(([k, v]) => [bare(k), v]));
-  const why = raw => /\(あくび\)/.test(raw) ? "あくびのあとに「ふわあ……」と字でも書くと、声になる" : NONE;
+  const why = raw => /\(あくび\)/.test(raw) ? "あくびのあとに「ふわあ……」と文字でも書くと、声になります" : NONE;
   const voicesOf = raw => BY[bare(raw)] || null;
   const COLOR = { ニナ: 0, イチ: 1 };
   const people = [["ニナ", "young-woman"], ["イチ", "young-man"]].map(([name, f]) =>
@@ -71,7 +71,7 @@ if (!location.hash) location.hash = "#/";
     };
   }
   const line = i => tl.lines[i] ||= {};
-  const NOT_HERE = "このページの見本では使えない";
+  const NOT_HERE = "このページの見本では使えません";
   const answers = {
     "GET /api/state": state,
     "GET /api/scripts": () => ({ root: "C:/台本", current: `${NAME}.txt`, scripts: [`${NAME}.txt`, "雨宿り.txt", "ラジオ/第1回.txt", "ラジオ/第2回.txt"], changed: {}, dirs: ["ラジオ"], order: {}, recent: [] }),

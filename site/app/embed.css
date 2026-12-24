@@ -14,16 +14,17 @@
 /* On a phone: the columns closer together, the face without the name. The app itself is for a wide window. */
 @media (max-width: 560px) {
   header.bar .views, #gen, .tools, .status, #export, .row .handle, .row .who .nm span:first-child:not(.av), .row.heading .kind,
-  .tl-names :is(button, [role="switch"]), .tl-sep, .tl-zoom, .tl-vol, #tl-in, #tl-out, #tl-inout-x, #tl-pin, #tl-trash, #tl-loop, #tl-master, #tl-note { display: none !important; }
+  .tl-names :is(button, [role="switch"]), .tl-group, .tl-zoom, .tl-vol, #tl-in, #tl-out, #tl-inout-x, #tl-pin, #tl-trash, #tl-loop, #tl-master, #tl-note { display: none !important; }
   #view-script { padding-left: 12px !important; padding-right: 12px !important; }
   [data-fig="write"] #timeline { display: none !important; }
+  [data-fig="timeline"] #view-script { padding: 0 !important; }
   .bar, #timeline { margin-left: 0; }
   #editor { padding-right: 4px; }
   #scrollbar { margin-left: 4px; }
-  .row { grid-template-columns: 0 0 24px 0 minmax(0, 1fr) 100px; }
+  .row { grid-template-columns: 0 24px 0 minmax(0, 1fr) 100px; }
   .row .who { padding-left: 0; }
   .row .lineact { display: none; }
-  [data-fig="acting"] .row .lineact { display: block; grid-column: 5; align-self: start; justify-self: start; position: relative; z-index: 1; margin-left: 6px; padding-top: 6px; }
+  [data-fig="acting"] .row .lineact { display: block; grid-column: 4; align-self: start; justify-self: start; position: relative; z-index: 1; margin-left: 6px; padding-top: 6px; }
   [data-fig="acting"] .row.dialogue .text { padding-top: 26px !important; }
   #ac.wide { grid-template-columns: repeat(2, 128px); }
   .row .side { padding-left: 4px; }
@@ -32,5 +33,6 @@
   .takes .cell { width: 24px; }
   .row::after { display: none !important; }
   #timeline { padding-inline: 12px; }
-  .tl-names { width: 60px; }
+  .tl-names { width: 46px; }
+  .tl-keys { width: auto; }
 }

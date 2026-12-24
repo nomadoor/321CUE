@@ -42,15 +42,19 @@ section { margin-top: 112px; }
 header + section { margin-top: 80px; }
 h2 { margin: 0 0 8px; font-size: 19px; line-height: 1.6; font-weight: 700; color: var(--head); }
 
-.get { display: flex; justify-content: center; gap: 10px; margin-top: 24px; }
-.btn { display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 16px; border-radius: 8px; background: var(--fill); color: var(--head); font-size: 14px; font-weight: 700; text-decoration: none; transition: background .15s; }
+.get { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 24px; }
+.btn { white-space: nowrap; display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 16px; border-radius: 8px; background: var(--fill); color: var(--head); font-size: 14px; font-weight: 700; text-decoration: none; transition: background .15s; }
 .btn svg { width: 16px; height: 16px; fill: currentColor; }
 .btn svg.line { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .end { text-align: center; }
-.btn:not([aria-disabled]):hover { background: #2a2a2a; }
-.btn.main, .btn.main:not([aria-disabled]):hover { background: var(--head); color: #111; }
-.btn small { font-size: 11px; font-weight: 500; }
-.btn[aria-disabled] { background: #3a3a3a; color: #b5b5b5; cursor: default; }
+.btn:hover { background: #2a2a2a; color: var(--head); }
+.btn.main, .btn.main:hover { background: var(--head); color: #111; }
+.how { display: grid; grid-template-columns: 1fr 1fr; gap: 36px; margin: 40px 0 20px; text-align: left; font-size: 14px; }
+.how h3 { margin: 0 0 6px; font-size: 14px; color: var(--head); }
+.how ol { margin: 0; padding-left: 1.4em; }
+.how li { margin-bottom: 6px; }
+code { font: inherit; color: var(--head); }
+.text .fine { font-size: 13px; color: var(--mute); }
 
 figure { margin: 28px 0 0; }
 .frame { position: relative; border-radius: 12px; overflow: hidden; background: #181818; box-shadow: 0 24px 70px #0008; }
@@ -71,6 +75,7 @@ figcaption { display: flex; align-items: center; gap: 16px; min-height: 44px; pa
 .again svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 
 @media (max-width: 600px) {
+  .how { grid-template-columns: 1fr; gap: 24px; }
   #sound { right: 8px; top: 8px; border-radius: 18px; background: #0a0a0acc; }
   #sound input { display: none; }
   main { padding: 0 18px 96px; }
