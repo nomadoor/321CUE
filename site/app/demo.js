@@ -157,26 +157,26 @@
       await rest(400);
     },
     async filler({ rest, until, press, type, hear, cells, glide, spot }) {
-      const t = rows[0].el.querySelector(".text");
-      say(L("フィラーを入れる前の声", "Before the filler: “Sorry, I was asleep.”"));
-      await hear(cells(0)[0]);
-      say(L("（ を打って、「あくび」を選ぶ", "Type ( and choose “yawning”"));
-      await press(t, .1);
-      placeCaret(t, 0);
+      say(L("セリフを書く", "Write a line: “Oh, all right.”"));
+      await press(rows[0].el.querySelector(".text"), .1);
       await rest(300);
+      await type("しょうがないなあ。");
+      await rest(400);
+      say(L("（ を打って、「くすくす」を選ぶ", "Type ( and choose “soft breathy giggle”"));
       await type("(");
-      const yawn = () => [...document.querySelectorAll(".ac-item")].find(b => b.textContent === named("あくび"));
-      await until(yawn);
-      await rest(600);
-      await press(yawn(), .3);
-      await rest(300);
-      await type("ふわあ……");
-      await rest(300);
-      say(L("あくびをしてから、話しだす", "Now there is a yawn before the words"));
+      const giggle = () => [...document.querySelectorAll(".ac-item")].find(b => b.textContent === named("くすくす"));
+      await until(giggle);
+      await rest(900);
+      await press(giggle(), .3);
+      await rest(400);
+      say(L("続きを書く", "Write the rest: “Just this once.”"));
+      await type("今回だけだよ。");
+      await rest(400);
       document.activeElement.blur();
       await glide(spot(rows[0].el.querySelector(".side"), .3, 1.6));
-      await until(() => cells(0).length === 4 && cells(0)[0].dataset.url.includes(CUE.voicesOf(rows[0].raw)[0].f));
-      await hear(cells(0)[2]);
+      await until(() => cells(0).length === 1);
+      say(L("書いた場所で、くすくす笑う", "She giggles right where it is written"));
+      await hear(cells(0)[0]);
       await rest(400);
     },
     async text({ rest, until, press, glide, type, hear, cells }) {

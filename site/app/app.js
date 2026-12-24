@@ -4053,10 +4053,11 @@ function historyKey(e, row) {
   // Text mode: the line is typed as it is, and the browser's own undo goes back a key at a time.
   // Rich: the line is drawn again at each key, so the browser has nothing to go back to; what was
   // typed is kept as a step of the script's history and that is undone.
-  if (row && row.dirty) return false;
+  // Once all that was typed is taken back, the next step back is the script's.
+  const forth = k === "y" || e.shiftKey;
+  if (row && row.dirty && (forth || readRow(row) !== row.raw)) return false;
   e.preventDefault();
-  if (row && row.dirty) commitRow(row);
-  if (k === "y" || e.shiftKey) redo(); else undo();
+  if (forth) redo(); else undo();
   return true;
 }
 document.addEventListener("keydown", e => {
@@ -7218,6 +7219,8 @@ async function renamePerson() {
   const left = r.left.length ? T`。${r.left.map(f => T`「${stemOf(f)}」`).join(LANG === "ja" ? "" : ", ")}は読み込めず、変更していません` : "";
   flash(T`「${old}」を「${name}」に変更しました${r.lines ? T`（台本${r.scripts}本の${r.lines}行も変更）` : ""}${left}`, left ? 8000 : undefined);
   location.hash = personPage(name);
+  // The steps of the open script have the old name, which is nobody's now.
+  if (r.lines) { await refresh(false).catch(console.error); undoStack.length = redoStack.length = 0; }
 }
 $("p-name").addEventListener("keydown", e => { if (!e.isComposing && e.key === "Enter") { e.preventDefault(); $("p-name").blur(); } if (e.key === "Escape") { $("p-name").textContent = person.name; $("p-name").blur(); } });
 $("p-name").addEventListener("blur", renamePerson);
@@ -8070,7 +8073,7 @@ function paintPlainSideSoon() {
   plainSideFrame = requestAnimationFrame(() => { plainSideFrame = 0; paintPlainSide(); });
 }
 function paintPlainSide() {
-  if (view !== "text" || !state) { plainSide.textContent = ""; plainSide.madeFrom = null; return; }
+  if (view !== "text" || !state || $("view-script").hidden) { plainSide.textContent = ""; plainSide.madeFrom = null; return; }
   const lines = plain.value.split("\n");
   const top0 = plainBack.offsetTop;
   // Drawn again only for what changed: a press on a take is not lost to a drawing in between.
