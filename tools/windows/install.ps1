@@ -6,7 +6,8 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 New-Item -ItemType Directory -Force $To | Out-Null
-Copy-Item -LiteralPath $Exe "$To\321cue.exe"
+try { Copy-Item -LiteralPath $Exe "$To\321cue.exe" }
+catch { Write-Host "321CUE を入れられません。321CUE を開いていたら、閉じてからもう一度試してください。`n$_"; exit 1 }
 Copy-Item -LiteralPath "$PSScriptRoot\321cue.ico" "$To\321cue.ico"
 $s = (New-Object -ComObject WScript.Shell).CreateShortcut("$Menu\321CUE.lnk")
 $s.TargetPath = "$To\321cue.exe"

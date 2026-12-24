@@ -277,10 +277,12 @@ async fn run(args: Args, window: Option<window::Handle>) -> anyhow::Result<()> {
     // Given on the command line, used this time only; else the settings page's choice.
     let personas = args.personas.clone().or_else(|| saved_dir(&data, "personas")).unwrap_or_else(|| data.join("personas"));
     own_folder(&personas)?;
+    let mut folder = args.root.clone().or_else(|| saved_dir(&data, "root")).map(std::path::absolute).transpose()?;
     let script = match &args.script {
         Some(s) => std::path::absolute(s)?,
         None => {
-            let r = std::path::absolute(args.root.clone().or_else(|| saved_dir(&data, "root")).unwrap_or_else(|| if alone { home().join("321CUE") } else { ".".into() }))?;
+            // Kept as the folder below too: the script opened last may be in a folder of it.
+            let r = folder.get_or_insert(std::path::absolute(if alone { home().join("321CUE") } else { ".".into() })?).clone();
             own_folder(&r)?;
             // Nothing written and nothing set yet: the very first start opens on the sample, with the
             // guide. No voice is made until it is asked for, as that begins a download of 2 GB.
@@ -292,10 +294,9 @@ async fn run(args: Args, window: Option<window::Handle>) -> anyhow::Result<()> {
             script_in(&r)
         }
     };
-    let here = script.parent().map(PathBuf::from).unwrap_or_else(|| ".".into());
-    let root = match args.root.clone().or_else(|| saved_dir(&data, "root")).as_ref().map(std::path::absolute).transpose()? {
+    let root = match folder {
         Some(r) if script.starts_with(&r) => r,
-        _ => here,
+        _ => script.parent().map(PathBuf::from).unwrap_or_else(|| ".".into()),
     };
     let acting = acting::Acting::new(embed::Embeddings::start(data.clone(), !args.no_embed));
     acting.prepare(data.join("models").join("acting-words.bin"));

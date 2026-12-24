@@ -78,7 +78,7 @@ echo "== writing"
 open "$app"; until_is 30 answers yes; sleep 4; shot 5-again
 ok "it stands where it stood" "$(osascript -e 'tell application "System Events" to tell process "321cue" to get {position, size} of window 1' 2>&1)" "10, 40, 980, 640"
 if [ -n "${LINE:-}" ]; then
-  "$hand" click 120 253; sleep 2; "$hand" click $LINE; sleep 1; shot 5-line
+  "$hand" click 120 264; sleep 2; "$hand" click $LINE; sleep 1; shot 5-line
   key 'keystroke "abc"'; key 'keystroke "a" using command down'; key 'keystroke "c" using command down'
   echo "copied: $(pbpaste)"; case "$(pbpaste)" in *abc*) ok copy yes yes;; *) ok copy no yes;; esac
   key 'key code 124'; key 'keystroke "v" using command down' 1; shot 6-pasted
@@ -122,7 +122,7 @@ for _ in $(seq 300); do
 done
 shot 4-made
 # The first clip of the timeline taken 50px to the right: 2 seconds, kept beside the script.
-"$hand" click 120 253; sleep 2; "$hand" drag 480 494 50; sleep 2; shot 4-moved
+"$hand" click 120 264; sleep 2; "$hand" drag 480 494 50; sleep 2; shot 4-moved
 gaps=$(python3 -c 'import glob,json,os; print(*[l["gap"] for f in glob.glob(os.path.expanduser("~/321CUE/*.json")) for l in json.load(open(f))["lines"] if l.get("gap")])')
 case "$gaps" in 1.[789]*|2.[012]*) ok "a clip is moved" yes yes;; *) ok "a clip is moved" "$gaps" "about 2.0";; esac
 tail -3 ~/.local/share/321cue/speech.log
