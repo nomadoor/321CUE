@@ -36,10 +36,11 @@ main { position: relative; max-width: 1080px; margin: 0 auto; padding: 0 24px 14
 .text { max-width: 640px; margin-inline: auto; }
 .text p { margin: 0 0 14px; text-wrap: pretty; word-break: auto-phrase; }
 .text p:not(.ver) a { font-weight: 700; color: var(--head); }
-header { padding: 72px 0 0; }
+header { padding: 72px 0 0; text-align: center; }
+header.text p { text-wrap: balance; }
 h1, h2, .lead { text-wrap: balance; word-break: auto-phrase; }
 h1 { margin: 0 0 18px; font-size: 52px; line-height: 1.1; font-weight: 600; letter-spacing: -.035em; color: var(--head); }
-h1 { display: flex; align-items: center; gap: 14px; }
+h1 { display: flex; align-items: center; justify-content: center; gap: 14px; }
 h1 svg { width: 191px; height: 40px; fill: currentColor; }
 h1 .cat { width: 72px; height: 72px; }
 .text .lead { margin-bottom: 20px; font-size: 19px; line-height: 1.6; font-weight: 700; color: var(--head); }
