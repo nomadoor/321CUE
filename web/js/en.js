@@ -410,7 +410,6 @@ WORDS.en = {
 SERVER.en = {
 "アップデートを確認できませんでした": "Could not check for updates",
 "ダウンロードできませんでした（{0}）": "Could not download it ({0})",
-"SHA-256 が一致しません": "its SHA-256 does not match",
 "321CUE を入れ替えられませんでした（{0}）": "Could not replace 321CUE ({0})",
 "321CUE を「アプリケーション」に入れて開き直してから、アップデートしてください": "Move 321CUE to the Applications folder and reopen it, then update",
 "話す速さ": "Speaking speed",

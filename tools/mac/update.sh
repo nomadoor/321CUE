@@ -14,7 +14,7 @@ version() { defaults read "$app/Contents/Info" CFBundleShortVersionString; }
 
 perl -0pi -e 's/(name = "cue321"\nversion = ")[^"]*/${1}0.0.9/' Cargo.toml Cargo.lock
 tools/mac/app.sh | tail -1 || exit 1
-latest=$(curl -s https://api.github.com/repos/nomadoor/321CUE/releases/latest | sed -n 's/.*"tag_name": "v\(.*\)".*/\1/p')
+latest=$(curl -sIL -o /dev/null -w '%{url_effective}' https://github.com/nomadoor/321CUE/releases/latest | sed -n 's|.*/tag/v||p')
 echo "the latest is $latest"
 ditto target/mac/321CUE.app "$app"
 open "$app"; for _ in $(seq 60); do [ "$(answers)" = yes ] && break; sleep 1; done

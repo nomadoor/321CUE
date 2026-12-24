@@ -1,9 +1,7 @@
 //! A newer 321CUE: found on GitHub, and put where this one is. Only for the one people download,
 //! the Windows program and the Mac's app; built from the source, it is brought up by its source.
 
-use crate::speech::hex;
 use anyhow::{Context, Result, bail};
-use sha2::{Digest, Sha256};
 use std::{
     path::{Path, PathBuf},
     sync::atomic::{AtomicU8, Ordering},
@@ -19,12 +17,6 @@ const FILE: Option<(&str, &str)> = if cfg!(windows) {
     None
 };
 const NOW: &str = env!("CARGO_PKG_VERSION");
-
-#[derive(Debug, PartialEq)]
-struct Newer {
-    version: String,
-    sha256: String,
-}
 
 #[derive(Default)]
 pub struct Update {
@@ -48,31 +40,24 @@ pub fn can() -> bool {
     FILE.is_some() && own().is_some()
 }
 
-async fn get(url: &str) -> Result<reqwest::Response> {
-    let web = reqwest::Client::builder().user_agent(concat!("321CUE/", env!("CARGO_PKG_VERSION"))).connect_timeout(Duration::from_secs(15)).read_timeout(Duration::from_secs(30)).build()?;
-    Ok(web.get(url).send().await?.error_for_status()?)
+const RELEASES: &str = "https://github.com/nomadoor/321CUE/releases";
+fn web() -> reqwest::Result<reqwest::Client> {
+    reqwest::Client::builder().user_agent(concat!("321CUE/", env!("CARGO_PKG_VERSION"))).connect_timeout(Duration::from_secs(15)).read_timeout(Duration::from_secs(30)).build()
 }
 
 fn numbers(v: &str) -> Option<[u32; 3]> {
     v.split('.').map(|n| n.parse().ok()).collect::<Option<Vec<u32>>>()?.try_into().ok()
 }
-/// GitHub's word on its latest release, when that is newer than `now` and has `file`.
-fn newer_in(release: &serde_json::Value, now: &str, file: &str) -> Option<Newer> {
-    let v = numbers(release["tag_name"].as_str()?.strip_prefix('v')?)?;
-    if v <= numbers(now)? {
-        return None;
-    }
-    let asset = release["assets"].as_array()?.iter().find(|a| a["name"] == file)?;
-    Some(Newer { version: v.map(|n| n.to_string()).join("."), sha256: asset["digest"].as_str()?.strip_prefix("sha256:")?.into() })
+/// The version of a release, by the address of its page.
+fn version_at(page: &str) -> Option<[u32; 3]> {
+    numbers(page.rsplit_once("/releases/tag/v")?.1)
 }
-async fn newer() -> Result<Option<Newer>> {
-    let (file, _) = FILE.context("no release for this computer")?;
-    let release = get("https://api.github.com/repos/nomadoor/321CUE/releases/latest").await?.json().await?;
-    Ok(newer_in(&release, NOW, file))
-}
-/// The version that is newer than this one, if there is one.
+/// The version that is newer than this one, if there is one: where the page of the latest release leads.
+/// Not by GitHub's API, which answers only 60 times an hour to all who share an address.
 pub async fn ask() -> Result<Option<String>> {
-    Ok(newer().await?.map(|n| n.version))
+    let page = web()?.head(format!("{RELEASES}/latest")).send().await?.error_for_status()?;
+    let latest = version_at(page.url().as_str()).with_context(|| format!("no version in {}", page.url()))?;
+    Ok((Some(latest) > numbers(NOW)).then(|| latest.map(|n| n.to_string()).join(".")))
 }
 
 /// Puts the unpacked `inner` of the zip where `own` is. What is running can be moved, not written over.
@@ -112,10 +97,11 @@ impl Update {
         Ok(())
     }
 
+    /// What is broken on its way is found when it is unpacked: a zip has the sum of each of its files.
     async fn download(&self) -> Result<Vec<u8>> {
         let (file, _) = FILE.context("no release for this computer")?;
-        let n = newer().await?.context("no newer version")?;
-        let mut resp = get(&format!("https://github.com/nomadoor/321CUE/releases/download/v{}/{file}", n.version)).await?;
+        let version = ask().await?.context("no newer version")?;
+        let mut resp = web()?.get(format!("{RELEASES}/download/v{version}/{file}")).send().await?.error_for_status()?;
         let total = resp.content_length().unwrap_or(0);
         let mut zip = Vec::new();
         while let Some(c) = resp.chunk().await? {
@@ -123,9 +109,6 @@ impl Update {
             if total > 0 {
                 self.percent.store((zip.len() as u64 * 100 / total).min(100) as u8, Ordering::Relaxed);
             }
-        }
-        if hex(&Sha256::digest(&zip)) != n.sha256 {
-            bail!("SHA-256 が一致しません");
         }
         Ok(zip)
     }
@@ -162,23 +145,22 @@ mod tests {
     use super::*;
 
     #[test]
-    fn only_a_higher_number_with_the_file_is_newer() {
-        let of = |tag: &str, name: &str| serde_json::json!({ "tag_name": tag, "assets": [{ "name": name, "digest": "sha256:ab" }] });
-        let ask = |tag: &str| newer_in(&of(tag, "a.zip"), "0.1.9", "a.zip").map(|n| n.version);
-        assert_eq!(ask("v0.1.10").as_deref(), Some("0.1.10"));
-        assert_eq!(ask("v1.0.0").as_deref(), Some("1.0.0"));
-        for old in ["v0.1.9", "v0.1.8", "v0.0.10", "0.2.0", "v0.2", "v0.2.0/../x", "v0.2.0-beta"] {
-            assert_eq!(ask(old), None, "{old}");
+    fn a_version_is_read_from_the_page_of_its_release() {
+        let at = |tag: &str| version_at(&format!("https://github.com/a/b/releases/tag/{tag}"));
+        assert_eq!(at("v0.1.10"), Some([0, 1, 10]));
+        assert!(at("v0.1.10") > numbers("0.1.9") && at("v1.0.0") > numbers("0.9.9") && at("v0.0.10") < numbers("0.1.0"));
+        for not in ["0.2.0", "v0.2", "v0.2.0/../x", "v0.2.0-beta", ""] {
+            assert_eq!(at(not), None, "{not}");
         }
-        // Published before this computer's file is there.
-        assert_eq!(newer_in(&of("v0.2.0", "b.zip"), "0.1.9", "a.zip"), None);
+        assert_eq!(version_at("https://github.com/a/b/releases"), None);
+        assert!(numbers(NOW).is_some());
     }
 
     #[test]
     fn the_new_one_takes_the_place_and_a_bad_zip_changes_nothing() {
         let zip = |name: &str| {
             let mut z = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
-            z.start_file(name, zip::write::SimpleFileOptions::default().unix_permissions(0o755)).unwrap();
+            z.start_file(name, zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored).unix_permissions(0o755)).unwrap();
             std::io::Write::write_all(&mut z, b"new").unwrap();
             z.finish().unwrap().into_inner()
         };
@@ -186,7 +168,10 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let own = dir.join("321cue.exe");
         std::fs::write(&own, "old").unwrap();
-        for bad in [zip("321CUE/other"), b"not a zip".to_vec()] {
+        let mut damaged = zip("321CUE/321cue.exe");
+        let at = damaged.windows(3).position(|w| w == b"new").unwrap();
+        damaged[at] ^= 1;
+        for bad in [zip("321CUE/other"), b"not a zip".to_vec(), damaged] {
             assert!(swap(&own, "321CUE/321cue.exe", bad).is_err());
             assert_eq!(std::fs::read_to_string(&own).unwrap(), "old");
         }
