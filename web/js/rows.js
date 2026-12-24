@@ -479,10 +479,11 @@ function paintLineActing(row, p) {
   const known = !p.acting || !!conv && (conv[p.acting] || actingKnown(p.acting));
   const to = lab.appendChild(el("span", "in"));
   if (p.acting) to.appendChild(actingName(p.acting));
-  if (spd !== 1) to.appendChild(el("span", "spd", T`${spd}倍`));
+  // Only that it is faster or slower: by how much is told to the hand, and in its window.
+  if (spd !== 1) to.appendChild(icon(spd > 1 ? "faster" : "slower", "ic spd"));
   lab.classList.toggle("err", !!conv && !known);
   // Cut short when long: the whole is told to the hand on it.
-  lab.title = conv && !known ? T`演技タグに変換できません` : p.acting || "";
+  lab.title = [conv && !known ? T`演技タグに変換できません` : p.acting, spd !== 1 && T`${spd}倍`].filter(Boolean).join(" · ");
 }
 // An acting as written, put together or not (得意げに、早口で): one name, its dot the first one's colour.
 function actingName(acting) {
@@ -682,9 +683,9 @@ function paintTakes(i, side) {
   // Takes made under conditions that no longer hold (another model, voice, setting): faint,
   // heard and chosen like the others, so the line can stay with them or go back to them.
   for (const t of (ls && ls.old_takes) || []) {
-    const c = takeCell(T`旧`, t.url, `old ${chosen === t.id ? "adopted" : ""}`);
-    c.title = (t.seconds ? T`${t.seconds.toFixed(1)}秒　` : "") + T`変更前の設定で作ったテイク。` + (chosen === t.id ? T`採用中` : T`クリックで採用`);
-    c.setAttribute("aria-label", T`変更前の設定のテイクを採用`);
+    const c = takeCell(T`前`, t.url, `old ${chosen === t.id ? "adopted" : ""}`);
+    c.title = (t.seconds ? T`${t.seconds.toFixed(1)}秒　` : "") + T`変える前の声。` + (chosen === t.id ? T`採用中` : T`クリックで採用`);
+    c.setAttribute("aria-label", T`変える前の声を採用`);
     c.onclick = () => press(i, t.id);
     box.appendChild(c);
   }

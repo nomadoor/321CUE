@@ -298,10 +298,10 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
 .row > .lineact { grid-column: 3; align-self: stretch; padding-top: 15px; cursor: pointer; user-select: none; min-width: 0; }
 .row > .lineact > .in { display: block; height: 22px; line-height: 22px; margin-right: 8px; padding: 0 6px; border-radius: 6px; font-size: 12px; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: background-color 120ms, color 120ms; }
 .acw::before { content: ""; display: inline-block; width: 6px; height: 6px; margin: 0 7px 1px 0; border-radius: 50%; vertical-align: middle; background: var(--acdot); }
-/* A long name is cut, not the speed after it. */
-.row > .lineact > .in:has(.spd) { display: flex; gap: 6px; }
+/* Faster or slower than usual, after the name: a long name is cut, not this. */
+.row > .lineact > .in:has(.spd) { display: flex; align-items: center; gap: 5px; }
 .in > .acw { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.in > .spd { flex-shrink: 0; }
+.in > .spd { flex-shrink: 0; width: 13px; height: 13px; color: var(--faint); }
 .row > .lineact > .in:hover { background: var(--seg); color: var(--fg); }
 .row > .lineact.none { opacity: 0; transition: opacity 120ms; }
 .row > .lineact.none > .in { color: var(--faint); }
