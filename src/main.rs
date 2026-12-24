@@ -2297,6 +2297,13 @@ mod tests {
     }
 
     #[test]
+    fn a_pasted_script_is_split_by_who_speaks() {
+        let check = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tools/paste_check.mjs");
+        let run = std::process::Command::new("node").arg(check).output().expect("node is needed to check what is pasted");
+        assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    }
+
+    #[test]
     fn no_two_functions_of_the_page_have_one_name() {
         let mut seen = std::collections::HashSet::new();
         for line in APP_JS.lines() {

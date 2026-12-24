@@ -73,10 +73,12 @@ function makeRow(raw) {
   text.addEventListener("input", e => { row.dirty = true; row.undone = e.inputType === "historyUndo"; if ($("gen-go").disabled) paintGen(); fitHead(row, e.isComposing); if (!e.isComposing && liveKind(row)) { fitHead(row); return; } if (!e.isComposing && (!e.inputType || e.inputType === "insertText" || e.inputType === "insertCompositionText")) typedMark(row); idleCommit(row); paintThreads(); });
   text.addEventListener("compositionend", () => setTimeout(() => { fitHead(row); if (!liveKind(row)) typedMark(row); fitHead(row); }));
   // Several lines pasted are several lines of the script, each as its mark says; a line with no mark
-  // is said by the one speaking, as a line begun with Enter is. One line goes in as typed letters do.
+  // is said by the one speaking, as a line begun with Enter is. One line goes in as typed letters do,
+  // but for one written 名前「セリフ」 where nothing is written yet.
   text.addEventListener("paste", e => {
     const s = (e.clipboardData && e.clipboardData.getData("text/plain")) || "";
-    if (!/[\r\n]/.test(s)) return;
+    const now = text.textContent;
+    if (!/[\r\n]/.test(s) && (now.slice(headLen(now)).trim() || castByPersona([s])[0] === s)) return;
     e.preventDefault();
     pasteLines(row, s);
   });
