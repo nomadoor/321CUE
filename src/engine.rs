@@ -261,7 +261,7 @@ pub fn model_for(health: Option<&Health>, failed: &HashMap<String, String>, pers
             Some(l) if l == m => None,
             None => Some(DOWN.into()),
             Some(l) => Some(format!(
-                "「{persona}」のモデル {m} は、Irodori に読み込まれていません（現在は {l}）。Irodori-TTS-Server では、起動時に指定したモデルしか使えません。{m} を指定して起動し直してください。設定に起動コマンドを書くと、321CUE がモデルを切り替えます"
+                "「{persona}」のモデル {m} は、外部サーバーに読み込まれていません（現在は {l}）。Irodori-TTS-Server では、起動時に指定したモデルしか使えません。{m} を指定して起動し直してください。設定に起動コマンドを書くと、321CUE がモデルを切り替えます"
             )),
         }
     };
