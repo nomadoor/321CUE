@@ -23,7 +23,9 @@ def put(old, new):
     html = html.replace(old, new)
 put('<link rel="stylesheet" href="/style.css">', '<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="embed.css">')
 put('<script src="/theme.js"></script>', '<script>document.documentElement.dataset.theme = "dark"; document.documentElement.lang = parent.document.documentElement.lang;</script>')
-put('<script src="/app.js"></script>', "".join(f'<script src="{s}.js"></script>' for s in ("voices", "data", "fake", "app", "demo")))
+# demo.js comes before app.js: it holds back focus(), and app.js puts the caret in the script as soon as
+# it has run. The other way round, a demo.js slow to come let that caret scroll the page around to it.
+put('<script src="/app.js"></script>', "".join(f'<script src="{s}.js"></script>' for s in ("voices", "data", "fake", "demo", "app")))
 
 # The acting words that have voices here, in the app's order and groups.
 preset = json.loads((root / "presets/irodori_v5.json").read_text())

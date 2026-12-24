@@ -269,5 +269,5 @@
   function volume(v) { hearVol = v; audio.volume = hearLevel(); if (scene && scene.master && loud) scene.master.gain.value = MUTED ? 0 : hearLevel(); }
   Object.assign(CUE, { play, end, sounding, sound: setSound, volume, showing: () => on });
   Object.defineProperty(CUE, "ready", { get: () => !booting });
-  const opened = setInterval(() => { if (viewReady) { clearInterval(opened); setTimeout(() => { booting = false; }, 200); } }, 50);
+  const opened = setInterval(() => { if (typeof viewReady !== "undefined" && viewReady) { clearInterval(opened); setTimeout(() => { booting = false; }, 200); } }, 50);
 }
