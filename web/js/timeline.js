@@ -55,8 +55,9 @@ audio.volume = hearLevel();
 // It waits behind its button: resting on it raises an upright slider over it, gone when the hand
 // leaves the two (not while the knob is held). A press on the button silences, and again brings back
 // the level there was. The icon has two waves, one below half, a cross at 0.
+// The timeline's button and the persona page's are the same one in two places.
 {
-  const btn = $("tl-master");
+  const btns = [$("tl-master"), $("p-vol")];
   let box = null, held = false, timer = null;
   let back = parseFloat(localStorage.getItem("cue.vol.back")) || hearVol || 1;   // the level before 0
   const stay = () => { clearTimeout(timer); if (box) box.classList.remove("out"); };
@@ -68,8 +69,8 @@ audio.volume = hearLevel();
   }, 200);
   const show = () => {
     const name = hearVol === 0 ? "vol-x" : hearVol < 0.5 ? "vol-1" : "vol", pc = `${Math.round(hearVol * 100)}%`;
-    btn.querySelector("use").setAttribute("href", `#i-${name}`);
-    btn.setAttribute("aria-label", hearVol === 0 ? T`再生音量、消音中。クリックで解除` : T`再生音量 ${pc}。クリックで消音`);
+    for (const btn of btns) btn.querySelector("use").setAttribute("href", `#i-${name}`);
+    for (const btn of btns) btn.setAttribute("aria-label", hearVol === 0 ? T`再生音量、消音中。クリックで解除` : T`再生音量 ${pc}。クリックで消音`);
     if (box) { box.querySelector(".slider").style.setProperty("--v", String(hearVol)); box.querySelector(".n").textContent = pc; }
     audio.volume = hearLevel();
     if (scene && scene.master) scene.master.gain.value = MUTED ? 0 : hearLevel();
@@ -79,7 +80,7 @@ audio.volume = hearLevel();
     localStorage.setItem("cue.vol", String(Math.round(hearVol * 1000) / 1000));
   };
   show();
-  const open = () => {
+  const open = btn => {
     stay();
     if (box && box.isConnected) return;
     const ms = el("div", "slider up");
@@ -88,7 +89,7 @@ audio.volume = hearLevel();
     ms.setAttribute("aria-orientation", "vertical");
     ms.innerHTML = '<i class="track"></i><i class="knob"></i>';
     const n = el("span", "n");
-    showMenu(btn.getBoundingClientRect(), menu => { box = menu; box.classList.add("vol"); box.append(n, ms); show(); }, { side: "above", align: "center", gap: 6 });
+    showMenu(btn.getBoundingClientRect(), menu => { box = menu; box.classList.add("vol"); box.append(n, ms); show(); }, { side: btn.id === "p-vol" ? "below" : "above", align: "center", gap: 6 });
     const at = ev => { const r = ms.getBoundingClientRect(); return Math.min(1, Math.max(0, (r.bottom - 6 - ev.clientY) / (r.height - 12))); };
     ms.addEventListener("pointerdown", e => {
       if (e.button !== 0) return;
@@ -110,10 +111,12 @@ audio.volume = hearLevel();
     box.addEventListener("mouseenter", stay);
     box.addEventListener("mouseleave", leave);
   };
-  btn.onclick = () => { open(); keep(); hearVol = hearVol > 0 ? 0 : back; show(); keep(); };
-  // Another window open is not shut by a hand passing over.
-  btn.addEventListener("mouseenter", () => later(() => { if (!floating()) open(); }, box && box.isConnected ? 0 : 120));
-  btn.addEventListener("mouseleave", leave);
+  for (const btn of btns) {
+    btn.onclick = () => { open(btn); keep(); hearVol = hearVol > 0 ? 0 : back; show(); keep(); };
+    // Another window open is not shut by a hand passing over.
+    btn.addEventListener("mouseenter", () => later(() => { if (!floating()) open(btn); }, box && box.isConnected ? 0 : 120));
+    btn.addEventListener("mouseleave", leave);
+  }
 }
 {
   const bar = $("tl-bar"), th = $("tl-thumb");
