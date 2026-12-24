@@ -168,7 +168,8 @@ input, textarea { font: inherit; color: inherit; border: 0; outline: 0; backgrou
 /* ---------- sidebar ---------- */
 #side { width: var(--side-w, 200px); flex-shrink: 0; background: var(--side); padding: 20px 10px 14px; display: flex; flex-direction: column; gap: 2px; overflow-y: scroll; overflow-x: hidden; position: relative; }
 #side .top { display: flex; align-items: center; height: 32px; padding: 0 0 0 10px; margin-bottom: 12px; flex-shrink: 0; }
-.brand { padding: 7px 6px; margin-left: -6px; border-radius: 6px; }
+.brand { display: flex; align-items: center; gap: 5px; padding: 4px 8px 4px 4px; margin-left: -7px; border-radius: 8px; }
+#cat { width: 22px; height: 22px; }
 .brand svg { display: block; width: 57.3px; height: 12px; fill: currentColor; }
 .brand:hover { background: var(--fill); }
 .fold { margin-left: auto; }
@@ -210,8 +211,9 @@ body.narrow #side { width: 56px; padding: 20px 8px 14px; align-items: center; }
 body.narrow #side .top { height: auto; padding: 0; flex-direction: column-reverse; gap: 12px; }
 body.narrow :is(.fold, .brand) { margin-left: 0; }
 body.narrow :is(.search, #results, .sec, #scripts, .item .name, .item .caret) { display: none; }
-/* The name is cut after 321. */
-body.narrow .brand svg { width: 21.6px; height: 11px; }
+body.narrow .brand { padding: 4px; }
+body.narrow .brand svg { display: none; }
+body.narrow #cat { width: 28px; height: 28px; }
 body.narrow .rail-only { display: flex; }
 body.narrow .item { width: 36px; height: 36px; justify-content: center; padding: 0; }
 body.narrow .tree { display: flex; flex-direction: column; gap: 4px; }
@@ -284,6 +286,7 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
 .row .who:hover .kind { color: var(--fg); }
 .row .who.missing .n { color: var(--orange); }
 .av { width: 20px; height: 20px; border-radius: 50%; font-size: 11px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; font-weight: 500; overflow: hidden; }
+.letter { width: 100%; height: 100%; fill: currentColor; }
 .av img { width: 100%; height: 100%; object-fit: cover; }
 .row .av { width: 24px; height: 24px; font-size: 12px; }
 /* The line's own acting: its name after a dot of its colour (the colour a range of the same acting is

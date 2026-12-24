@@ -829,3 +829,5 @@ const VOICES = {
 }
 ]
 };
+// Four voices made from the words, by their places, each with the three lines of the 男性 set (the files 5<place><line>).
+const CASTING = { name: "店長", caption: "五十代の男性の声。低めで、温かく、少しかすれた声質。", seeds: [857720, 857721, 857722, 857723], model: "irodori-tts-v5", sample: "よう、待たせたな。腹減ったし、何か食おうぜ" };

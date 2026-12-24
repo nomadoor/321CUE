@@ -90,6 +90,7 @@ iframe { display: block; width: 100%; height: 100%; border: 0; }
 [data-fig="filler"] { max-width: 900px; margin-inline: auto; }
 [data-fig="filler"] .frame { height: 340px; }
 [data-fig="timeline"] .frame { height: 278px; }
+[data-fig="voice"] .frame { height: 600px; }
 .veil { position: absolute; inset: 0; width: 100%; cursor: pointer; }
 .veil[hidden] { display: none; }
 figcaption { display: flex; align-items: center; gap: 16px; min-height: 44px; padding: 0 4px; font-size: 13px; }
