@@ -433,6 +433,24 @@ function colorIndex(name) {
 }
 function colorOf(name) { return forTheme(COLORS[colorIndex(name)]); }
 function persona(name) { return state && state.personas.find(p => p.name === name); }
+// The first letter of a name, its own shape in the middle of what it stands in. Drawn, as a line of text
+// is put by the font's heights, in whole pixels, and ニ or イ hangs below the middle.
+const letterAt = new Map();   // letter -> where it begins from the middle, in em
+function letterOf(name) {
+  const letter = [...name][0] || "?";
+  if (!letterAt.has(letter)) {
+    const g = el("canvas").getContext("2d");
+    g.font = "500 100px " + getComputedStyle(document.body).fontFamily;
+    const m = g.measureText(letter);
+    letterAt.set(letter, [(m.actualBoundingBoxLeft - m.actualBoundingBoxRight) / 200, (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 200]);
+  }
+  const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"), t = document.createElementNS(s.namespaceURI, "text");
+  s.setAttribute("class", "letter");
+  letterAt.get(letter).forEach((v, k) => { t.setAttribute("xy"[k], "50%"); t.setAttribute(["dx", "dy"][k], `${v}em`); });
+  t.textContent = letter;
+  s.appendChild(t);
+  return s;
+}
 function avatar(name, cls = "av") {
   const s = el("span", cls);
   const [bg, fg] = colorOf(name);
@@ -446,7 +464,7 @@ function avatar(name, cls = "av") {
     s.appendChild(img);
   } else {
     s.style.color = fg;
-    s.textContent = [...name][0] || "?";
+    s.appendChild(letterOf(name));
   }
   return s;
 }

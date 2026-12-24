@@ -284,6 +284,7 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
 .row .who:hover .kind { color: var(--fg); }
 .row .who.missing .n { color: var(--orange); }
 .av { width: 20px; height: 20px; border-radius: 50%; font-size: 11px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; font-weight: 500; overflow: hidden; }
+.letter { width: 100%; height: 100%; fill: currentColor; }
 .av img { width: 100%; height: 100%; object-fit: cover; }
 .row .av { width: 24px; height: 24px; font-size: 12px; }
 /* The line's own acting: its name after a dot of its colour (the colour a range of the same acting is

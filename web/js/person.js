@@ -41,7 +41,7 @@ function paintPortrait(box, name, image, voice, small) {
   if (box.dataset.key === key) return;
   box.dataset.key = key;
   box.textContent = "";
-  const [bg, fg] = colorOf(name), letter = [...name][0] || "?";
+  const [bg, fg] = colorOf(name);
   box.style.background = image || small ? bg : "";
   box.style.color = small ? fg : "";
   box.voice = { name, draw: null, shape: null };
@@ -53,7 +53,7 @@ function paintPortrait(box, name, image, voice, small) {
     box.appendChild(img);
     return;
   }
-  if (small) { box.textContent = letter; return; }
+  if (small) { box.appendChild(letterOf(name)); return; }
   const cv = el("canvas"), N = 24, SIZE = 528, X = 13.5, Y = 86.5, step = 86 / (N - 1);
   cv.width = cv.height = SIZE;
   box.appendChild(cv);
@@ -82,9 +82,8 @@ function paintPortrait(box, name, image, voice, small) {
     }
     g.globalAlpha = 1;
     g.font = "600 15px " + getComputedStyle(document.body).fontFamily;
-    g.textAlign = "center";
-    g.textBaseline = "middle";
-    g.fillText(letter, X, Y);
+    const letter = [...name][0] || "?", m = g.measureText(letter);
+    g.fillText(letter, X - (m.actualBoundingBoxRight - m.actualBoundingBoxLeft) / 2, Y + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2);
   };
   draw(null);
   box.voice.draw = draw;
