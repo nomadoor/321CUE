@@ -4099,7 +4099,7 @@ function historyKey(e, row) {
   // typed is kept as a step of the script's history and that is undone.
   // Once all that was typed is taken back so (not by hand), the next step back is the script's.
   const forth = k === "y" || e.shiftKey;
-  if (row && row.dirty && (forth || !row.undone || readRow(row) !== row.raw)) return false;
+  if (row && row.dirty && (forth || !row.undone || !undoStack.length || readRow(row) !== row.raw)) return false;
   e.preventDefault();
   if (forth) redo(); else undo();
   return true;
@@ -7653,7 +7653,7 @@ let newer = null, updating = false;
 function paintUpdate(doing) {
   $("to-update").hidden = !newer;
   $("set-changes").hidden = !newer;
-  $("to-update").querySelector(".name").textContent = doing || T`アップデート`;
+  $("to-update").querySelector(".name").textContent = $("to-update").ariaLabel = doing || T`アップデート`;
   $("to-update").dataset.tip = $("set-update").textContent = doing || (newer ? T`${newer} にアップデート` : T`アップデートを確認`);
   $("to-update").disabled = $("set-update").disabled = !!doing;
 }
