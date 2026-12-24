@@ -700,7 +700,13 @@ fn script_in(r: &std::path::Path, untitled: &str) -> PathBuf {
     library::last(r)
         .filter(reads)
         .or_else(newest)
-        .unwrap_or_else(|| library::resolve(r, untitled).unwrap_or_else(|_| r.join(format!("{UNTITLED}.txt"))))
+        .unwrap_or_else(|| {
+            let named = |k: u32| {
+                let k = if k == 1 { String::new() } else { k.to_string() };
+                library::resolve(r, &format!("{untitled}{k}")).unwrap_or_else(|_| r.join(format!("{UNTITLED}{k}.txt")))
+            };
+            (1..).map(named).find(|p| !p.exists() || reads(p)).unwrap()
+        })
 }
 
 /// A folder typed on the settings page: absolute, and there. Under WSL a Windows path
@@ -2361,6 +2367,8 @@ mod tests {
         let old = dir.join("昔.txt");
         std::fs::write(&old, [0x8d, 0x81, 0x93, 0xfa]).unwrap();
         assert_eq!(script_in(&dir, UNTITLED), dir.join("無題.txt"));
+        std::fs::copy(&old, dir.join("無題.txt")).unwrap();
+        assert_eq!(script_in(&dir, UNTITLED), dir.join("無題2.txt"));
         std::fs::write(dir.join("新.txt"), "@ニナ 今日").unwrap();
         std::fs::File::options().append(true).open(&old).unwrap().set_modified(std::time::SystemTime::now() + Duration::from_secs(60)).unwrap();
         library::set_last(&dir, &old);
