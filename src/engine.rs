@@ -97,6 +97,8 @@ pub struct Engine {
     pub changed: broadcast::Sender<()>,
     /// Set when another script is opened: the loops of this one end.
     closed: AtomicBool,
+    /// Held while a take is written.
+    writing: Mutex<()>,
     /// Something outside the queue (persona candidates) needs the model the server holds now.
     holds: std::sync::atomic::AtomicUsize,
 }
@@ -357,6 +359,7 @@ impl Engine {
             work: Notify::new(),
             changed,
             closed: AtomicBool::new(false),
+            writing: Mutex::new(()),
             holds: Default::default(),
         });
         let sc = e.read_sidecar()?;
@@ -948,7 +951,6 @@ impl Engine {
     fn request_at(&self, g: &mut Inner, line: &script::Line, speed: Option<f64>) -> Result<(Request, Option<String>), String> {
         let (mut req, why) = self.request_in(g, line, None)?;
         if let (Some(x), Some(p)) = (speed, req.params.as_object_mut()) {
-            let usual = p.get("speed").and_then(Value::as_f64).unwrap_or(1.0);
             let (min, max) = backend::SPEED;
             p.insert("speed".into(), json!(((usual * x).clamp(min, max) * 100.0).round() / 100.0));
         }
@@ -1354,6 +1356,10 @@ impl Engine {
         self.work.notify_waiters();
     }
 
+        // What is being made now would be thrown away, and the next script's takes wait for it.
+        self.inner.lock().unwrap().cancel.values().for_each(|stop| stop.notify_one());
+        // A take being written is let finish: the folder may be moved next.
+        drop(self.writing.lock().unwrap());
     fn holding(&self) -> bool {
         self.holds.load(Ordering::SeqCst) > 0 || self.personas.generating()
     }
@@ -1523,6 +1529,10 @@ impl Engine {
                 let io = |e: std::io::Error| GenError::GenerationFailed(format!("書き込めません: {e}"));
                 std::fs::create_dir_all(&dir).map_err(io)?;
                 // What made it, so a take can be told apart when the software or model changes.
+                let _writing = self.writing.lock().unwrap();
+                if self.is_closed() {
+                    return Ok(());
+                }
                 let made_by = {
                     let g = self.inner.lock().unwrap();
                     let h = g.health.as_ref();
@@ -2591,6 +2601,19 @@ mod model_tests {
 
     #[tokio::test]
     async fn the_server_is_switched_once_for_each_model() {
+    #[tokio::test]
+    async fn closing_a_script_ends_the_take_being_made() {
+        let (dir, e) = setup("closed", 1);
+        e.refresh_health().await;
+        let worker = tokio::spawn(e.clone().worker());
+        e.set_auto(true);
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        assert_eq!(e.state().lines[0].generating, 1);
+        e.close();
+        tokio::time::timeout(std::time::Duration::from_millis(50), worker).await.expect("at once, not when the take is done").unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
         let (dir, e) = setup("switch", 2);
         std::fs::write(dir.join("personas/B.json"), r#"{"model":"偽の声2"}"#).unwrap();
         e.refresh_health().await;
