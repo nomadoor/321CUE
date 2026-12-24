@@ -2622,6 +2622,23 @@ mod model_tests {
     }
 
     #[tokio::test]
+    async fn a_model_that_could_not_be_fetched_is_tried_again_when_asked_for() {
+        let (dir, e) = setup("again", 1);
+        std::fs::write(dir.join("personas/B.json"), r#"{"model":"偽の声2"}"#).unwrap();
+        e.refresh_health().await;
+        let fail = || { e.inner.lock().unwrap().failed.insert("偽の声2".into(), "届きません".into()); e.reconcile(); };
+        fail();
+        let s = e.state();
+        assert_eq!((s.lines[1].again, s.lines[1].error.as_deref()), (true, Some("届きません")));
+        assert!(!s.lines[0].again && s.lines[0].error.is_none());
+        e.generate(Some("@B やあ"));
+        assert!(!e.state().lines[1].again && e.state().lines[1].error.is_none());
+        fail();
+        assert_eq!(e.persona_model("B").as_deref(), Ok("偽の声2"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
     async fn the_server_is_switched_once_for_each_model() {
         let (dir, e) = setup("switch", 2);
         std::fs::write(dir.join("personas/B.json"), r#"{"model":"偽の声2"}"#).unwrap();
