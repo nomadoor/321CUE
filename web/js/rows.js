@@ -43,11 +43,21 @@ function idleCommit(row) {
 // The character offset in the line's text at a point, or null when the point is not in it.
 function offsetAtPoint(text, x, y) {
   const c = document.caretRangeFromPoint ? document.caretRangeFromPoint(x, y) : null;
-  if (!c || !text.contains(c.startContainer)) return null;
+  return c ? offsetOf(text, c.startContainer, c.startOffset) : null;
+}
+function offsetOf(text, node, at) {
+  if (!node || !text.contains(node)) return null;
   const r = document.createRange();
   r.selectNodeContents(text);
-  r.setEnd(c.startContainer, c.startOffset);
+  r.setEnd(node, at);
   return r.toString().length;
+}
+// The letters of a line chosen from one place in it to the one the hand is at.
+function chooseTo(text, from, e) {
+  const b = text.getBoundingClientRect();
+  const f = offsetAtPoint(text, e.clientX, Math.max(b.top + 1, Math.min(b.bottom - 1, e.clientY)));
+  const s = f === null ? null : rangeAt(text, from, from), t = s && rangeAt(text, f, f);
+  if (t) getSelection().setBaseAndExtent(s.startContainer, s.startOffset, t.startContainer, t.startOffset);
 }
 // Every row starts as a copy of one made once.
 const rowTemplate = document.createElement("template");
@@ -90,16 +100,20 @@ function makeRow(raw) {
   // Like Cosense: the line being edited shows its source, the others show acting and readings.
   // The press and a drag happen on the line as it is shown; when the hand lets go, the line turns
   // to its source with the same characters chosen.
-  // Being typed in, the browser chooses letters, until the hand leaves for another line: that
-  // chooses lines, as from a line not being typed in.
+  // Being typed in, the browser chooses letters, until the hand leaves the line: that chooses
+  // lines, as from a line not being typed in.
   text.addEventListener("mousedown", e => {
-    if (text.dataset.rendered || e.button !== 0) return;
+    if (text.dataset.rendered || e.button !== 0 || (MAC && e.ctrlKey)) return;
+    // Pressed on letters already chosen, the browser would pick them up and drop them in another line.
+    const was = getSelection();
+    if (!e.shiftKey && !was.isCollapsed) was.collapseToEnd();
     const away = ev => {
       if (!ev.buttons) { stop(); return; }
       const j = rowAtY(ev.clientY), i = rows.indexOf(row);
       if (j === i || i < 0) return;
       stop();
-      pickRows(i, ev);
+      const s = getSelection();
+      pickRows(i, ev, offsetOf(text, s.anchorNode, s.anchorOffset) ?? typedLength(text));
     };
     const stop = () => { removeEventListener("mousemove", away, true); removeEventListener("mouseup", stop, true); };
     addEventListener("mousemove", away, true);
@@ -124,9 +138,8 @@ function makeRow(raw) {
     e.preventDefault();
     const a = hitAt(text, e.clientX, e.clientY, e.target);
     openText(row);
-    const n = typedLength(text);
-    placeCaret(text, Math.min(a, n));
-    const anchor = rangeAt(text, Math.min(a, n), Math.min(a, n));
+    const from = Math.min(a, typedLength(text));
+    placeCaret(text, from);
     // While the hand is down, the window for chosen letters waits (onSelection) until it lets go.
     text.pressing = true;
     const move = ev => {
@@ -135,14 +148,10 @@ function makeRow(raw) {
       if (j !== i && i >= 0) {
         removeEventListener("mousemove", move, true);
         removeEventListener("mouseup", up, true);
-        text.pressing = false;
-        pickRows(i, ev);
+        pickRows(i, ev, from);
         return;
       }
-      const f = offsetAtPoint(text, ev.clientX, ev.clientY);
-      if (f === null || !anchor) return;
-      const rf = rangeAt(text, f, f);
-      if (rf) getSelection().setBaseAndExtent(anchor.startContainer, anchor.startOffset, rf.startContainer, rf.startOffset);
+      chooseTo(text, from, ev);
     };
     const up = () => {
       removeEventListener("mousemove", move, true);
@@ -825,22 +834,44 @@ function rowReached(a, y) {
   const b = rows[j].el.getBoundingClientRect(), into = j < a ? b.bottom - y : y - b.top;
   return into < Math.min(b.height / 2, 23) ? j + Math.sign(a - j) : j;
 }
-// Lines chosen while the hand is down; the editor scrolls when the hand nears its top or bottom.
-function pickRows(a, e) {
-  if (document.activeElement && document.activeElement.closest && document.activeElement.closest("#editor")) document.activeElement.blur();
-  getSelection().removeAllRanges();
-  closeSelbar();
-  rowPick = { a, b: rowReached(a, e.clientY) };
-  paintPicked();
-  let lastY = e.clientY;
+// A drag that has left line a, begun at the letter `from` of it: lines are chosen while the hand is out
+// of that line, its letters again when it comes back, so what is chosen is always where the hand is.
+// The editor scrolls when the hand nears its top or bottom.
+function pickRows(a, e, from) {
+  const row = rows[a], text = row.el.querySelector(".text");
+  let at = e;
+  const follow = () => {
+    if (rowAtY(at.clientY) === a) {
+      if (rowPick) { editor.inert = false; dropPick(); text.pressing = true; placeCaret(openText(row), from); }
+      chooseTo(text, from, at);
+      return;
+    }
+    if (!rowPick) {
+      text.pressing = false;
+      if (document.activeElement && document.activeElement.closest && document.activeElement.closest("#editor")) document.activeElement.blur();
+      getSelection().removeAllRanges();
+      closeSelbar();
+      // WebKit goes on choosing letters, and would put the caret in the line the hand is over.
+      editor.inert = true;
+    }
+    rowPick = { a, b: rowReached(a, at.clientY) };
+    paintPicked();
+  };
+  follow();
   const timer = setInterval(() => {
-    const b = editor.getBoundingClientRect();
-    const v = lastY < b.top + 32 ? -12 : lastY > b.bottom - 32 ? 12 : 0;
-    if (v) { editor.scrollTop += v; rowPick.b = rowReached(a, lastY); paintPicked(); }
+    const b = editor.getBoundingClientRect(), y = at.clientY;
+    const v = y < b.top + 32 ? -12 : y > b.bottom - 32 ? 12 : 0;
+    if (v && rowPick) { editor.scrollTop += v; follow(); }
   }, 30);
   hold(e, { still: true, slack: 0,
-    move: ev => { lastY = ev.clientY; rowPick.b = rowReached(a, ev.clientY); paintPicked(); },
-    done: () => { clearInterval(timer); paintPicked(true); } });
+    move: ev => { at = ev; follow(); },
+    done: () => {
+      clearInterval(timer);
+      editor.inert = false;
+      if (rowPick) { paintPicked(true); return; }
+      text.pressing = false;
+      requestAnimationFrame(onSelection);
+    } });
 }
 // A chosen line's name or acting: what is picked there goes to all of the chosen lines.
 const isPickedHead = t => { const r = pickedRange(), h = t.closest && t.closest(".row > .who, .row > .lineact"); if (!r || !h) return false; const i = rows.findIndex(x => x.el.contains(h)); return i >= r[0] && i <= r[1]; };
