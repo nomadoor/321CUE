@@ -198,6 +198,15 @@ fn main() -> std::process::ExitCode {
         let job = rt.spawn(async move {
             let r = run(args, Some(h.clone())).await;
             h.ask(window::Ask::End);
+            if let Ok(again) = r {
+                // A window can stop answering while it closes (seen on Windows). All is saved by now: it is not waited for.
+                std::thread::spawn(move || {
+                    std::thread::sleep(Duration::from_secs(10));
+                    let _still = update::no_more_moves();
+                    if again { update::open_again() }
+                    std::process::exit(0)
+                });
+            }
             r
         });
         w.run();
