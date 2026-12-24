@@ -158,26 +158,76 @@
     },
     async filler({ rest, until, press, type, hear, cells, glide, spot }) {
       const t = rows[0].el.querySelector(".text");
-      say(L("フィラーを入れる前の声", "Before the filler: “Sorry, I was asleep.”"));
+      say(L("フィラーを入れる前の声", "Before the filler: “Oh, all right. Just this once.”"));
       await hear(cells(0)[0]);
-      say(L("（ を打って、「あくび」を選ぶ", "Type ( and choose “yawning”"));
-      await press(t, .1);
-      placeCaret(t, 0);
+      say(L("（ を打って、「くすくす」を選ぶ", "Type ( and choose “soft breathy giggle”"));
+      await press(t, .55);
+      placeCaret(t, t.textContent.indexOf("今回"));   // at the head of a line “(” offers its acting
       await rest(300);
       await type("(");
-      const yawn = () => [...document.querySelectorAll(".ac-item")].find(b => b.textContent === named("あくび"));
-      await until(yawn);
-      await rest(600);
-      await press(yawn(), .3);
-      await rest(300);
-      await type("ふわあ……");
-      await rest(300);
-      say(L("あくびをしてから、話しだす", "Now there is a yawn before the words"));
+      const giggle = () => [...document.querySelectorAll(".ac-item")].find(b => b.textContent === named("くすくす"));
+      await until(giggle);
+      await rest(900);
+      await press(giggle(), .3);
+      await rest(500);
       document.activeElement.blur();
       await glide(spot(rows[0].el.querySelector(".side"), .3, 1.6));
-      await until(() => cells(0).length === 4 && cells(0)[0].dataset.url.includes(CUE.voicesOf(rows[0].raw)[0].f));
-      await hear(cells(0)[2]);
+      await until(() => cells(0).length === 1 && cells(0)[0].dataset.url.includes(CUE.voicesOf(rows[0].raw)[0].f));
+      say(L("書いた場所で、くすくす笑う", "She giggles right where it is written"));
+      await hear(cells(0)[0]);
       await rest(400);
+    },
+    async text({ rest, until, press, glide, type, hear, cells }) {
+      const word = `(${named("笑いながら")})`, name = "@ニナ";
+      say(L("最後の行には、演技がついていない", "The last line has no acting: “Let's walk, then.”"));
+      await hear(cells(5)[0]);
+      say(L("「テキスト」を押すと、台本の中身が見える", "Click “Text” to see what is in the script"));
+      await press(document.querySelector('#view [data-view="text"]'));
+      await until(() => view === "text" && plainBack.querySelectorAll(".ln").length > 5);
+      await rest(1500);
+      say(L(`名前のすぐあとに、「${word}」と書く`, `Write “${word}” right after the name`));
+      const line = plainBack.querySelectorAll(".ln")[5], head = document.createRange();
+      head.selectNodeContents(line.firstChild);
+      await glide([head.getBoundingClientRect().right, line.getBoundingClientRect().top + 18]);
+      const at = plain.value.lastIndexOf(name) + name.length;
+      plain.focus();
+      plain.setSelectionRange(at, at);
+      await rest(400);
+      await type(word);
+      await rest(700);
+      say(L("「リッチ」に戻すと、演技がついている", "Go back to “Rich”, and the line has its acting"));
+      await press(document.querySelector('#view [data-view="rich"]'));
+      document.activeElement.blur();   // the line with the caret shows its marks
+      await until(() => view === "rich" && rows[5].raw.includes(word) && cells(5).length === 4);
+      await rest(500);
+      say(L("声も、笑いながらの言い方に変わる", "The voice laughs too"));
+      await hear(cells(5)[0]);
+      await rest(400);
+    },
+    async agent({ rest, until, press, hear, cells, chat }) {
+      const ask = async words => { for (const c of words) { chat.type(c); await rest(L(75, 32)); } await rest(400); chat.send(); await rest(1200); };
+      const ready = async i => { await until(() => rows[i] && cells(i).length === 4 && cells(i)[0].dataset.url.includes(CUE.voicesOf(rows[i].raw)[0].f)); editor.scrollTop = editor.scrollHeight; await rest(300); };
+      const asks = how => `@ニナ(${how}) ねえ、その手に持ってるの、何？`;
+      say(L("続きを頼む", "Ask for what comes next"));
+      await ask(L("この続きを書いて。演技もつけて", "Write what comes next, with acting"));
+      say(L("エージェントが台本に書くと、声ができる", "The agent writes in the script, and the voices are made"));
+      chat.wrote(CUE.agent([asks("呆れて"), "@イチ(慌てて) あっ、鍵だ。"]));
+      await ready(5);
+      chat.reply(L("2行書きました。鍵は、イチがずっと手に持っていたことにしました。", "I added two lines. It turns out イチ had the key in his hand all along."));
+      await rest(900);
+      say(L("聴いて、直したいところを伝える", "Listen, and say what to change: “Hey, what's that in your hand?” “Oh, the key.”"));
+      await hear(cells(4)[0]);
+      await hear(cells(5)[0]);
+      await ask(L("ニナは、もっと楽しそうに", "Make ニナ sound more amused"));
+      chat.wrote(CUE.agent([asks("笑いながら")], 4));
+      await ready(4);
+      chat.reply(L("ニナの演技を「笑いながら」に変えました。", `I changed ニナ's acting to “${named("笑いながら")}”.`));
+      await rest(700);
+      say(L("聴きくらべて、声を決める", "Compare the takes and choose one"));
+      await hear(cells(4)[0]);
+      await hear(cells(4)[1]);
+      await press(cells(4)[1], .55, .8);
+      await rest(900);
     },
     async timeline({ rest, until, press, glide, spot, down, up }) {
       const clip = () => document.querySelectorAll("#tl-canvas .clip")[1];
@@ -213,6 +263,7 @@
     closeSelbar(true);
     if (document.activeElement) document.activeElement.blur();
     getSelection().removeAllRanges();
+    if (view !== "rich") await setView("rich");
     CUE.reset();
     undoStack.length = redoStack.length = 0;
     tlTime = 0;
@@ -220,7 +271,7 @@
     paintPlayhead();
   }
   // Ends with "done" (shown to its end), "stopped" (the person took over) or "failed".
-  async function play({ loud: yes, onsay }) {
+  async function play({ loud: yes, onsay, chat }) {
     const me = ++run;
     say = onsay || (() => {});
     on = true;
@@ -232,7 +283,7 @@
       [x, y] = [innerWidth * .62, innerHeight * .8];
       hand.hidden = false;
       moved();
-      const s = steps(me);
+      const s = { ...steps(me), chat };
       await s.rest(500);
       await SHOW[FIG](s);
     } catch (e) {

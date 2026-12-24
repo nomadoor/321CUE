@@ -4,7 +4,9 @@ audio.muted = MUTED;
 let current = null;      // {url, el}
 let scene = null;        // {parts, nodes, t0, at, end}: the timeline playing on one clock
 let playingShown = "";   // the rows marked as sounding now
+let stops = 0;           // how many times all was stopped: what waits to go on after a stop does not
 function stopAll() {
+  stops++;
   audio.pause();
   const v = document.getElementById("tv");
   if (v && !v.paused) v.pause();

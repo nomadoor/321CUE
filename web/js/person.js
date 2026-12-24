@@ -127,8 +127,9 @@ function paintSpeaking() {
   if (!speaking || speaking.name !== now || speaking.url !== current.url) {
     const same = speaking && speaking.name === now;
     if (speaking && !same) { speaking.mix = 0; showSpeaking(0); }
-    const me = speaking = { name: now, url: current.url, env: null, mix: same ? speaking.mix : 0, last: performance.now() };
-    envelopeOf(me.url).then(e => { me.env = e; });
+    const me = speaking = { name: now, url: current.url, env: same ? speaking.env : null, mix: same ? speaking.mix : 0, last: performance.now() };
+    // Until the next line's is read, it is drawn on with the last one's.
+    envelopeOf(me.url).then(e => { if (e) me.env = e; });
   }
   speaking.stopped = 0;
   speaking.t = audio.currentTime;
@@ -253,6 +254,9 @@ let changing = null;
 const casting = p => changing ?? !p.voice_url;
 // The candidate the persona has on, to be heard in it before it is made its voice.
 let worn = null;
+// The adjustments tried while a voice is chosen; the persona's own once they are decided on with it.
+let tuned = null;
+const paramsOf = p => casting(p) && tuned || p.params || {};
 // What is written on the page to be heard, its acting first: the line at -1. Kept with the persona.
 const own = { dir: "", text: "", own: true };
 let ownCell = null, ownWait = 0;
@@ -265,7 +269,7 @@ async function openPerson(name) {
   personName = name;
   await Promise.all([savePersonFields(), saveOwn()]);
   if (personName !== name) return;
-  changing = worn = null;
+  changing = worn = tuned = null;
   makeError = "";
   fromScript = asksFor === name;
   asksFor = null;
@@ -347,9 +351,11 @@ function paintPerson(fillInputs) {
   const capOff = !!(info && !inputs.voice_caption);
   // The persona stays where it is; only what is beside it changes.
   $("p-cast").hidden = !casting(p);
-  $("p-used-in").hidden = $("p-tune").hidden = casting(p);
+  $("p-used-in").hidden = casting(p);
+  // Adjusted where the voice is chosen, once there is one to hear it in.
+  $("p-tune").hidden = !casting(p) || !p.voice_url && !p.candidates.length;
   $("p-hear").textContent = casting(p) ? T`候補が話すセリフ` : T`試聴`;
-  $("p-change").style.visibility = casting(p) ? "hidden" : "";
+  $("p-change").hidden = casting(p);
   inside($("p-change"), p.voice_url ? svg("wave") + T`声を変える` : svg("sparkles") + T`声を作る`);
   $("p-change").classList.toggle("main", !p.voice_url);
   // One way or the other: the switch changes all that is under it.
@@ -384,10 +390,12 @@ function paintPerson(fillInputs) {
   // The step after choosing says whose voice it becomes, and how far that reaches.
   const on = wornBy(p);
   inside($("p-take"), svg("check") + T`${esc(p.name)}の声にする`);
-  $("p-take").disabled = !on;
-  $("p-take").classList.toggle("main", !!on);
-  $("p-reach").textContent = !on ? "" : [on.model !== p.model && T`モデルも ${on.model} になります`, lines && T`台本の${lines}行が、この声になります`].filter(Boolean).join(T`　`);
-  if (!casting(p)) paintParams(p, info && info.params ? info.params : [], why || T`このモデルに調整できる項目はありません`);
+  const set = !!on || !!tuned;
+  $("p-take").disabled = !set;
+  $("p-take").classList.toggle("main", set);
+  $("p-reach").textContent = !set ? "" : [on && on.model !== p.model && T`モデルも ${on.model} になります`, lines && T`台本の${lines}行が、この声になります`].filter(Boolean).join(T`　`);
+  const speaks = modelInfo(h, on ? on.model : p.voice_url ? p.model : mine);
+  if (casting(p)) paintParams(p, speaks && speaks.params ? speaks.params : [], INPUT_WHY(speaks) || T`このモデルに調整できる項目はありません`);
   // the lines it speaks
   const cur = setOf(p.sample) || TRIAL_SETS[0];
   redrawn($("p-sets"), [p.name, cur[0]], () => TRIAL_SETS.map(s => {
@@ -423,7 +431,7 @@ function paintBack() {
 $("p-back").onclick = e => {
   if (!stepIn()) return;
   e.preventDefault();
-  worn = null;
+  worn = tuned = null;
   changing = false;
   paintPerson(false);
 };
@@ -435,16 +443,23 @@ function paintParams(p, params, none) {
     box.replaceChildren(...params.map(d => paramRow(p.name, d)));
     if (!params.length) box.appendChild(el("div", "note", none));
   }
-  for (const r of box.children) if (r.show && !r.querySelector(".dragging, .editing, :active")) r.show(p.params || {});
+  for (const r of box.children) if (r.show && !r.querySelector(".dragging, .editing, :active")) r.show(paramsOf(p));
 }
 function paramRow(name, d) {
-  const r = el("div", "param"), s = el("input");
+  const r = el("div", "param"), s = el("input", "range");
   const dec = d.step < 1 ? String(d.step).split(".")[1].length : 0;
   const put = async x => {
-    if (person && person.name === name) {
-      person.params = { ...person.params };
-      if (x === null) delete person.params[d.key]; else person.params[d.key] = x;
+    if (x === d.default) x = null;   // the same as never set: the voices made so are found again
+    if (!person || person.name !== name) return;
+    const now = { ...paramsOf(person) }, was = person.params || {};
+    if (x === null) delete now[d.key]; else now[d.key] = x;
+    // With a voice there, its lines are left alone until it is decided on.
+    if (person.voice_url) {
+      tuned = Object.keys({ ...now, ...was }).some(k => now[k] !== was[k]) ? now : null;
+      paintPerson(false);
+      return;
     }
+    person.params = now;
     await personInTurn(() => api("PATCH", personApi(name), { params: { [d.key]: x } }));
     reloadPerson();
   };
@@ -481,7 +496,7 @@ function paintWave(box, url, look = url, n = 1) {
   const step = () => { if (!going) walk(); };
   const walk = () => {
     const on = current && (n > 1 ? current.el === box : current.url === url) && sounds();
-    const at = on ? ((current.say || 0) + (audio.duration ? audio.currentTime / audio.duration : 0)) / n : 0;
+    const at = on ? ((n > 1 && current.say || 0) + (audio.duration ? audio.currentTime / audio.duration : 0)) / n : 0;
     [...w.children].forEach((b, i) => b.classList.toggle("past", on && i / 16 <= at));
     going = box.isConnected && (on || box.matches(":hover"));
     if (going) requestAnimationFrame(walk);
@@ -497,8 +512,8 @@ function paintMake() {
     && (p.drawn_model ?? p.model) === p.cast_model;
   inside($("p-make"), again ? svg("shuffle") + T`シャッフル` : svg("sparkles") + T`声を作る`);
   // One black button at a time: with a voice on, the next step is to keep it.
-  $("p-make").classList.toggle("main", !again && !wornBy(p));
-  $("p-own-swap").classList.toggle("main", !p.candidates.some(c => c.seed !== p.chosen));
+  $("p-make").classList.toggle("main", !again && !wornBy(p) && !tuned);
+  $("p-own-swap").classList.toggle("main", !p.candidates.some(c => c.seed !== p.chosen) && !tuned);
   $("p-make").disabled = $("p-caption").disabled || p.generating > 0 || p.candidates.filter(c => c.held).length === 4;
 }
 // The persona's face, in the voice under the hand, else the one it has on, else its own.
@@ -514,7 +529,7 @@ function paintFace() {
 function sayCell(p, v, ln, words, press, after = []) {
   const c = el("div", "cand say"), all = [ln, ...after];
   c.turn = 0;
-  const trial = l => request("POST", personApi(p.name, "try"), { seed: v.seed, direction: l.dir, text: l.text });
+  const trial = l => request("POST", personApi(p.name, "try"), { seed: v.seed, params: v.params, direction: l.dir, text: l.text });
   // The lines after the first go on by themselves, as far as they are made; one still being made is
   // waited for, unless something else has sounded since.
   let urls = [], waits = null, filling = false;
@@ -532,7 +547,8 @@ function sayCell(p, v, ln, words, press, after = []) {
   const next = (k, kept, heard) => {
     waits = null;
     if (k === all.length) return;
-    if (!urls[k]) waits = () => next(k, kept, heard);
+    const had = stops;
+    if (!urls[k]) waits = () => { if (stops === had) next(k, kept, heard); };
     else if (!current && !scene && audio.src === heard && c.offsetParent && (kept || c.matches(":hover"))) go(k, kept);
   };
   const fill = async () => {
@@ -541,9 +557,9 @@ function sayCell(p, v, ln, words, press, after = []) {
     const turn = c.turn;
     for (let k = 1; k < all.length; k++) {
       if (urls[k]) continue;
-      const r = await trial(all[k]);
+      const r = await trial(all[k]).catch(() => null);
       if (!c.isConnected || turn !== c.turn) return;
-      if (!r.ok) break;
+      if (!r || !r.ok) break;
       urls[k] = (await r.json()).url;
       if (waits) waits();
     }
@@ -595,13 +611,13 @@ function sayCell(p, v, ln, words, press, after = []) {
     const turn = c.turn;
     button("ask busy", null).append(el("span", "", T`生成中…`));
     // Not `send`: 321CUE does not wait to end for a voice to be made.
-    const r = await trial(ln);
+    const r = await trial(ln).catch(() => null);
     if (!c.isConnected || turn !== c.turn) return false;
     c.busy = false;
-    if (!r.ok) {
+    if (!r || !r.ok) {
       const b = button("ask failed", () => c.make(true));
       b.append(el("span", "", T`生成できませんでした`));
-      b.title = await said(r);
+      b.title = r ? await said(r) : T`321CUE から返事がありません`;
       return false;
     }
     const url = (await r.json()).url;
@@ -618,13 +634,13 @@ function sayCell(p, v, ln, words, press, after = []) {
 // Those read before are there at once; the first `auto` of the others are read by themselves.
 function fillCells(p, v, says, cells, auto) {
   const turns = cells.map(c => c.turn);
-  send("POST", personApi(p.name, "trials"), { seed: v.seed, lines: says.map(l => [l.dir, l.text]) }).then(async r => {
+  send("POST", personApi(p.name, "trials"), { seed: v.seed, params: v.params, lines: says.map(l => [l.dir, l.text]) }).then(async r => {
     const have = r.ok ? (await r.json()).have : [];
     cells.forEach((c, i) => { if (!c.done && !c.busy && c.turn === turns[i] && have[i]) c.ready(have[i], have); });
     for (const c of cells.slice(0, auto)) if (!c.isConnected || !await c.make(false)) return;
   });
 }
-const saysKey = (p, says, v) => [p.name, v.model, p.params, says];
+const saysKey = (p, says, v) => [p.name, v.model, paramsOf(p), says];
 // The lines the persona speaks, in the voice it has on, else its own: the one written here, then the
 // set's.
 function paintSays(p, given) {
@@ -636,7 +652,7 @@ function paintSays(p, given) {
     box.dataset.key = key;
     box.dataset.who = p.name;
     if (!c) box.dataset.voice = p.voice_url;
-    const v = { seed: c ? c.seed : null, url: c ? c.url : p.voice_url, label: p.name };
+    const v = { seed: c ? c.seed : null, url: c ? c.url : p.voice_url, label: p.name, params: paramsOf(p) };
     const cells = given.map(ln => sayCell(p, v, ln, true, () => {}));
     box.replaceChildren(...cells);
     ownCell = sayCell(p, v, own, false, saveOwn);
@@ -700,7 +716,7 @@ function settleOwn() {
   if (!person) return;
   saveOwn();
   const c = casting(person) ? wornBy(person) : null;
-  if (own.text && (c || person.voice_url)) fillCells(person, { seed: c ? c.seed : null }, [own], [ownCell], 0);
+  if (own.text && (c || person.voice_url)) fillCells(person, { seed: c ? c.seed : null, params: paramsOf(person) }, [own], [ownCell], 0);
   paintPerson(false);
 }
 // Four voices to choose from, each in its place, speaking the lines below. Pressed, one is put on the
@@ -729,7 +745,7 @@ function paintCandidates(p, ln, h) {
       slot.replaceChildren();
       if (making) slot.append(Object.assign(el("div", "cand wait"), { innerHTML: `<span>${wait}</span>` }));
       if (c) {
-        const v = { ...c, label: T`候補${k + 1}` };
+        const v = { ...c, label: T`候補${k + 1}`, params: paramsOf(p) };
         const cell = sayCell(p, v, ln[0], false, () => { worn = c.seed; paintPerson(false); }, ln.slice(1)), hold = el("button", "hold");
         cell.dataset.seed = c.seed;
         cell.onmouseenter = cell.onmouseleave = paintFace;
@@ -758,17 +774,22 @@ async function flyVoice() {
   const a = w.getBoundingClientRect(), z = $("p-avatar").getBoundingClientRect();
   await w.animate([{ transform: "none" }, { transform: `translate(${z.left + z.width / 2 - a.left - a.width / 2}px, ${z.top + z.height / 2 - a.top - a.height / 2}px) scale(.5)`, opacity: .2 }], { duration: 200, easing: "ease-in" }).finished.catch(() => {});
 }
+let taking = false;   // the chosen voice is being put on: until it is seen on the persona, none is chosen
 $("p-take").onclick = async () => {
   const p = person, c = p && wornBy(p);
-  if (!c) return;
-  $("p-take").disabled = true;
-  if (!await api("POST", personApi(p.name, "fix"), { seed: c.seed })) { $("p-take").disabled = false; return; }
-  await flyVoice();
-  if (!person || person.name !== p.name) return;
-  changing = false;
-  worn = null;
-  if (fromScript) { location.hash = "#/"; showChanged(p.name); }
-  else reloadPerson();
+  if (!c && !tuned) return;
+  // As they are changed one by one: what is not there any more is null.
+  const params = tuned ? { ...Object.fromEntries(Object.keys(p.params).map(k => [k, null])), ...tuned } : undefined;
+  $("p-take").disabled = taking = true;
+  try {
+    if (!await (c ? api("POST", personApi(p.name, "fix"), { seed: c.seed, params }) : api("PATCH", personApi(p.name), { params }))) { $("p-take").disabled = false; return; }
+    await flyVoice();
+    if (!person || person.name !== p.name) return;
+    changing = false;
+    worn = tuned = null;
+    if (fromScript) { location.hash = "#/"; showChanged(p.name); }
+    else await reloadPerson();
+  } finally { taking = false; }
 };
 const fmtParam = (v, d) => (d.step >= 1 ? String(Math.round(v)) : Number(v).toFixed(2));
 // The models as a menu under the button, the one in use ticked.
@@ -914,6 +935,9 @@ async function renamePerson() {
   const left = r.left.length ? T`。${r.left.map(f => T`「${stemOf(f)}」`).join(LANG === "ja" ? "" : ", ")}は読み込めず、変更していません` : "";
   flash(T`「${old}」を「${name}」に変更しました${r.lines ? T`（台本${r.scripts}本の${r.lines}行も変更）` : ""}${left}`, left ? 8000 : undefined);
   location.hash = personPage(name);
+  // The steps of the open script have the old name, which is nobody's now.
+  await refresh(false).catch(console.error);
+  undoStack.length = redoStack.length = 0;
 }
 $("p-name").addEventListener("keydown", e => { if (!e.isComposing && e.key === "Enter") { e.preventDefault(); $("p-name").blur(); } if (e.key === "Escape") { $("p-name").textContent = person.name; $("p-name").blur(); } });
 $("p-name").addEventListener("blur", renamePerson);

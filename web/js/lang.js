@@ -18,14 +18,18 @@ let serverForms = null;
 function told(s) {
   const words = SERVER[LANG];
   if (!words || !s) return s;
-  if (words[s] !== undefined) return words[s];
+  // Its own words only: a group may be called constructor.
+  if (Object.hasOwn(words, s)) return words[s];
+  // More than one thing said, each on its line.
+  if (s.includes("\n")) return s.split("\n").map(told).join("\n");
   serverForms ||= Object.keys(words).filter(k => k.includes("{0}")).sort((a, b) => b.length - a.length)
     .map(k => [new RegExp(`^${k.split(/\{\d\}/).map(x => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("([^]*?)")}$`), words[k], [...k.matchAll(/(.?)\{\d\}/g)].map(m => m[1] === "「")]);
   for (const [form, to, names] of serverForms) {
     const m = form.exec(s);
     if (m) return putIn(to, m.slice(1).map((x, k) => (names[k] ? x : told(x))));
   }
-  for (const by of ["\n", ": "]) { const k = s.indexOf(by); if (k >= 0) return told(s.slice(0, k)) + by + told(s.slice(k + by.length)); }
+  const k = s.indexOf(": ");
+  if (k >= 0) return told(s.slice(0, k)) + ": " + told(s.slice(k + 2));
   return s;
 }
 const said = async res => told(await res.text());

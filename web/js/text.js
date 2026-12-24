@@ -126,7 +126,7 @@ function paintPlainSideSoon() {
   plainSideFrame = requestAnimationFrame(() => { plainSideFrame = 0; paintPlainSide(); });
 }
 function paintPlainSide() {
-  if (view !== "text" || !state) { plainSide.textContent = ""; plainSide.madeFrom = null; return; }
+  if (view !== "text" || !state || $("view-script").hidden) { plainSide.textContent = ""; plainSide.madeFrom = null; return; }
   const lines = plain.value.split("\n");
   const top0 = plainBack.offsetTop;
   // Drawn again only for what changed: a press on a take is not lost to a drawing in between.

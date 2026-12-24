@@ -23,7 +23,8 @@ function route() {
   if (view === "home") paintHome();
   // Asked for again, as the open script may have been written on since: its date.
   if (view === "folder") { paintFolder(); loadScripts(); }
-  if (view === "script") { paintMarks(); paintTimeline(); fitAllLabels(); }
+  // What changed while it was not seen (a name, takes made) is not on its text yet.
+  if (view === "script") { paintMarks(); paintTimeline(); fitAllLabels(); refresh(false).catch(console.error); }
   paintSide();
 }
 window.addEventListener("hashchange", route);

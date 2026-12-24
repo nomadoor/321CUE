@@ -103,8 +103,10 @@ $("set-url-save").onclick = () => setBackend({ kind: "irodori", url: $("set-url"
 $("set-url-off").onclick = () => setBackend({ kind: "speech" });
 $("set-url").addEventListener("keydown", e => { if (e.key === "Enter") $("set-url-save").click(); });
 onChoice($("set-theme"), "theme", setTheme);
-onChoice($("set-lang"), "lang", l => {
+onChoice($("set-lang"), "lang", async l => {
   if (l === LANG) return;
+  // The field just left is being saved.
+  while (sending.size) await Promise.allSettled([...sending]);
   localStorage.setItem("cue.lang", l);
   sessionStorage.setItem("cue.settings", "1");
   location.reload();
@@ -152,8 +154,9 @@ $("set-cleanup").onclick = async () => {
 };
 // Ends 321CUE. In its own window the × calls it, and there is no button for it here.
 $("set-quit").closest(".f").hidden = !!window.ipc;
-$("set-quit").onclick = leave;
-async function leave() {
+$("set-quit").onclick = () => leave();
+// `again`: opened again at once, as the version put in its place meanwhile.
+async function leave(again) {
   const stay = () => { if (window.ipc) window.ipc.postMessage("stay"); };
   refused = false;
   // Whatever is being typed is kept: a field is saved when it is left.
@@ -169,12 +172,55 @@ async function leave() {
   } catch { refused = true; }
   if (refused && !confirm(T`保存できなかった変更があります。321CUE を終了しますか？`)) { stay(); return; }
   if (state && state.lines_generating && !confirm(T`生成中のテイクは保存されません。321CUE を終了しますか？`)) { stay(); return; }
-  const r = await send("POST", "/api/quit").catch(() => null);
+  const r = await send("POST", `/api/quit${again ? "?again=true" : ""}`).catch(() => null);
   if (!r || !r.ok) { $("set-quit-msg").textContent = T`終了できませんでした`; stay(); return; }
   es.close();
   for (const n of document.body.children) n.inert = true;
   $("ended").hidden = false;
 }
+// ---------- a newer 321CUE ----------
+let newer = null, updating = false;
+function paintUpdate(doing) {
+  $("to-update").hidden = !newer;
+  $("set-changes").hidden = !newer;
+  $("to-update").querySelector(".name").textContent = doing || T`アップデート`;
+  $("to-update").dataset.tip = $("set-update").textContent = doing || (newer ? T`${newer} にアップデート` : T`アップデートを確認`);
+  $("to-update").disabled = $("set-update").disabled = !!doing;
+}
+// Asked at each start, in silence, and by its button. Not `send`: 321CUE does not wait for GitHub to end.
+async function askUpdate() {
+  $("set-update-msg").textContent = "";
+  const r = await request("POST", "/api/update/ask").catch(() => null);
+  if (r && r.ok) newer = await r.json();
+  paintUpdate();
+  $("set-update-msg").textContent = newer ? "" : !r ? T`321CUE から返事がありません` : r.ok ? T`最新です` : await said(r);
+}
+async function update() {
+  if (updating || !confirm(T`321CUE ${newer} にアップデートしますか？\nダウンロードが終わると、321CUE を開き直します。`)) return;
+  updating = true;
+  $("set-update-msg").textContent = "";
+  paintUpdate(T`ダウンロード中`);
+  const far = setInterval(async () => {
+    const s = await getJson("/api/update").catch(() => null);
+    if (updating && s) paintUpdate(T`ダウンロード中 ${s.percent}%`);
+  }, 400);
+  const r = await request("POST", "/api/update").catch(() => null);
+  clearInterval(far);
+  updating = false;
+  paintUpdate(r && r.ok ? T`開き直しています` : "");
+  if (r && r.ok) { await leave(true); if ($("ended").hidden) paintUpdate(); return; }
+  const why = r ? await said(r) : T`321CUE から返事がありません`;
+  $("set-update-msg").textContent = why;
+  if ($("view-settings").hidden) flash(why, 8000);
+}
+$("to-update").onclick = update;
+$("set-update").onclick = () => (newer ? update() : (paintUpdate(T`確認しています`), askUpdate()));
+getJson("/api/update").then(s => {
+  $("set-version").textContent = s.version;
+  $("set-update").hidden = !s.can;
+  if (s.can) askUpdate();
+}).catch(() => {});
+
 // 生成: makes what waits now: the lines not yet sent (the one being written, in auto too) and, in
 // manual, every line waiting. ▾ chooses how: 自動 or 手動.
 function paintGen() {

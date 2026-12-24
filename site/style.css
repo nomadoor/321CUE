@@ -97,6 +97,25 @@ iframe { display: block; width: 100%; height: 100%; border: 0; }
 [data-fig="filler"] { max-width: 900px; margin-inline: auto; }
 [data-fig="filler"] .frame { height: 340px; }
 [data-fig="timeline"] .frame { height: 278px; }
+[data-fig="text"] { max-width: 900px; margin-inline: auto; }
+[data-fig="text"] .frame { height: 390px; }
+/* The agent and 321CUE side by side, each its own window. */
+[data-fig="agent"] .frame { height: 480px; display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 12px; background: none; box-shadow: none; overflow: visible; }
+[data-fig="agent"] iframe { border-radius: 12px; }
+.chat { min-height: 0; display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: 12px; background: #181818; font-size: 13px; line-height: 1.7; }
+.chat b { font-size: 12px; font-weight: 500; color: var(--mute); }
+.said { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 10px; }
+.said p { margin: 0; flex-shrink: 0; color: var(--head); white-space: pre-line; }
+.said .you { align-self: flex-end; max-width: 88%; padding: 7px 12px; border-radius: 10px; background: #2e2e2e; }
+.said .wrote { font-size: 12px; color: var(--text); }
+.said .wrote::first-line { color: var(--mute); }
+.said .wait { color: var(--mute); }
+.ask { min-height: 38px; padding: 8px 12px; border-radius: 10px; background: #232323; color: var(--head); }
+/* The marks, each with what it does. */
+.marks { display: grid; grid-template-columns: auto 1fr; gap: 10px 32px; margin: 12px auto 0; }
+.marks dt { color: var(--mute); }
+.marks dt b { font-weight: 700; color: var(--coral); }
+.marks dd { margin: 0; }
 .veil { position: absolute; inset: 0; width: 100%; cursor: pointer; }
 .veil[hidden] { display: none; }
 figcaption { display: flex; align-items: center; gap: 16px; min-height: 44px; padding: 0 4px; font-size: 13px; }
@@ -123,6 +142,9 @@ figcaption { display: flex; align-items: center; gap: 16px; min-height: 44px; pa
   section { margin-top: 84px; }
   figure { margin-inline: -10px; }
   [data-fig="write"] .frame { height: 400px; }
+  [data-fig="agent"] .frame { height: 620px; grid-template: 270px minmax(0, 1fr) / minmax(0, 1fr); }
+  .marks { grid-template-columns: 1fr; gap: 0; }
+  .marks dd { margin-bottom: 12px; }
   figcaption { padding: 0 10px; }
 }
-@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .mark svg, .btn, .ver svg { transition: none; } }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .mark svg, .btn, .ver svg { transition: none; } #next svg { animation: none; } }

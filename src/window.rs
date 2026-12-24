@@ -441,13 +441,19 @@ mod view {
             static MODULE: OnceLock<usize> = OnceLock::new();
             let m = *MODULE.get_or_init(|| {
                 let p = crate::data_dir().join("WebView2Loader.dll");
-                if std::fs::read(&p).ok().as_deref() != Some(DLL) {
-                    let _ = std::fs::create_dir_all(crate::data_dir());
-                    let _ = std::fs::write(&p, DLL);
-                    // Not another one, left there because it could not be written over.
-                    if std::fs::read(&p).ok().as_deref() != Some(DLL) {
-                        return 0;
+                let there = || std::fs::read(&p).ok().as_deref() == Some(DLL);
+                // Another version's is held until that 321CUE has ended: it has just been updated.
+                for _ in 0..50 {
+                    if there() {
+                        break;
                     }
+                    let _ = std::fs::create_dir_all(crate::data_dir());
+                    if std::fs::write(&p, DLL).is_err() {
+                        std::thread::sleep(std::time::Duration::from_millis(100));
+                    }
+                }
+                if !there() {
+                    return 0;
                 }
                 let w: Vec<u16> = p.as_os_str().encode_wide().chain([0]).collect();
                 unsafe { LoadLibraryW(w.as_ptr()) as usize }

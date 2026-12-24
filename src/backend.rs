@@ -72,13 +72,17 @@ pub struct Param {
     pub default: f64,
 }
 
+/// How slow and how fast a line can be spoken, times the usual. Irodori leaves the end of a line
+/// out when it is faster (5 lines of 24 at 1.3, most at 1.6), and adds sounds of its own when slower.
+pub const SPEED: (f64, f64) = (0.7, 1.2);
+
 /// What Irodori-TTS-Server takes per request (its README, "Common irodori options", and `speed`).
 /// The MeanFlow release and DeNA's distilled ones (`…-PDD-4step`, run by tools/irodori_server.py)
 /// sample in a few fixed steps with the guidance in their weights: steps and scales do nothing.
 pub fn irodori_params(checkpoint: &str) -> Vec<Param> {
     let c = checkpoint.to_ascii_lowercase();
     let few = c.contains("-mf") || c.contains("-pdd-");
-    let mut v = vec![Param { key: "speed", label: "話す速さ", min: 0.5, max: 2.0, step: 0.05, default: 1.0 }];
+    let mut v = vec![Param { key: "speed", label: "話す速さ", min: SPEED.0, max: SPEED.1, step: 0.05, default: 1.0 }];
     if !few {
         v.extend([
             Param { key: "cfg_scale_speaker", label: "元の声への忠実度", min: 1.0, max: 10.0, step: 0.5, default: 5.0 },

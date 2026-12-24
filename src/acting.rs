@@ -94,6 +94,8 @@ impl Choice {
 pub struct Acting {
     emb: Arc<Embeddings>,
     entries: Vec<Entry>,
+    /// The English names that hold a comma, taken apart: (its words in small letters, the name).
+    whole: Vec<(Vec<String>, String)>,
     groups: serde_json::Value,
     /// One vector for each Japanese name: (entry, vector).
     index: RwLock<Option<Vec<(usize, Vec<f32>)>>>,
@@ -125,11 +127,17 @@ fn clean(s: &str) -> String {
     s.trim().trim_end_matches(['。', '、', '.', ',', ' ', '　']).trim().to_string()
 }
 
+fn apart(s: &str) -> impl Iterator<Item = &str> {
+    s.split([',', '、', '，']).map(str::trim).filter(|p| !p.is_empty())
+}
+
 impl Acting {
     pub fn new(emb: Arc<Embeddings>) -> Arc<Self> {
         let p: Palette = serde_json::from_str(PALETTE).expect("presets/irodori_v5.json");
+        let commas = p.entries.iter().filter(|e| Want::Acting.takes(e.kind) && e.en().contains(','));
         Arc::new(Self {
             emb,
+            whole: commas.map(|e| (apart(e.en()).map(str::to_lowercase).collect(), e.en().into())).collect(),
             entries: p.entries,
             groups: p.groups,
             index: RwLock::new(None),
@@ -186,12 +194,14 @@ impl Acting {
 
     /// Actings put together, each on its own: 得意げに,早口で (、 and ， too, as the IME types them).
     /// An English name may hold a comma itself (`cheerful, animated`): the longest one is taken whole.
-    fn parts(&self, w: &str) -> Vec<String> {
-        let ps: Vec<&str> = w.split([',', '、', '，']).map(str::trim).filter(|p| !p.is_empty()).collect();
+    /// Not a Japanese one (大声で、怒って): 0.1.0 took them apart, and another reading would part the lines from their takes.
+    pub fn parts(&self, w: &str) -> Vec<String> {
+        let ps: Vec<&str> = apart(w).collect();
+        let low: Vec<String> = ps.iter().map(|p| p.to_lowercase()).collect();
         let (mut out, mut i) = (Vec::new(), 0);
         while i < ps.len() {
-            let n = (2..=ps.len() - i).rev().find(|n| self.entries.iter().any(|e| e.en().eq_ignore_ascii_case(&ps[i..i + n].join(", ")))).unwrap_or(1);
-            out.push(ps[i..i + n].join(", "));
+            let (n, name) = self.whole.iter().filter(|(p, _)| low[i..].starts_with(p)).map(|(p, name)| (p.len(), name.as_str())).max_by_key(|x| x.0).unwrap_or((1, ps[i]));
+            out.push(name.to_string());
             i += n;
         }
         out
@@ -269,6 +279,9 @@ impl Acting {
         // Put together, each is turned on its own and they are read as one description, the scoped
         // one (<whisper>) last.
         let parts = self.parts(&w);
+        if want == Want::Acting && parts.len() == 1 && parts[0] != w {
+            return self.convert(&parts[0], want);
+        }
         if want == Want::Acting && parts.len() > 1 {
             let cs = parts.iter().map(|p| self.convert(p, want)).collect::<Result<Vec<_>, _>>()?;
             let plain: Vec<&str> = cs.iter().filter(|c| !c.scoped).map(|c| c.tag.trim_matches(['[', ']'])).collect();
@@ -393,9 +406,20 @@ mod tests {
             ("明るく、声をひそめて", "cheerful, animated, hushed, tense"),
             ("慌てて、恥ずかしそうに", "Flustered, stammering, hesitant, shy"),
             ("声をひそめて、ささやいて", "whisper, hushed, tense"),
+            ("感心して、明るく", "Admiring，cheerful,animated"),
         ] {
             assert_eq!(a.convert(ja, Want::Acting).unwrap().tag, a.convert(en, Want::Acting).unwrap().tag);
         }
+    }
+
+    /// Lines voiced by 0.1.0 keep their takes: the tags are part of a take's key.
+    #[test]
+    fn japanese_names_put_together_are_read_as_in_0_1_0() {
+        let tag = |w: &str| off().convert(w, Want::Acting).unwrap().tag;
+        assert_eq!(tag("大声で、怒って"), "[furious, shouting]");
+        assert_eq!(tag("大声で,怒って"), "[loud, furious, shouting]");
+        assert_eq!(tag("明るく,普段の声で"), "[cheerful, animated, calm, matter-of-fact]");
+        assert_eq!(tag("優しく、明るく、普段の声で"), "[gentle, reassuring, cheerful, animated, calm, matter-of-fact]");
     }
 
     #[test]

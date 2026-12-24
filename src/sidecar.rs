@@ -27,6 +27,9 @@ pub struct Entry {
     /// Louder or quieter than the take, in dB. None: as it is.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub gain: Option<f64>,
+    /// Spoken faster or slower than its persona usually speaks: times that. None: as usual.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub speed: Option<f64>,
 }
 
 /// A sound that is not in the script (music, an effect), at a time on a lane of its own.
@@ -102,6 +105,7 @@ impl Sidecar {
         for e in &mut self.lines {
             e.at = e.at.map(|x| x.clamp(0.0, DAY));
             e.gap = e.gap.map(|x| x.clamp(-DAY, DAY));
+            e.speed = e.speed.map(|x| x.clamp(crate::backend::SPEED.0, crate::backend::SPEED.1));
         }
         for s in &mut self.sounds {
             for x in [&mut s.start, &mut s.from, &mut s.len, &mut s.seconds, &mut s.fade_in, &mut s.fade_out] {
@@ -171,9 +175,10 @@ pub fn carry(old: &[Entry], new_lines: &[String]) -> Vec<Entry> {
         out[j].old = old[i].old.clone();
         out[j].at = old[i].at;
         out[j].gain = old[i].gain;
+        out[j].speed = old[i].speed;
     }
     // A line rewritten in its place (as many lines out as came in between the same ones) keeps
-    // where it stands: its gap and its pin. Its voice is made again, for its words are new.
+    // where it stands, its level and its speed. Its voice is made again, for its words are new.
     same.push((n, m));
     let (mut oi, mut nj) = (0, 0);
     for &(si, sj) in &same {
@@ -182,13 +187,14 @@ pub fn carry(old: &[Entry], new_lines: &[String]) -> Vec<Entry> {
                 out[nj + k].gap = old[oi + k].gap;
                 out[nj + k].at = old[oi + k].at;
                 out[nj + k].gain = old[oi + k].gain;
+                out[nj + k].speed = old[oi + k].speed;
             }
         }
         oi = si + 1;
         nj = sj + 1;
     }
-    // A line moved elsewhere, word for word the same, keeps its adoption, its old take, its level
-    // and its pin; it starts at the default gap, and so does the line that now comes after it.
+    // A line moved elsewhere, word for word the same, keeps its adoption, its old take, its level,
+    // its speed and its pin; it starts at the default gap, and so does the line that now comes after it.
     let matched_old: std::collections::HashSet<usize> = same.iter().map(|p| p.0).collect();
     let matched_new: std::collections::HashSet<usize> = same.iter().map(|p| p.1).collect();
     let mut free: Vec<usize> = (0..n).filter(|i| !matched_old.contains(i)).collect();
@@ -267,12 +273,13 @@ mod tests {
         let mut changed = e("@b [うん 楽しげに]", Some("t2"));
         changed.gap = Some(1.2);
         changed.at = Some(4.75);
+        changed.speed = Some(1.2);
         let old = vec![e("@a いた", Some("t1")), changed, e("@a 帰る", Some("t3"))];
         let new = vec!["@a いた".to_string(), "@b [うん 優しく]".to_string(), "@a 帰る".to_string()];
         let out = carry(&old, &new);
         assert_eq!(out[1].take, None);
         assert_eq!(out[1].gap, Some(1.2));
-        assert_eq!(out[1].at, Some(4.75));
+        assert_eq!((out[1].at, out[1].speed), (Some(4.75), Some(1.2)));
         assert_eq!(out[2].take.as_deref(), Some("t3"));
         // A line put in between is new; it takes nothing from its neighbours.
         let new = vec!["@a いた".to_string(), "@c 新しい".to_string(), "@b [うん 楽しげに]".to_string(), "@a 帰る".to_string()];

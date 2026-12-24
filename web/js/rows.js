@@ -55,7 +55,8 @@ function offsetOf(text, node, at) {
 // The letters of a line chosen from one place in it to the one the hand is at.
 function chooseTo(text, from, e) {
   const b = text.getBoundingClientRect();
-  const f = offsetAtPoint(text, e.clientX, Math.max(b.top + 1, Math.min(b.bottom - 1, e.clientY)));
+  // Beside the line it is at that end of it.
+  const f = offsetAtPoint(text, Math.max(b.left + 1, Math.min(b.right - 1, e.clientX)), Math.max(b.top + 1, Math.min(b.bottom - 1, e.clientY)));
   const s = f === null ? null : rangeAt(text, from, from), t = s && rangeAt(text, f, f);
   if (t) getSelection().setBaseAndExtent(s.startContainer, s.startOffset, t.startContainer, t.startOffset);
 }
@@ -69,7 +70,7 @@ function makeRow(raw) {
   const text = r.querySelector(".text");
   // Only what is typed in opens a mark: a letter taken away (Backspace) that leaves a ( or [ before
   // the caret is not the start of a new one.
-  text.addEventListener("input", e => { row.dirty = true; if ($("gen-go").disabled) paintGen(); fitHead(row, e.isComposing); if (!e.isComposing && liveKind(row)) { fitHead(row); return; } if (!e.isComposing && (!e.inputType || e.inputType === "insertText" || e.inputType === "insertCompositionText")) typedMark(row); idleCommit(row); paintThreads(); });
+  text.addEventListener("input", e => { row.dirty = true; row.undone = e.inputType === "historyUndo"; if ($("gen-go").disabled) paintGen(); fitHead(row, e.isComposing); if (!e.isComposing && liveKind(row)) { fitHead(row); return; } if (!e.isComposing && (!e.inputType || e.inputType === "insertText" || e.inputType === "insertCompositionText")) typedMark(row); idleCommit(row); paintThreads(); });
   text.addEventListener("compositionend", () => setTimeout(() => { fitHead(row); if (!liveKind(row)) typedMark(row); fitHead(row); }));
   // Several lines pasted are several lines of the script, each as its mark says; a line with no mark
   // is said by the one speaking, as a line begun with Enter is. One line goes in as typed letters do.
@@ -371,7 +372,7 @@ function setPaintContext() {
 // A row is painted from its place, its line, what the server knows of it and the context above. When
 // none of these changed since it was last painted, painting it again would draw the same thing.
 function rowKey(i) {
-  return `${i}\u0000${rows[i].raw}\u0000${JSON.stringify(lineState(i))}\u0000${paintContext}`;
+  return `${i}\u0000${rows[i].raw}\u0000${JSON.stringify(lineState(i))}\u0000${speedOf(rows[i], i)}\u0000${paintContext}`;
 }
 // Paint the rows that changed, and fit all their acting labels in one pass of measuring.
 function paintRows(all) {
@@ -470,15 +471,19 @@ function paintLineActing(row, p) {
   }
   // The whole height of the line answers the hand; what is drawn sits by the words, inside it.
   // Actings put together stand one under another, each pressed on its own.
-  lab.classList.toggle("none", !p.acting);
+  const spd = speedOf(row);
+  lab.classList.toggle("none", !p.acting && spd === 1);
   lab.textContent = "";
-  if (!p.acting) { lab.appendChild(el("span", "in", T`＋演技`)); lab.title = ""; lab.classList.remove("err"); return; }
+  if (!p.acting && spd === 1) { lab.appendChild(el("span", "in", T`＋演技`)); lab.title = ""; lab.classList.remove("err"); return; }
   const conv = state && state.acting && state.acting.acting;
-  const known = !!conv && (conv[p.acting] || actingKnown(p.acting));
-  lab.appendChild(el("span", "in")).appendChild(actingName(p.acting));
+  const known = !p.acting || !!conv && (conv[p.acting] || actingKnown(p.acting));
+  const to = lab.appendChild(el("span", "in"));
+  if (p.acting) to.appendChild(actingName(p.acting));
+  // Only that it is faster or slower: by how much is told to the hand, and in its window.
+  if (spd !== 1) to.appendChild(icon(spd > 1 ? "faster" : "slower", "ic spd"));
   lab.classList.toggle("err", !!conv && !known);
   // Cut short when long: the whole is told to the hand on it.
-  lab.title = conv && !known ? T`演技タグに変換できません` : p.acting;
+  lab.title = [conv && !known ? T`演技タグに変換できません` : p.acting, spd !== 1 && T`${spd}倍`].filter(Boolean).join(" · ");
 }
 // An acting as written, put together or not (得意げに、早口で): one name, its dot the first one's colour.
 function actingName(acting) {
@@ -501,6 +506,44 @@ function setLineActing(row, label) {
   dropPick();
   save();
 }
+// How fast a line is spoken, times what is usual for its persona. Kept on the row for the moment its
+// words are new and nothing is known of them yet.
+function speedOf(row, i = rows.indexOf(row)) {
+  const ls = lineState(i);
+  if (ls && ls.dialogue != null) row.speed = (TL().lines[ls.dialogue] || {}).speed || 1;
+  return row.speed || 1;
+}
+// Set in the same window as the acting, for both are how the line is spoken: its voice is made again.
+function speedRow(row) {
+  const h = state && state.health, d = h && [h, ...Object.values(h.by_model || {})].flatMap(m => m.params || []).find(d => d.key === "speed");
+  if (!d) return null;   // no model at hand takes one
+  const p = persona(parseRaw(readRow(row)).speaker), usual = (p && p.speed) || 1;
+  // As far as the persona's own speed leaves room for, on the same steps.
+  const min = Math.ceil(d.min / usual / d.step - 1e-6) * d.step, max = Math.floor(d.max / usual / d.step + 1e-6) * d.step;
+  const r = el("div", "pk-set"), s = el("input", "range"), v = el("span");
+  Object.assign(s, { type: "range", min, max, step: d.step, value: speedOf(row) });
+  s.setAttribute("aria-label", told(d.label));
+  const now = () => Math.round(s.value * 100) / 100;
+  const show = () => { v.textContent = T`${now()}倍`; s.style.setProperty("--at", `${100 * (s.value - min) / (max - min)}%`); };
+  // Among chosen lines, every spoken one of them gets it.
+  const i = rows.indexOf(row), of = [i, ...pickedBesides(i)].map(j => rows[j]).filter(r => parseRaw(r.raw).kind === "dialogue");
+  const mixed = of.some(r => speedOf(r) !== speedOf(row));
+  let sent = mixed ? null : speedOf(row);
+  const put = () => {
+    const x = now();
+    if (x === sent) return;
+    sent = x;
+    show();
+    tlEdit(number => api("POST", "/api/linespeed", { dialogues: of.map(number), speed: x }));
+  };
+  s.oninput = show;
+  // A press where it stands is no change to the browser, but makes lines of several speeds one.
+  s.onchange = s.onclick = put;
+  r.append(el("span", "", told(d.label)), s, v);
+  show();
+  if (mixed) v.textContent = "—";
+  return r;
+}
 // The window for a line's own acting, under the place it was asked from.
 // typing: asked while typing the line, which is typed on at its head after the window closes.
 function lineActingPicker(row, r, typing, head, from) {
@@ -520,7 +563,7 @@ function lineActingPicker(row, r, typing, head, from) {
   const many = pickedBesides(rows.indexOf(row)).length > 0;
   const done = label => { closeSelbar(true); setLineActing(row, label); if (!many) after(); };
   candidatePicker(selbar, "acting", T`この行全体の演技`, c => done(c.label), cur ? () => done(null) : null, cur,
-    { onFree: q => done(q), onCancel: () => { closeSelbar(true); after(); }, onBack: () => { closeSelbar(true); after(); } });
+    { foot: speedRow(row), onFree: q => done(q), onCancel: () => { closeSelbar(true); after(); }, onBack: () => { closeSelbar(true); after(); } });
 }
 function openLineActing(row, lab, byKey) {
   const typing = row.el.classList.contains("focus");
@@ -640,9 +683,9 @@ function paintTakes(i, side) {
   // Takes made under conditions that no longer hold (another model, voice, setting): faint,
   // heard and chosen like the others, so the line can stay with them or go back to them.
   for (const t of (ls && ls.old_takes) || []) {
-    const c = takeCell(T`旧`, t.url, `old ${chosen === t.id ? "adopted" : ""}`);
-    c.title = (t.seconds ? T`${t.seconds.toFixed(1)}秒　` : "") + T`変更前の設定で作ったテイク。` + (chosen === t.id ? T`採用中` : T`クリックで採用`);
-    c.setAttribute("aria-label", T`変更前の設定のテイクを採用`);
+    const c = takeCell(T`前`, t.url, `old ${chosen === t.id ? "adopted" : ""}`);
+    c.title = (t.seconds ? T`${t.seconds.toFixed(1)}秒　` : "") + T`変える前の声。` + (chosen === t.id ? T`採用中` : T`クリックで採用`);
+    c.setAttribute("aria-label", T`変える前の声を採用`);
     c.onclick = () => press(i, t.id);
     box.appendChild(c);
   }

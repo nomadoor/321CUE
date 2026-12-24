@@ -377,6 +377,10 @@ async function candidatePicker(box, want, cap, onPick, onRemove, current, extra 
   }
   const bodyEl = el("div", "pk-body");
   box.append(top, bodyEl);
+  if (extra.foot) {
+    box.append(extra.foot);
+    extra.foot.onkeydown = e => { if (e.key === "Escape") { e.preventDefault(); extra.onCancel(); } };
+  }
   const typed = () => ({ q: inp.value.trim() });
   const pick = c => onPick(c);
   const freeIn = q => extra.onFree(q);

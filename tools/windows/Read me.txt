@@ -7,6 +7,8 @@
 321CUE opens, and is added to the Start menu. No administrator rights are needed.
 To use it without installing, open 321cue.exe itself.
 
+When a newer version is out, "Update" appears at the bottom left of the window.
+
 The voices speak Japanese. The app is shown in English or Japanese, chosen in Settings.
 
 When first opened, it downloads a model for finding acting words (about 500 MB).
@@ -15,8 +17,8 @@ It works without a GPU, but takes longer.
 
 To remove it, delete 321CUE from the Start menu, and these three folders:
 %LOCALAPPDATA%\Programs\321CUE
-%LOCALAPPDATA%\321cue (your personas, the engine that makes the voices, the settings)
+%LOCALAPPDATA%\321cue (your personas and their voices, the engine that makes the voices, the settings)
 %LOCALAPPDATA%\speech.cpp (the voice model)
-Your scripts and voices stay in the 321CUE folder in your user folder.
+Your scripts and the lines voiced for them stay in the 321CUE folder in your user folder.
 
 https://github.com/nomadoor/321CUE

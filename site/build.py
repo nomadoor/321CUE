@@ -38,13 +38,14 @@ for e in preset["entries"]:
     for w in e["ja"]:
         if e["kind"] != "event" and w in {x for l in written for x in l.split("、")}:
             items.append({"group": e["group"], "label": w, "scoped": False, "tag": e.get("tag", ""), "en": e.get("tag", "").strip("[]<>")})
-# The sounds that have voices here.
-sounds = [{"group": e["group"], "label": e["ja"][0], "scoped": False, "tag": e["tag"], "en": e["tag"].strip("[]<>")} for e in preset["entries"] if e["kind"] == "event" and f"({e['ja'][0]})" in voices]
-sounds.sort(key=lambda s: s["label"] != "あくび")   # the one with a voice here comes first
+# The sounds to choose from in the figure of the fillers (the first has a voice there), and with them those in the other scripts.
+offered = ["くすくす", "ふふっ", "深いため息", "ため息", "息をのむ", "咳払い"]
+sounds = [{"group": e["group"], "label": e["ja"][0], "scoped": False, "tag": e["tag"], "en": e["tag"].strip("[]<>")} for e in preset["entries"] if e["kind"] == "event" and (e["ja"][0] in offered or f"({e['ja'][0]})" in voices)]
+assert set(offered) <= {s["label"] for s in sounds}
 # Two put together (眠そうに、ゆっくり) stand under the first one's color.
 items += [{**next(i for i in items if i["label"] == l.split("、")[0]), "label": l, "en": ", ".join(i["en"] for w in l.split("、") for i in items if i["label"] == w)} for l in sorted(written) if "、" in l]
 assert written <= {i["label"] for i in items}, written - {i["label"] for i in items}
-(app / "data.js").write_text(f"const ACTING = {json.dumps({'acting': {'groups': list(KINDS.items()), 'items': [i for i in items if i['label'] in voiced]}, 'known': items, 'sound': {'groups': list(KINDS.items()), 'items': sounds}}, ensure_ascii=False)};\n")
+(app / "data.js").write_text(f"const ACTING = {json.dumps({'acting': {'groups': list(KINDS.items()), 'items': [i for i in items if i['label'] in voiced]}, 'known': items, 'sounds': sounds, 'sound': {'groups': list(KINDS.items()), 'items': sorted((s for s in sounds if s['label'] in offered), key=lambda s: offered.index(s['label']))}}, ensure_ascii=False)};\n")
 
 # The version the download buttons give: the latest release, not the one being made (Cargo.toml).
 tag = subprocess.run(["gh", "release", "view", "-R", "nomadoor/321CUE", "--json", "tagName", "--jq", ".tagName"], check=True, capture_output=True, text=True).stdout.strip()
