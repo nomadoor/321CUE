@@ -105,6 +105,8 @@ $("set-url").addEventListener("keydown", e => { if (e.key === "Enter") $("set-ur
 onChoice($("set-theme"), "theme", setTheme);
 onChoice($("set-lang"), "lang", l => {
   if (l === LANG) return;
+  // The field just left is being saved.
+  while (sending.size) await Promise.allSettled([...sending]);
   localStorage.setItem("cue.lang", l);
   sessionStorage.setItem("cue.settings", "1");
   location.reload();

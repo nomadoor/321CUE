@@ -125,4 +125,4 @@ figcaption { display: flex; align-items: center; gap: 16px; min-height: 44px; pa
   [data-fig="write"] .frame { height: 400px; }
   figcaption { padding: 0 10px; }
 }
-@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .mark svg, .btn, .ver svg { transition: none; } }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .mark svg, .btn, .ver svg { transition: none; } #next svg { animation: none; } }

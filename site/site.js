@@ -81,18 +81,18 @@ const figs = [...document.querySelectorAll("figure")].map(box => {
     f.idle();
     if (kind === "write") lead();
   };
-  f.stop = () => { f.turn = null; f.cue().end(); f.idle(); };
+  f.stop = () => { f.turn = null; f.cue().end(); f.cue().volume(vol); f.idle(); };
   // Left for another figure before its end: its voice sinks, and it is shown from the start the next time.
   f.leave = async () => {
     const me = f.turn;
     f.state = "leave";
     for (let k = 9; k >= 0 && f.turn === me; k--) { f.cue().volume(vol * k / 10); await new Promise(r => setTimeout(r, 35)); }
-    if (f.turn === me) f.stop();
-    f.cue().volume(vol);
-    f.seen = false;
+    // Stopped or shown again by hand meanwhile: that stands.
+    if (f.turn === me) { f.stop(); f.seen = false; }
   };
-  veil.onclick = () => { if (f.state === "show") f.stop(); };
-  again.onclick = () => f.state === "show" ? f.stop() : f.show();
+  const on = () => f.state === "show" || f.state === "leave";
+  veil.onclick = () => { if (on()) f.stop(); };
+  again.onclick = () => on() ? f.stop() : f.show();
   button("again", L("実演を見る", "Watch the demo"));
   if (still) veil.hidden = true;
   return f;

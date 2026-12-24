@@ -481,7 +481,7 @@ function paintWave(box, url, look = url, n = 1) {
   const step = () => { if (!going) walk(); };
   const walk = () => {
     const on = current && (n > 1 ? current.el === box : current.url === url) && sounds();
-    const at = on ? ((current.say || 0) + (audio.duration ? audio.currentTime / audio.duration : 0)) / n : 0;
+    const at = on ? ((n > 1 && current.say || 0) + (audio.duration ? audio.currentTime / audio.duration : 0)) / n : 0;
     [...w.children].forEach((b, i) => b.classList.toggle("past", on && i / 16 <= at));
     going = box.isConnected && (on || box.matches(":hover"));
     if (going) requestAnimationFrame(walk);
@@ -532,7 +532,8 @@ function sayCell(p, v, ln, words, press, after = []) {
   const next = (k, kept, heard) => {
     waits = null;
     if (k === all.length) return;
-    if (!urls[k]) waits = () => next(k, kept, heard);
+    const had = stops;
+    if (!urls[k]) waits = () => { if (stops === had) next(k, kept, heard); };
     else if (!current && !scene && audio.src === heard && c.offsetParent && (kept || c.matches(":hover"))) go(k, kept);
   };
   const fill = async () => {
@@ -541,9 +542,9 @@ function sayCell(p, v, ln, words, press, after = []) {
     const turn = c.turn;
     for (let k = 1; k < all.length; k++) {
       if (urls[k]) continue;
-      const r = await trial(all[k]);
+      const r = await trial(all[k]).catch(() => null);
       if (!c.isConnected || turn !== c.turn) return;
-      if (!r.ok) break;
+      if (!r || !r.ok) break;
       urls[k] = (await r.json()).url;
       if (waits) waits();
     }
@@ -595,13 +596,13 @@ function sayCell(p, v, ln, words, press, after = []) {
     const turn = c.turn;
     button("ask busy", null).append(el("span", "", T`生成中…`));
     // Not `send`: 321CUE does not wait to end for a voice to be made.
-    const r = await trial(ln);
+    const r = await trial(ln).catch(() => null);
     if (!c.isConnected || turn !== c.turn) return false;
     c.busy = false;
-    if (!r.ok) {
+    if (!r || !r.ok) {
       const b = button("ask failed", () => c.make(true));
       b.append(el("span", "", T`生成できませんでした`));
-      b.title = await said(r);
+      b.title = r ? await said(r) : T`321CUE から返事がありません`;
       return false;
     }
     const url = (await r.json()).url;

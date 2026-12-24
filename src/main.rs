@@ -657,6 +657,12 @@ fn typed_dir(t: &str) -> Result<PathBuf, String> {
     }
     if !p.is_dir() {
         return Err(format!("フォルダが見つかりません：{}", p.display()));
+/// Nothing written in a sample, nothing chosen or moved (its .json), no take made.
+fn untouched(root: &std::path::Path, (name, text): (&str, &str)) -> bool {
+    let script = root.join(name);
+    let takes = std::fs::read_dir(script.with_extension("takes")).into_iter().flatten().flatten().flat_map(|d| std::fs::read_dir(d.path())).flatten().count();
+    std::fs::read_to_string(&script).is_ok_and(|t| t == text) && !script.with_extension("json").exists() && takes <= SAMPLE_TAKES.len()
+}
     }
     Ok(p)
 }
@@ -2122,7 +2128,7 @@ async fn open_script(State(h): State<App>, Json(b): Json<NameBody>) -> Response 
     // on, the one in the other language, not written in, goes to the bin.
     if b.sample
         && read_settings(&h.set.data)["guide"] == true
-        && std::fs::read_to_string(h.set.root().join(other.0)).is_ok_and(|t| t == other.1)
+        && untouched(&h.set.root(), other)
     {
         return trash_items(State(h), Json(TrashBody { items: vec![other.0.into()], untitled: None })).await;
     }
@@ -2323,3 +2329,10 @@ mod tests {
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }
+        assert!(untouched(&dir, sample));
+        let json = dir.join(sample.0).with_extension("json");
+        std::fs::write(&json, "{}").unwrap();
+        assert!(!untouched(&dir, sample), "a clip was moved");
+        std::fs::remove_file(json).unwrap();
+        std::fs::write(dir.join(sample.0).with_extension("takes").join(&keys[0]).join("2.wav"), "").unwrap();
+        assert!(!untouched(&dir, sample), "a take was made");

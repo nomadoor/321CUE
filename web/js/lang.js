@@ -18,7 +18,8 @@ let serverForms = null;
 function told(s) {
   const words = SERVER[LANG];
   if (!words || !s) return s;
-  if (words[s] !== undefined) return words[s];
+  // Its own words only: a group may be called constructor.
+  if (Object.hasOwn(words, s)) return words[s];
   serverForms ||= Object.keys(words).filter(k => k.includes("{0}")).sort((a, b) => b.length - a.length)
     .map(k => [new RegExp(`^${k.split(/\{\d\}/).map(x => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("([^]*?)")}$`), words[k], [...k.matchAll(/(.?)\{\d\}/g)].map(m => m[1] === "「")]);
   for (const [form, to, names] of serverForms) {

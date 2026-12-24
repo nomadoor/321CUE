@@ -189,8 +189,11 @@ impl Acting {
     fn parts(&self, w: &str) -> Vec<String> {
         let ps: Vec<&str> = w.split([',', '、', '，']).map(str::trim).filter(|p| !p.is_empty()).collect();
         let (mut out, mut i) = (Vec::new(), 0);
+        // No more of them than the longest name has.
+        let most = self.entries.iter().map(|e| e.en().split(',').count()).max().unwrap_or(1);
         while i < ps.len() {
-            let n = (2..=ps.len() - i).rev().find(|n| self.entries.iter().any(|e| e.en().eq_ignore_ascii_case(&ps[i..i + n].join(", ")))).unwrap_or(1);
+            let named = |n: &usize| { let w = ps[i..i + n].join(", "); self.entries.iter().any(|e| e.en().eq_ignore_ascii_case(&w)) };
+            let n = (2..=most.min(ps.len() - i)).rev().find(named).unwrap_or(1);
             out.push(ps[i..i + n].join(", "));
             i += n;
         }
