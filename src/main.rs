@@ -363,7 +363,6 @@ async fn run(args: Args, window: Option<window::Handle>) -> anyhow::Result<()> {
         )
         .route("/api/images", get(images_list))
         .route("/api/images/{file}", axum::routing::delete(image_remove))
-        .route("/faces/{file}", get(face))
         .route("/mcp", post(mcp_post).get(|| async { StatusCode::METHOD_NOT_ALLOWED }))
         .route("/api/pin", post(set_pin))
         // A song of some minutes, as the page sends it: a wav.
@@ -460,12 +459,6 @@ async fn app_js() -> impl IntoResponse {
 /// Read before the page is drawn, so apart from the rest.
 async fn theme_js() -> impl IntoResponse {
     ([(header::CONTENT_TYPE, "text/javascript; charset=utf-8"), (header::CACHE_CONTROL, "no-cache")], include_str!("../web/theme.js"))
-}
-async fn face(Path(file): Path<String>) -> Response {
-    match persona::FACES.iter().find(|(n, _)| *n == file) {
-        Some((_, b)) => ([(header::CONTENT_TYPE, "image/svg+xml"), (header::CACHE_CONTROL, "no-cache")], *b).into_response(),
-        None => StatusCode::NOT_FOUND.into_response(),
-    }
 }
 async fn style_css() -> impl IntoResponse {
     ([(header::CONTENT_TYPE, "text/css; charset=utf-8"), (header::CACHE_CONTROL, "no-cache")], include_str!("../web/style.css"))
@@ -596,15 +589,15 @@ fn saved_dir(data: &std::path::Path, key: &str) -> Option<PathBuf> {
 /// Puts the sample script and the two who speak in it, leaving what is there already.
 fn put_sample(root: &std::path::Path, personas: &std::path::Path) -> std::io::Result<()> {
     let new = |p: PathBuf, bytes: &[u8]| if p.exists() { Ok(()) } else { std::fs::write(p, bytes) };
-    for (name, caption, image, color, wav) in [
-        ("ニナ", "二十代前半の女性の声。明るく華やかで、表情ゆたかな声質。", "faces/young-woman.svg", 6, &include_bytes!("../presets/sample/nina.wav")[..]),
-        ("イチ", "元気な少年の声。やや高めで、まっすぐでさわやかな声質。", "faces/young-man.svg", 5, &include_bytes!("../presets/sample/ichi.wav")[..]),
+    for (name, caption, color, wav) in [
+        ("ニナ", "二十代前半の女性の声。明るく華やかで、表情ゆたかな声質。", 6, &include_bytes!("../presets/sample/nina.wav")[..]),
+        ("イチ", "元気な少年の声。やや高めで、まっすぐでさわやかな声質。", 5, &include_bytes!("../presets/sample/ichi.wav")[..]),
     ] {
         if personas.join(format!("{name}.json")).exists() {
             continue;
         }
         new(personas.join(format!("{name}.wav")), wav)?;
-        let v = serde_json::json!({ "voice_caption": caption, "image": image, "color": color, "ref_wav": format!("{name}.wav") });
+        let v = serde_json::json!({ "voice_caption": caption, "color": color, "ref_wav": format!("{name}.wav") });
         std::fs::write(personas.join(format!("{name}.json")), format!("{v:#}\n"))?;
     }
     let script = root.join(SAMPLE);

@@ -838,8 +838,8 @@ body.loading .bar, body.loading #timeline, body.loading #editor, body.loading .p
 @supports (field-sizing: content) { #p-own-text { field-sizing: content; height: auto; max-height: 56px; } }
 .p-set { display: flex; align-items: center; gap: 12px; margin: 24px 0 12px; font-size: 12px; color: var(--sub); }
 #p-sets { font-size: 13px; }
-#p-lines .say { height: 56px; }
 #p-lines { scroll-margin: 16px; }
+#p-lines .say { height: 56px; }
 #p-lines .say:hover { background: var(--side); }
 #p-lines .say.on { background: var(--seg); }
 #p-lines .tt { flex: 1; min-width: 0; }

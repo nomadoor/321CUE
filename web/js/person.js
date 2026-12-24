@@ -189,7 +189,7 @@ function paintPeople() {
   $("pl-count").textContent = `${state.personas.length}人`;
   if (!selectedPerson || !persona(selectedPerson)) selectedPerson = state.personas[0] ? state.personas[0].name : null;
   const all = [...state.personas].sort(peopleLook.sort === "changed" ? (a, b) => (b.changed || 0) - (a.changed || 0) : (a, b) => byName(a.name, b.name));
-  redrawn(box, [all, isDark()], () => peopleTiles(box, all));
+  redrawn(box, [all, isDark(), peopleLook.look], () => peopleTiles(box, all));
 }
 function peopleTiles(box, all) {
   const keep = new Map([...box.querySelectorAll(".tile[data-name]")].map(c => [c.dataset.name, c])), out = [];
@@ -203,7 +203,8 @@ function peopleTiles(box, all) {
     t.className = p.refused ? "tile refused" : "tile";
     if (!t.firstChild) t.innerHTML = `<span class="pic"></span><span class="t-name"></span><span class="t-when"></span>`;
     t.querySelector(".t-when").textContent = dayOf(p.changed);
-    paintPortrait(t.querySelector(".pic"), p.name, p.image_url, p.voice_url, false);
+    // Too small for its letter in the list, where the name is beside it.
+    paintPortrait(t.querySelector(".pic"), p.name, p.image_url, p.voice_url, peopleLook.look !== "list");
     t.querySelector(".t-name").textContent = p.name;
     t.onclick = () => { location.hash = personPage(p.name); };
     // Heard without opening: the button on its picture, there while the hand is on it.
@@ -773,7 +774,7 @@ $("p-model").onclick = () => {
     }
   });
 };
-// The picture and colour: the shipped pictures, then the ones added and +, then colours.
+// The picture and colour: the pictures added and +, then colours.
 // The one worn, pressed again, is taken off.
 $("p-avatar").onclick = () => {
   if (!$("pop").hidden && $("pop").classList.contains("faces")) { hidePop(); return; }
@@ -797,19 +798,17 @@ async function paintFaces() {
     b.onclick = onclick;
     return b;
   };
-  const shipped = el("div", "faces-grid"), mine = el("div", "faces-grid");
+  const mine = el("div", "faces-grid");
   for (const im of images) {
     const b = cell(cur === im.id, b => { const i = el("img"); i.src = im.url; i.alt = ""; b.appendChild(i); }, () => set({ image: cur === im.id ? "" : im.id }));
-    if (!im.builtin) {
-      const x = el("span", "x", "✕");
-      x.setAttribute("aria-label", "この画像を削除");
-      x.onclick = async ev => {
-        ev.stopPropagation();
-        if (await api("DELETE", `/api/images/${encodeURIComponent(im.id.slice("images/".length))}`)) { await refresh(false); await reloadPerson(); paintFaces(); }
-      };
-      b.appendChild(x);
-    }
-    (im.builtin ? shipped : mine).appendChild(b);
+    const x = el("span", "x", "✕");
+    x.setAttribute("aria-label", "この画像を削除");
+    x.onclick = async ev => {
+      ev.stopPropagation();
+      if (await api("DELETE", `/api/images/${encodeURIComponent(im.id.slice("images/".length))}`)) { await refresh(false); await reloadPerson(); paintFaces(); }
+    };
+    b.appendChild(x);
+    mine.appendChild(b);
   }
   const add = el("button", "face add");
   add.innerHTML = svg("plus");
@@ -827,7 +826,7 @@ async function paintFaces() {
     colors.appendChild(b);
   });
   pop.textContent = "";
-  pop.append(shipped, mine, colors);
+  pop.append(mine, colors);
   // Clear of the round portrait, not touching it.
   const r = $("p-avatar").getBoundingClientRect();
   place(pop, { left: r.left, top: r.top, bottom: r.bottom + 10 });

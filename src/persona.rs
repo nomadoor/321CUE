@@ -60,7 +60,7 @@ pub struct PersonaView {
     pub model: Option<String>,
     /// The model the next candidates are made with.
     pub cast_model: Option<String>,
-    /// Which picture it wears: `faces/…` (shipped) or `images/…` (added), if any.
+    /// Which of the added pictures it wears (`images/…`), if any.
     pub image: Option<String>,
     /// URL of the portrait, if one was put.
     pub image_url: Option<String>,
@@ -78,24 +78,10 @@ pub const IMAGE_EXTS: [&str; 4] = ["png", "jpg", "webp", "gif"];
 /// How many colours the page offers behind a persona.
 pub const COLORS: u8 = 8;
 
-/// Pictures that come with the app, served at /faces/. They can be worn, not removed.
-/// shortcut: placeholder drawings, to be replaced by the owner's.
-pub const FACES: [(&str, &[u8]); 8] = [
-    ("boy.svg", include_bytes!("../web/faces/boy.svg")),
-    ("girl.svg", include_bytes!("../web/faces/girl.svg")),
-    ("young-man.svg", include_bytes!("../web/faces/young-man.svg")),
-    ("young-woman.svg", include_bytes!("../web/faces/young-woman.svg")),
-    ("man.svg", include_bytes!("../web/faces/man.svg")),
-    ("woman.svg", include_bytes!("../web/faces/woman.svg")),
-    ("old-man.svg", include_bytes!("../web/faces/old-man.svg")),
-    ("old-woman.svg", include_bytes!("../web/faces/old-woman.svg")),
-];
-
 #[derive(Serialize)]
 pub struct ImageItem {
     pub id: String,
     pub url: String,
-    pub builtin: bool,
 }
 
 /// The name of one file, and no way to another folder, drive or computer: what a file or a request
@@ -179,29 +165,19 @@ impl Personas {
 
     /// Where a picture's id is served, if it is there.
     fn image_url(&self, id: &str) -> Option<String> {
-        if let Some(f) = id.strip_prefix("faces/") {
-            return FACES.iter().any(|(n, _)| *n == f).then(|| format!("/faces/{f}"));
-        }
         let f = id.strip_prefix("images/").filter(|f| plain_file(f))?;
         let t = std::fs::metadata(self.images_dir().join(f)).ok()?.modified().ok()?;
         let t = t.duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
         Some(format!("/personas/images/{}?v={t}", in_url(f)))
     }
 
-    /// The pictures to choose from: the shipped ones, then those added, oldest first.
+    /// The pictures to choose from: those added, oldest first.
     pub fn images(&self) -> Vec<ImageItem> {
-        let mut v: Vec<ImageItem> = FACES.iter().map(|(f, _)| ImageItem { id: format!("faces/{f}"), url: format!("/faces/{f}"), builtin: true }).collect();
         let mut mine: Vec<(Option<std::time::SystemTime>, String)> = std::fs::read_dir(self.images_dir())
             .map(|rd| rd.flatten().filter_map(|e| Some((e.metadata().and_then(|m| m.modified()).ok(), e.file_name().to_str()?.to_string()))).collect())
             .unwrap_or_default();
         mine.sort();
-        for (_, f) in mine {
-            let id = format!("images/{f}");
-            if let Some(url) = self.image_url(&id) {
-                v.push(ImageItem { id, url, builtin: false });
-            }
-        }
-        v
+        mine.into_iter().map(|(_, f)| format!("images/{f}")).filter_map(|id| Some(ImageItem { url: self.image_url(&id)?, id })).collect()
     }
 
     /// Keep a picture among the shared ones. Returns its id.
@@ -218,7 +194,7 @@ impl Personas {
 
     /// Take an added picture away (to `discarded/`); the personas that wore it go without.
     pub fn remove_image(&self, id: &str) -> Result<()> {
-        let Some(f) = id.strip_prefix("images/").filter(|f| plain_file(f)) else { bail!("付属の画像は削除できません") };
+        let Some(f) = id.strip_prefix("images/").filter(|f| plain_file(f)) else { bail!("画像が見つかりません") };
         let from = self.images_dir().join(f);
         if from.is_file() {
             let to = self.dir.join("discarded").join("images");
@@ -957,10 +933,10 @@ mod tests {
         let p = Personas::new(dir.clone());
         assert_eq!(p.view("あ").image.as_deref(), Some("images/あ.png"));
         assert!(!dir.join("あ.png").exists());
-        assert_eq!(p.images().iter().filter(|i| i.builtin).count(), FACES.len());
-        assert_eq!(p.images().last().unwrap().id, "images/あ.png");
-        p.set_image("あ", "faces/girl.svg").unwrap();
-        assert_eq!(p.view("あ").image_url.as_deref(), Some("/faces/girl.svg"));
+        assert_eq!(p.images().iter().map(|i| i.id.as_str()).collect::<Vec<_>>(), ["images/あ.png"]);
+        // 0.1.0 came with pictures of its own: who wore one goes without.
+        std::fs::write(dir.join("い.json"), r#"{"image": "faces/girl.svg"}"#).unwrap();
+        assert_eq!(p.view("い").image_url, None);
         assert!(p.set_image("あ", "images/../あ.json").is_err());
         assert!(p.set_image("あ", "faces/none.svg").is_err());
         p.set_color("あ", 3).unwrap();
