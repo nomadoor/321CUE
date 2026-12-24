@@ -56,7 +56,7 @@ Beside a script `Episode 1.txt`, 321CUE makes:
 | `Episode 1.media/` | Audio and video put on the timeline |
 | `Episode 1.export/` | What you exported, unless you chose another location |
 
-To remove 321CUE, delete the app and the last two folders in the first table. On Windows, the app is `%LOCALAPPDATA%\Programs\321CUE` and 321CUE in the Start menu.
+To uninstall 321CUE, delete the app and the last two folders in the first table. Your scripts and the voices of their lines stay. On Windows, the app is `%LOCALAPPDATA%\Programs\321CUE` and 321CUE in the Start menu.
 
 ## Models
 
@@ -82,7 +82,7 @@ These are for starting 321CUE from a terminal. No window opens then, so open `ht
 | Option | Default | Meaning |
 |---|---|---|
 | `--root` | The one chosen in Settings, or else the script's folder | The folder of scripts shown on the left |
-| `--personas` | The one chosen in Settings, or else `personas` in the folder in the table above | The folder of personas |
+| `--personas` | The one chosen in Settings, or else `personas` in the `321cue` folder under "Where files are kept" | The folder of personas |
 | `--port` | `3210` | The port |
 | `--takes` | `4` | Takes made for each line. If you changed the number in Settings, that number is used |
 | `--workers` | `4` | How many voices to make at once |
@@ -94,20 +94,20 @@ These are for starting 321CUE from a terminal. No window opens then, so open `ht
 
 To use a model the built-in engine does not have, connect an [Irodori-TTS-Server](https://github.com/Aratako/Irodori-TTS-Server). Write its URL under "External server" in Settings and click "Connect". You can then choose the server's model when you make a persona's voice.
 
-The server holds only the model it was started with. To use different models for different personas, write the command that starts the server in `settings.json` (in the folder for settings in the table above). 321CUE then restarts the server with the model it needs.
+The server holds only the model it was started with. To use different models for different personas, write the command that starts the server in `settings.json` (in the folder for settings under "Where files are kept"). 321CUE then restarts the server with the model it needs. This is an example for Linux:
 
 ```json
 {
   "irodori_server": {
     "models": ["Aratako/Irodori-TTS-v5-Small", "dena-ai/Irodori-TTS-v5-Small-PDD-4step"],
-    "start": "IRODORI_HF_CHECKPOINT={checkpoint} IRODORI_PRELOAD=true uv run --directory ~/Irodori-TTS-Server --no-sync python ~/321CUE/tools/irodori_server.py --host 127.0.0.1 --port 8088",
+    "start": "IRODORI_HF_CHECKPOINT={checkpoint} IRODORI_PRELOAD=true uv run --directory ~/Irodori-TTS-Server --no-sync python /path/to/321CUE/tools/irodori_server.py --host 127.0.0.1 --port 8088",
     "stop": "fuser -k -TERM 8088/tcp"
   }
 }
 ```
 
 - `models`: the models to use, by their names on Hugging Face. The first one is the default
-- `start`: the command that starts the server. `{checkpoint}` is replaced by the name of the model. 321CUE waits with no time limit until the command ends
+- `start`: the command that starts the server. `{checkpoint}` is replaced by the name of the model. 321CUE waits until the server answers, with no time limit while the command is running
 - `stop`: the command that stops it. Without this, 321CUE can stop only a server it started itself
 
 If the server does not start, the reason is shown on the lines that use that model. What the command prints is kept in `irodori-server.log`, in the same folder as `settings.json`.

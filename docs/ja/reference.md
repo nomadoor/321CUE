@@ -56,7 +56,7 @@ Macでは、Ctrlの代わりに⌘、Altの代わりにoptionを使います。
 | `第1話.media/` | タイムラインに置いた音声と動画 |
 | `第1話.export/` | 書き出したもの（保存先を変えていないとき） |
 
-321CUEを完全に消したいときは、アプリ本体と、1つ目の表の下2つのフォルダを消してください。Windowsのアプリ本体は、`%LOCALAPPDATA%\Programs\321CUE` とスタートメニューの321CUEです。
+アンインストールするときは、アプリ本体と、1つ目の表の下2つのフォルダを消してください。台本とセリフの声は、そのまま残ります。Windowsのアプリ本体は、`%LOCALAPPDATA%\Programs\321CUE` とスタートメニューの321CUEです。
 
 ## 声を作るモデル
 
@@ -82,7 +82,7 @@ GPUがない場合はCPUで作ります。Ryzen 7 9700XのCPUだけで測った�
 | オプション | 既定 | 意味 |
 |---|---|---|
 | `--root` | 設定で選んだもの。なければ台本のあるフォルダ | 左に並べる台本のフォルダ |
-| `--personas` | 設定で選んだもの。なければ、上の表のフォルダの `personas` | ペルソナのフォルダ |
+| `--personas` | 設定で選んだもの。なければ、「ファイルの場所」にある `321cue` フォルダの中の `personas` | ペルソナのフォルダ |
 | `--port` | `3210` | ポート |
 | `--takes` | `4` | 1行に作るテイクの数。設定で変えていれば、設定の数になります |
 | `--workers` | `4` | 声を作るソフトに同時に頼む数 |
@@ -94,20 +94,20 @@ GPUがない場合はCPUで作ります。Ryzen 7 9700XのCPUだけで測った�
 
 内蔵のエンジンにないモデルも、[Irodori-TTS-Server](https://github.com/Aratako/Irodori-TTS-Server) をつなげば使えます。設定の「外部サーバー」にURLを書いて「接続」を押すと、そのサーバーのモデルを、ペルソナの声を作るときに選べます。
 
-サーバーが使えるのは、起動したときに指定した1つのモデルだけです。ペルソナごとに違うモデルを使いたい場合は、サーバーを起動するコマンドを `settings.json`（「ファイルの場所」にある設定のフォルダの中）に書いておくと、321CUEが必要なモデルでサーバーを起動し直します。
+サーバーが使えるのは、起動したときに指定した1つのモデルだけです。ペルソナごとに違うモデルを使いたい場合は、サーバーを起動するコマンドを `settings.json`（「ファイルの場所」にある設定のフォルダの中）に書いておくと、321CUEが必要なモデルでサーバーを起動し直します。次は、Linuxでの例です。
 
 ```json
 {
   "irodori_server": {
     "models": ["Aratako/Irodori-TTS-v5-Small", "dena-ai/Irodori-TTS-v5-Small-PDD-4step"],
-    "start": "IRODORI_HF_CHECKPOINT={checkpoint} IRODORI_PRELOAD=true uv run --directory ~/Irodori-TTS-Server --no-sync python ~/321CUE/tools/irodori_server.py --host 127.0.0.1 --port 8088",
+    "start": "IRODORI_HF_CHECKPOINT={checkpoint} IRODORI_PRELOAD=true uv run --directory ~/Irodori-TTS-Server --no-sync python /path/to/321CUE/tools/irodori_server.py --host 127.0.0.1 --port 8088",
     "stop": "fuser -k -TERM 8088/tcp"
   }
 }
 ```
 
 - `models`：使うモデル（Hugging Faceの名前）。最初に書いたものが既定になります
-- `start`：起動するコマンド。`{checkpoint}` がモデルの名前に置き換わります。コマンドが終わるまで、時間を区切らずに待ちます
+- `start`：起動するコマンド。`{checkpoint}` がモデルの名前に置き換わります。サーバーが応答するまで待ち、コマンドが動いている間は時間切れになりません
 - `stop`：止めるコマンド。書かないときは、321CUEが起動したサーバーだけを止められます
 
 起動できなかったときは、そのモデルを使う行に理由が表示されます。コマンドの出力は、`settings.json` と同じフォルダの `irodori-server.log` に残ります。

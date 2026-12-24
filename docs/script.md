@@ -20,7 +20,7 @@ A script is an ordinary text file (.txt). Whether you choose things on the scree
 | `# name` | The start of a scene |
 | `// text` | A note. It is not read aloud |
 
-A line with no mark is taken as a note too.
+A line without a mark at the start is a note too.
 
 ## Inside a spoken line
 
