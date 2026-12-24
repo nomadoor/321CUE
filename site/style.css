@@ -61,7 +61,11 @@ h2 { margin: 0 0 8px; font-size: 19px; line-height: 1.6; font-weight: 700; color
 .quiet:is(:hover, :focus-visible) .mark svg:first-child { translate: 115% -115%; }
 .btn:is(:hover, :focus-visible) .mark .line { translate: 0 0; }
 .text .ver { display: flex; justify-content: center; gap: 14px; margin: 10px 0 0; font-size: 12px; color: var(--mute); }
-.ver a { color: inherit; }
+/* Further down this page, not away from it: no underline, a mark pointing down. */
+.ver a { display: inline-flex; align-items: center; gap: 3px; color: inherit; text-decoration: none; transition: color .2s; }
+.ver a:hover { color: var(--head); }
+.ver svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: translate .25s cubic-bezier(.3, .9, .3, 1); }
+.ver a:hover svg { translate: 0 3px; }
 .end { text-align: center; }
 .how { display: grid; grid-template-columns: 1fr 1fr; gap: 36px; margin: 40px 0 20px; text-align: left; font-size: 14px; }
 .how h3 { margin: 0 0 6px; font-size: 14px; color: var(--head); }
@@ -108,4 +112,4 @@ figcaption { display: flex; align-items: center; gap: 16px; min-height: 44px; pa
   [data-fig="write"] .frame { height: 400px; }
   figcaption { padding: 0 10px; }
 }
-@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .mark svg, .btn { transition: none; } }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .mark svg, .btn, .ver svg { transition: none; } }
