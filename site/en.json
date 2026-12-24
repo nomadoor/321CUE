@@ -1,4 +1,6 @@
 {
+  "content=\"https://nomadoor.github.io/321CUE/\"": "content=\"https://nomadoor.github.io/321CUE/en/\"",
+  "https://nomadoor.github.io/321CUE/share.png": "https://nomadoor.github.io/321CUE/en/share.png",
   "<html lang=\"ja\">": "<html lang=\"en\">",
   "321CUE — 書いたセリフがすぐ声になる台本エディタ": "321CUE — A script editor that turns Japanese lines into voices as you write",
   "content=\"ボイスドラマやナレーションを作るための音声合成ソフトです。言い方が気に入らないときは、言葉や演技を直せば、その行だけがすぐ新しい声に変わります。WindowsとMacに対応していて、無料で使えます。\"": "content=\"Text-to-speech software for making audio dramas and narration in Japanese. If you don't like how a line is said, change its words or its acting. Only that line is read again, right away. Free, for Windows and Mac.\"",

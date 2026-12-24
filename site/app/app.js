@@ -265,6 +265,7 @@ WORDS.en = {
 "クリックで生成": "Click to generate",
 "クリックでこの行を生成": "Click to generate this line",
 "クリックで作り直す": "Click to try again",
+"クリックでもう一度生成": "Click to generate again",
 "行を離れると生成します": "Generated when you leave the line",
 "行を離れると生成します。クリックすると、入力中の行もすぐに生成します": "Generated when you leave a line. Click to generate the line you are writing now",
 "行を離れたときに生成": "Generate when you leave a line",
@@ -349,7 +350,7 @@ WORDS.en = {
 "1ファイルにまとめる": "One file",
 "行ごとに分ける": "A file for each line",
 "すべてをまとめた1本の音声": "Everything mixed into one audio file",
-"行ごとの音声と、タイムライン": "Audio for each line, and a timeline",
+"行ごとの音声と、タイムライン（音量とフェードは含まれません）": "Audio for each line, and a timeline (without volume and fades)",
 "形式": "Format",
 "保存先": "Location",
 "内容": "Contents",
@@ -434,6 +435,7 @@ WORDS.en = {
 "{0}数字にカーソルをのせると、その声を聴けます。気に入った数字を押してください。": "{0}Rest the pointer on a number to hear that take, and click the one you like.",
 "声ができました。": "The takes are ready. ",
 "声を作れませんでした。": "The voice could not be made.",
+"声を作れませんでした。「!」を押すと、もう一度試します。": "The voice could not be made. Press the \"!\" to try again.",
 "声を作っています。": "Making the voice.",
 "この行の声は、タイムラインではここにあります。左右にドラッグすると、前のセリフとの間を変えられます。": "This is the line on the timeline. Drag it left or right to change the pause before it.",
 "ガイドはここまでです。できあがった音声は、「書き出し」からファイルに保存できます。新しい声を作るときは、左の「ペルソナ」を開いてください。": "That is the end of the guide. Use “Export” to save the audio to a file. To make a new voice, open “Personas” on the left.",
@@ -488,7 +490,8 @@ SERVER.en = {
 "まだ準備中です": "Still getting ready",
 "言葉の一覧を準備中": "getting the list of words ready",
 "モデルを読み込み中": "loading the model",
-"モデルをダウンロードしています（{0}、初回のみ）": "downloading the model ({0}, the first time only)",
+"モデルをダウンロードしています（初回のみ）　{0}%": "downloading the model (the first time only)  {0}%",
+"ダウンロードできなかったため、しばらくしてからもう一度試します（{0}）": "the download failed and will be tried again in a while ({0})",
 "ダウンロードしたモデルが壊れています（{0} の SHA-256 が一致しません）": "The downloaded model is damaged (the SHA-256 of {0} does not match)",
 "演技の言葉を変換する準備をしています（{0}）": "Getting ready to convert acting words ({0})",
 "演技の言葉を変換できません（{0}）。メニューにある言葉は使えます": "This acting word cannot be converted ({0}). The words in the menu can be used",
@@ -515,7 +518,8 @@ SERVER.en = {
 "{0} は設定のモデルにありません": "{0} is not among the models in the settings",
 "10分待っても応答がありません": "no response after 10 minutes",
 "キャンセルされました": "canceled",
-"{0} をダウンロードできませんでした（{1}）": "Could not download {0} ({1})",
+"音声エンジンをダウンロードできませんでした。インターネットの接続を確認してください（{0}）": "The speech engine could not be downloaded. Check your internet connection ({0})",
+"音声モデルをダウンロードできませんでした。インターネットの接続と、ディスクの空き容量を確認してください（{0}）": "The voice model could not be downloaded. Check your internet connection and the free space on your disk ({0})",
 "この OS に対応した speech.cpp はありません": "There is no speech.cpp for this system",
 "ダウンロードした speech.cpp が壊れています（SHA-256 が一致しません）": "The downloaded speech.cpp is damaged (its SHA-256 does not match)",
 "speech.cpp が動いていません": "speech.cpp is not running",
@@ -2445,10 +2449,12 @@ function makeRow(raw) {
   text.addEventListener("input", e => { row.dirty = true; row.undone = e.inputType === "historyUndo"; if ($("gen-go").disabled) paintGen(); fitHead(row, e.isComposing); if (!e.isComposing && liveKind(row)) { fitHead(row); return; } if (!e.isComposing && (!e.inputType || e.inputType === "insertText" || e.inputType === "insertCompositionText")) typedMark(row); idleCommit(row); paintThreads(); });
   text.addEventListener("compositionend", () => setTimeout(() => { fitHead(row); if (!liveKind(row)) typedMark(row); fitHead(row); }));
   // Several lines pasted are several lines of the script, each as its mark says; a line with no mark
-  // is said by the one speaking, as a line begun with Enter is. One line goes in as typed letters do.
+  // is said by the one speaking, as a line begun with Enter is. One line goes in as typed letters do,
+  // but for one written 名前「セリフ」 where nothing is written yet.
   text.addEventListener("paste", e => {
     const s = (e.clipboardData && e.clipboardData.getData("text/plain")) || "";
-    if (!/[\r\n]/.test(s)) return;
+    const now = text.textContent;
+    if (!/[\r\n]/.test(s) && (now.slice(headLen(now)).trim() || castByPersona([s])[0] === s)) return;
     e.preventDefault();
     pasteLines(row, s);
   });
@@ -3091,8 +3097,8 @@ function paintTakes(i, side) {
       } else {
         c.classList.add(failed ? "failed" : "pending");
         c.textContent = failed ? "!" : String(k + 1);
-        c.title = ls && ls.error ? ls.error : state.auto ? T`行を離れると生成します` : T`クリックでこの行を生成`;
-        if (!failed && !state.auto) {
+        c.title = ls && ls.again ? `${ls.error}\n${T`クリックでもう一度生成`}` : ls && ls.error ? ls.error : state.auto ? T`行を離れると生成します` : T`クリックでこの行を生成`;
+        if (ls && ls.again || !failed && !state.auto) {
           c.classList.add("ask");
           c.onclick = () => api("POST", "/api/generate", { raw: row.raw });
         }
@@ -3135,7 +3141,8 @@ function paintMarks() {
   thumb.hidden = total <= editor.clientHeight;
   thumb.style.top = `${(editor.scrollTop / total) * h}px`;
   thumb.style.height = `${Math.min(1, editor.clientHeight / total) * h}px`;
-  const near = [];
+  // Put in all at once at the end: one put in between makes the page be laid out again for each line.
+  const near = [], marks = [];
   rows.forEach((row, i) => {
     const ls = lineState(i);
     if (!ls || !ls.key) return;
@@ -3149,8 +3156,9 @@ function paintMarks() {
     const m = el("i", busy ? "busy" : "");
     m.style.top = `${(row.el.offsetTop / total) * h}px`;
     m.style.height = `${Math.max(3, (row.el.offsetHeight / total) * h)}px`;
-    bar.appendChild(m);
+    marks.push(m);
   });
+  bar.append(...marks);
   readAhead(near);
 }
 // A press on a row beside its words (between its columns): the caret goes into the words at the
@@ -3476,17 +3484,36 @@ function speakerNear(i) {
   for (let k = i + 1; k < rows.length; k++) { const q = parseRaw(rows[k].raw); if (q.kind === "dialogue") return q.speaker; }
   return state && state.personas[0] ? state.personas[0].name : null;
 }
+// A script as it is usually written, 名前「セリフ」 or 名前：セリフ (its acting in parens after the name),
+// as lines of this one. A name no persona has is taken for one when it comes twice, or when every line
+// is written 名前「セリフ」: 注：… or 私は思った「…」 alone is not somebody speaking.
+const CAST = /^[ 　\t]*([^ 　\t「」『』（）()：:、。，．,.!?！？…[\]\\/*"<>|@＠#＃]{1,20})[ 　\t]*(?:[（(]([^（）()]*)[）)])?[ 　\t]*(?:[：:]?[ 　\t]*「(.*)」|[：:](?!\/\/)(.+))[ 　\t]*$/;
+function castLines(lines, known) {
+  const found = lines.map(l => { const m = CAST.exec(l); return m && !/^\d+$/.test(m[1]) ? m : null; });   // 12:30
+  const every = lines.length > 1 && lines.every((l, i) => (found[i] && found[i][3] !== undefined) || !l.trim());
+  return lines.map((l, i) => {
+    if (!found[i]) return l;
+    const [, who, acting = "", quoted, open] = found[i];
+    if (!known(who) && !every && found.filter(f => f && f[1] === who).length < 2) return l;
+    // 「はい」「どうぞ」: two of them, not one with 」「 in it.
+    let depth = 0;
+    const one = quoted !== undefined && [...quoted].every(c => (depth += (c === "「") - (c === "」")) >= 0);
+    return `@${who}${acting.trim() ? `(${acting.trim()})` : ""} ${open !== undefined ? open.trim() : one ? quoted.trim() : `「${quoted}」`}`;
+  });
+}
+const castByPersona = lines => castLines(lines, who => !!persona(who));
 function pasteLines(row, s) {
   const text = row.el.querySelector(".text");
   if (!getSelection().isCollapsed) document.execCommand("delete");
   const body = text.textContent, off = Math.max(caretOffset(text), headLen(body));
-  const lines = s.replace(/\r\n?/g, "\n").replace(/\n+$/, "").split("\n");
+  const typed = s.replace(/\r\n?/g, "\n").replace(/\n+$/, "").split("\n");
+  const lines = castByPersona(typed);
   const marked = l => /^[ 　\t]*([@＠#＃>＞]|\/\/|／／)/.test(l);
   const after = body.slice(off);
   let i = rows.indexOf(row);
   // A marked line pasted where nothing is written yet takes the line's place, name and all.
   const empty = !body.slice(headLen(body), off).trim();
-  text.textContent = (empty && marked(lines[0]) ? lines[0] : body.slice(0, off) + lines[0]) + (lines.length === 1 ? after : "");
+  text.textContent = (empty && marked(lines[0]) ? lines[0] : body.slice(0, off) + typed[0]) + (lines.length === 1 ? after : "");
   row.dirty = true;
   row.raw = readRow(row);
   row.dirty = false;
@@ -7709,7 +7736,7 @@ getJson("/api/update").then(s => {
 function paintGen() {
   if (!state) return;
   const typed = rows.some(r => r.dirty);
-  const n = state.auto ? 0 : state.lines_waiting;
+  const n = state.auto ? 0 : state.lines_waiting + state.lines.filter(l => l.again && l.takes.some(t => !t)).length;
   $("gen-go").querySelector("span").textContent = state.auto ? T`自動生成` : n ? T`生成 ${n}行` : T`生成`;
   $("gen-go").disabled = !state.auto && !typed && !n;
   $("gen-go").dataset.tip = state.auto ? T`行を離れると生成します。クリックすると、入力中の行もすぐに生成します` : T`クリックで生成`;
@@ -7777,7 +7804,7 @@ const exportWin = { split: false, dir: "" };
 function paintExport() {
   const split = exportWin.split;
   paintChoice($("ex-kind"), "split", yesNo(split));
-  $("ex-kind-note").textContent = split ? T`行ごとの音声と、タイムライン` : T`すべてをまとめた1本の音声`;
+  $("ex-kind-note").textContent = split ? T`行ごとの音声と、タイムライン（音量とフェードは含まれません）` : T`すべてをまとめた1本の音声`;
   const dest = $("ex-dest");
   dest.textContent = "";
   const [field, inp] = folderField(exportWin.dir);
@@ -8538,6 +8565,7 @@ const GUIDE = [
   { at: () => guideRow.el.querySelector(".side"), align: "right", prep: true, press: ".cell.ready",
     pass: () => { if (!state.auto && !guideTakes()) guideRow = rows.find(guideTakes) || guideRow; return !state.auto && !guideTakes(); },
     say: () => guideTakes() ? T`${state.auto ? T`声ができました。` : ""}数字にカーソルをのせると、その声を聴けます。気に入った数字を押してください。`
+      : (lineState(rows.indexOf(guideRow)) || {}).again && !state.health.preparing ? T`声を作れませんでした。「!」を押すと、もう一度試します。`
       : (lineState(rows.indexOf(guideRow)) || {}).error ? T`声を作れませんでした。` : T`声を作っています。`,
     done: () => guideChose },
   { at: () => clipEls.get(`l${guideRow.id}`), side: "above",
