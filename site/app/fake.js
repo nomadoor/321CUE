@@ -91,7 +91,7 @@ if (!location.hash) location.hash = "#/";
     });
     for (const l of now) {
       if (auto) make(l);
-      if (!voicesOf(l) && !was.includes(l) && plainWords(parseRaw(l).body) && !told && !CUE.showing()) { told = true; setTimeout(() => flash(NONE, 5000), 300); }
+      if (!voicesOf(l) && !was.includes(l) && plainWords(parseRaw(l).body) && !told && !DEMO.showing()) { told = true; setTimeout(() => flash(NONE, 5000), 300); }
     }
     setTimeout(tell);
     return { version: String(version), lost: [] };
@@ -125,7 +125,7 @@ if (!location.hash) location.hash = "#/";
     return new Response(JSON.stringify(f(o.body ? JSON.parse(o.body) : {}, new URLSearchParams(q))), { status: 200 });
   };
   window.EventSource = class { constructor() { events.add(this); setTimeout(() => this.onopen && this.onopen({})); } close() { events.delete(this); } addEventListener() {} };
-  window.CUE = {
+  window.DEMO = {
     reset, voicesOf, showing: () => false,
     // Lines written by an agent, over MCP: the page hears of them as of any change it did not make.
     agent: (lines, from) => { const all = text.trimEnd().split("\n"); all.splice(from ?? all.length, lines.length, ...lines.map(inNames)); write(all.join("\n") + "\n"); return lines.map(inNames); },

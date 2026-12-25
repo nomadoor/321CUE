@@ -14,6 +14,10 @@ main = (root / "src/main.rs").read_text()
 parts = re.findall(r'include_str!\("\.\./(web/js/[^"]+)"\)', main)
 assert parts and set(parts) == {f"web/js/{p.name}" for p in (root / "web/js").glob("*.js")}, "app.js is put together from other files now"
 (app / "app.js").write_text("".join((root / p).read_text() for p in parts))
+# All of these run in one page: a name of the app's the same as one of the figures' hides it, or stops the page.
+top = lambda f: set(re.findall(r"^(?:const|let|var|class|(?:async )?function) (\w+)", (app / f).read_text(), re.M))
+ours = {"DEMO", "ACTING"}.union(*(top(f) for f in ("voices.js", "fake.js", "demo.js")))
+assert not ours & top("app.js"), f"named the same in the app and the figures: {ours & top('app.js')}"
 shutil.copy(root / "web/style.css", app / "style.css")
 
 html = (root / "web/index.html").read_text()

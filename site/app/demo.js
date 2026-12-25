@@ -131,7 +131,7 @@
         const item = [...selbar.querySelectorAll(".pk-item")].filter(b => b.textContent === word && b.getBoundingClientRect().bottom <= list.bottom && b.getBoundingClientRect().top >= list.top).pop();
         if (!item) throw new Error(`${word} is not in view`);
         await press(item, .4);
-        await until(() => rows[0].raw.includes(`(${word})`) && cells(0).length === 4 && cells(0)[0].dataset.url.includes(CUE.voicesOf(rows[0].raw)[0].f));
+        await until(() => rows[0].raw.includes(`(${word})`) && cells(0).length === 4 && cells(0)[0].dataset.url.includes(DEMO.voicesOf(rows[0].raw)[0].f));
       };
       const text = () => rows[0].el.querySelector(".text");
       say(L("演技をつけない声", "With no acting: “Fine, do what you want. But do come home, okay?”"));
@@ -176,7 +176,7 @@
       await rest(500);
       document.activeElement.blur();
       await glide(spot(rows[0].el.querySelector(".side"), .3, 1.6));
-      await until(() => cells(0).length === 1 && cells(0)[0].dataset.url.includes(CUE.voicesOf(rows[0].raw)[0].f));
+      await until(() => cells(0).length === 1 && cells(0)[0].dataset.url.includes(DEMO.voicesOf(rows[0].raw)[0].f));
       say(L("書いた場所で、くすくす笑う", "She giggles right where it is written"));
       await hear(cells(0)[0]);
       await rest(400);
@@ -210,12 +210,12 @@
     },
     async agent({ rest, until, press, hear, cells, chat }) {
       const ask = async words => { for (const c of words) { chat.type(c); await rest(L(75, 32)); } await rest(400); chat.send(); await rest(1200); };
-      const ready = async i => { await until(() => rows[i] && cells(i).length === 4 && cells(i)[0].dataset.url.includes(CUE.voicesOf(rows[i].raw)[0].f)); editor.scrollTop = editor.scrollHeight; await rest(300); };
+      const ready = async i => { await until(() => rows[i] && cells(i).length === 4 && cells(i)[0].dataset.url.includes(DEMO.voicesOf(rows[i].raw)[0].f)); editor.scrollTop = editor.scrollHeight; await rest(300); };
       const asks = how => `@ニナ(${how}) ねえ、その手に持ってるの、何？`;
       say(L("続きを頼む", "Ask for what comes next"));
       await ask(L("この続きを書いて。演技もつけて", "Write what comes next, with acting"));
       say(L("エージェントが台本に書くと、声ができる", "The agent writes in the script, and the voices are made"));
-      chat.wrote(CUE.agent([asks("呆れて"), "@イチ(慌てて) あっ、鍵だ。"]));
+      chat.wrote(DEMO.agent([asks("呆れて"), "@イチ(慌てて) あっ、鍵だ。"]));
       await ready(5);
       chat.reply(L("2行書きました。鍵は、イチがずっと手に持っていたことにしました。", "I added two lines. It turns out イチ had the key in his hand all along."));
       await rest(900);
@@ -223,7 +223,7 @@
       await hear(cells(4)[0]);
       await hear(cells(5)[0]);
       await ask(L("ニナは、もっと楽しそうに", "Make ニナ sound more amused"));
-      chat.wrote(CUE.agent([asks("笑いながら")], 4));
+      chat.wrote(DEMO.agent([asks("笑いながら")], 4));
       await ready(4);
       chat.reply(L("ニナの演技を「笑いながら」に変えました。", `I changed ニナ's acting to “${named("笑いながら")}”.`));
       await rest(700);
@@ -268,7 +268,7 @@
     if (document.activeElement) document.activeElement.blur();
     getSelection().removeAllRanges();
     if (view !== "rich") await setView("rich");
-    CUE.reset();
+    DEMO.reset();
     undoStack.length = redoStack.length = 0;
     tlTime = 0;
     await refresh(true);
@@ -323,7 +323,7 @@
   }
   // How loud, from the page around: the app's own level, not kept.
   function volume(v) { hearVol = v; audio.volume = hearLevel(); if (scene && scene.master && loud) scene.master.gain.value = MUTED ? 0 : hearLevel(); }
-  Object.assign(CUE, { play, end, sounding, sound: setSound, volume, showing: () => on });
-  Object.defineProperty(CUE, "ready", { get: () => !booting });
+  Object.assign(DEMO, { play, end, sounding, sound: setSound, volume, showing: () => on });
+  Object.defineProperty(DEMO, "ready", { get: () => !booting });
   const opened = setInterval(() => { if (typeof viewReady !== "undefined" && viewReady) { clearInterval(opened); setTimeout(() => { booting = false; }, 200); } }, 50);
 }

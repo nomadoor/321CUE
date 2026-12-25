@@ -81,7 +81,7 @@ const figs = [...document.querySelectorAll("figure")].map(box => {
   frame.src = `${APP}index.html${location.search ? `${location.search}&` : "?"}${V}#/`;
   veil.before(frame);
   const chat = kind === "agent" ? talk(frame) : null;
-  const f = { box, frame, seen: false, inView: false, state: "wait", cue: () => frame.contentWindow && frame.contentWindow.CUE };
+  const f = { box, frame, seen: false, inView: false, state: "wait", cue: () => frame.contentWindow && frame.contentWindow.DEMO };
   const button = (icon, text) => { again.innerHTML = `<svg viewBox="0 0 24 24">${ICON[icon]}</svg>${text}`; };
   const say = (text, over) => { now.textContent = text; now.classList.toggle("over", !!over); };
   f.idle = () => {
