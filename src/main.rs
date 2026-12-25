@@ -192,12 +192,18 @@ fn main() -> std::process::ExitCode {
     let alone = !desktop::attach();
     let args = Args::parse();
     let rt = tokio::runtime::Runtime::new().expect("tokio runtime");
+    let whole = move |window: Option<window::Handle>| {
+        let r = rt.block_on(run(args, window.clone()));
+        if let Some(h) = window { h.ask(window::Ask::End) }
+        // Ends the child processes with it, and does not wait for a model still loading.
+        rt.shutdown_timeout(Duration::from_secs(2));
+        r
+    };
     let r = if alone {
         // A window lives on the first thread; the rest runs beside it.
         let (h, w) = window::new();
-        let job = rt.spawn(async move {
-            let r = run(args, Some(h.clone())).await;
-            h.ask(window::Ask::End);
+        let job = std::thread::spawn(move || {
+            let r = whole(Some(h));
             if let Ok(again) = r {
                 // A window can stop answering while it closes (seen on Windows). All is saved by now: it is not waited for.
                 std::thread::spawn(move || {
@@ -210,12 +216,10 @@ fn main() -> std::process::ExitCode {
             r
         });
         w.run();
-        rt.block_on(job).unwrap_or_else(|e| Err(e.into()))
+        job.join().expect("the rest of 321CUE")
     } else {
-        rt.block_on(run(args, None))
+        whole(None)
     };
-    // Ends the child processes with it, and does not wait for a model still loading.
-    rt.shutdown_timeout(Duration::from_secs(2));
     // Never let go of: the thread above, if its time comes now, waits there instead of opening it twice.
     std::mem::forget(update::no_more_moves());
     match r {
