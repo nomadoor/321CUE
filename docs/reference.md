@@ -69,6 +69,8 @@ You choose a model when you make a persona's voice. A voice and its model go tog
 | `irodori-tts-v5-pdd2` | Makes a voice in 2 steps |
 | `irodori-tts-v5-mf` | Makes a voice in a few steps. It cannot make a voice from a description, so use a recording |
 
+All four models are under the MIT License, and you can use the voices you make commercially. Follow the [terms](https://huggingface.co/Aratako/Irodori-TTS-v5-Small) set by the author of the model, such as not imitating a person's voice without their consent. The voices of Nina and Ichi that come with 321CUE were also made with these models, from a description, and the same terms apply.
+
 Without a GPU, the CPU is used. Measured on a Ryzen 7 9700X with the CPU only, one take of a 4.4-second line took 9.5 seconds with `irodori-tts-v5` and 7.2 seconds with `irodori-tts-v5-pdd4`. If it is slow, lower the number of takes in Settings, or use `irodori-tts-v5-pdd4`.
 
 ## Start options
