@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>321CUE — A script editor that turns Japanese lines into voices as you write</title>
-<meta name="description" content="A UI for making audio dramas and narration in Japanese with a text-to-speech model. Write the lines and their acting like a script with stage directions, and they become voices right away. Write, listen, fix: fast, and with ease. Free, for Windows and Mac.">
+<meta name="description" content="A UI for making Japanese audio dramas and narration with a text-to-speech model. Write the lines and the acting like stage directions, and hear them right away. Write, listen, fix. Fast and effortless. Free, for Windows and Mac.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://nomadoor.github.io/321CUE/en/">
 <meta property="og:title" content="321CUE — A script editor that turns Japanese lines into voices as you write">
-<meta property="og:description" content="A UI for making audio dramas and narration in Japanese with a text-to-speech model. Write the lines and their acting like a script with stage directions, and they become voices right away. Write, listen, fix: fast, and with ease. Free, for Windows and Mac.">
+<meta property="og:description" content="A UI for making Japanese audio dramas and narration with a text-to-speech model. Write the lines and the acting like stage directions, and hear them right away. Write, listen, fix. Fast and effortless. Free, for Windows and Mac.">
 <meta property="og:image" content="https://nomadoor.github.io/321CUE/en/share.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
-<link rel="stylesheet" href="../style.css?v=b387844e">
+<link rel="stylesheet" href="../style.css?v=40283021">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -32,7 +32,7 @@
 <canvas id="dots" aria-hidden="true"></canvas>
 
 <dialog id="ask" tabindex="-1" aria-labelledby="ask-t">
-  <p id="ask-t">The characters' voices play on this page.<br>Do you want sound?</p>
+  <p id="ask-t">This page plays the characters' voices.<br>Turn the sound on?</p>
   <div class="get">
     <button class="btn main" data-loud="1">Sound on</button>
     <button class="btn" data-loud="0">Sound off</button>
@@ -46,9 +46,9 @@
   <header class="text">
     <h1 aria-label="321CUE"><svg class="cat" aria-hidden="true" viewBox="0 0 1932 1932"><clipPath id="cat-tile"><rect x="0" y="0" width="1932" height="1932" rx="425"/></clipPath><g clip-path="url(#cat-tile)"><rect x="0" y="0" width="1932" height="1932" fill="#c2c2c2"/><path d="M335 1945 C391 1728 494 1528 611 1362 C566 1290 554 1030 601 942 C710 964 838 1020 880 1066 C928 1028 975 998 1021 971 C1012 870 1032 556 1112 502 C1240 494 1500 610 1735 721 L1945 800 V1945Z" fill="#fff"/><path d="M387 1250 C400 790 890 262 1413 262 C1560 262 1690 310 1773 428" fill="none" stroke="#000" stroke-width="44" stroke-linecap="round" stroke-linejoin="round"/><path d="M340 1945 H214 C176 1810 206 1640 262 1505 C294 1428 348 1404 420 1385 C486 1367 548 1360 600 1374Z" fill="#000"/><path d="M1945 556 C1806 540 1768 580 1740 650 C1712 720 1697 800 1697 880 C1697 1100 1786 1398 1945 1459Z" fill="#000"/><path d="M335 1945 C391 1728 494 1528 611 1362 C566 1290 554 1030 601 942 C710 964 838 1020 880 1066 C928 1028 975 998 1021 971 C1012 870 1032 556 1112 502 C1240 494 1500 610 1735 721" fill="none" stroke="#000" stroke-width="62" stroke-linecap="round" stroke-linejoin="round"/><path d="M1030 1424 C1180 1284 1340 1183 1536 1130 C1510 1290 1290 1432 1030 1424Z" fill="none" stroke="#000" stroke-width="45" stroke-linecap="round" stroke-linejoin="round"/><path d="M1314 1215 C1330 1185 1372 1185 1386 1210 C1400 1236 1406 1264 1406 1300 L1352 1342 C1326 1306 1314 1262 1314 1215Z" fill="#000"/><path d="M587 1624 C640 1577 740 1522 826 1479 C832 1580 730 1645 587 1624Z" fill="none" stroke="#000" stroke-width="45" stroke-linecap="round" stroke-linejoin="round"/><path d="M710 1550 L757 1520 C766 1540 769 1558 769 1582 L718 1612 C710 1592 708 1572 710 1550Z" fill="#000"/><path d="M912 1699 C912 1672 978 1651 1012 1650 C1035 1650 1036 1672 1030 1694 C1022 1722 1012 1738 998 1752 C986 1764 934 1738 912 1699Z" fill="#777"/><path d="M965 1950 C978 1905 988 1862 992 1817 C1015 1858 1050 1897 1092 1942" fill="none" stroke="#000" stroke-width="44" stroke-linecap="round" stroke-linejoin="round"/></g></svg><svg viewBox="0 -38 3678 770" aria-hidden="true"><path d="M261 732Q200 732 146 710Q91 687 52 646Q14 604 0 547L119 505Q137 556 174 582Q211 609 261 609Q320 609 357 576Q394 542 394 483Q394 425 358 392Q321 359 260 359Q218 359 184 375L153 310L346 90H42V-25H499V82L346 262Q429 275 480 333Q530 391 530 479Q530 551 495 608Q460 666 399 699Q338 732 261 732ZM627 720V617L829 406Q888 344 921 306Q954 268 967 241Q980 214 980 186Q980 139 950 112Q921 85 875 85Q827 85 792 112Q756 140 741 193L622 156Q634 97 671 54Q708 11 761 -13Q814 -37 875 -37Q947 -37 1002 -10Q1056 16 1086 63Q1117 110 1117 172Q1117 233 1084 290Q1050 347 979 421L804 605H1127V720ZM1353 720V91H1209V-25H1489V720ZM2037 732Q1957 732 1889 704Q1821 675 1770 623Q1720 571 1692 500Q1665 430 1665 347Q1665 264 1692 194Q1720 124 1770 72Q1821 20 1889 -8Q1957 -37 2037 -37Q2116 -37 2180 -10Q2244 17 2288 62Q2332 106 2351 159L2229 216Q2208 160 2158 124Q2108 87 2037 87Q1967 87 1914 120Q1860 152 1830 211Q1801 270 1801 347Q1801 425 1830 484Q1860 543 1914 576Q1967 608 2037 608Q2108 608 2158 572Q2208 536 2229 479L2351 536Q2332 589 2288 634Q2244 678 2180 705Q2116 732 2037 732ZM2750 732Q2664 732 2598 696Q2531 660 2493 597Q2455 534 2455 454V-25H2591V447Q2591 494 2612 530Q2632 567 2668 588Q2704 608 2750 608Q2796 608 2832 588Q2868 567 2888 530Q2909 494 2909 447V-25H3045V454Q3045 534 3007 597Q2969 660 2902 696Q2836 732 2750 732ZM3183 720V-25H3678V95H3319V286H3658V406H3319V600H3678V720Z"/></svg></h1>
     <p class="lead">A script editor that turns Japanese lines <span>into voices as you write</span></p>
-    <p class="say">A UI for making audio dramas and narration in Japanese with a text-to-speech model.</p>
-    <p class="say">Write the lines and their acting like a script with stage directions, and they become voices right away.</p>
-    <p class="say">Write, listen, fix: fast, and with ease</p>
+    <p class="say">A UI for making Japanese audio dramas and narration with a text-to-speech model.</p>
+    <p class="say">Write the lines and the acting like stage directions, and hear them right away.</p>
+    <p class="say">Write, listen, fix. Fast and effortless</p>
     <div class="get">
       <a class="btn main" href="https://github.com/nomadoor/321CUE/releases/latest/download/321CUE-windows.zip" aria-label="Download for Windows"><span class="mark" aria-hidden="true"><svg><use href="#i-win"/></svg><svg class="line"><use href="#i-get"/></svg></span>Windows</a>
       <a class="btn main" href="https://github.com/nomadoor/321CUE/releases/latest/download/321CUE-mac.zip" aria-label="Download for Mac"><span class="mark" aria-hidden="true"><svg><use href="#i-mac"/></svg><svg class="line"><use href="#i-get"/></svg></span>Mac</a>
@@ -59,77 +59,77 @@
 
   <section>
     <div class="text">
-      <h2>Write a line and get its voice</h2>
-      <p>Each line you write is read in four takes. Hover over them to compare, and click the one you like.</p>
+      <h2>Write a line, hear it spoken</h2>
+      <p>Every line you write gets four takes. Hover to compare them, then click the one you like.</p>
     </div>
     <figure data-fig="write"></figure>
   </section>
 
   <section>
     <div class="text">
-      <h2>Choose words for the acting</h2>
-      <p>Click “+ Acting” at the start of a line and choose words such as “furious, shouting” to change how the whole line is said. You can also select part of a line and give it acting of its own. There are more than 500 words to choose from, and you can try 5 of them here.</p>
+      <h2>Direct the acting with words</h2>
+      <p>Click “+ Acting” at the start of a line and pick something like “furious, shouting” to change how the whole line sounds. You can also select part of a line and give just that part its own acting. There are over 500 to choose from, and you can try five of them here.</p>
     </div>
     <figure data-fig="acting"></figure>
   </section>
 
   <section>
     <div class="text">
-      <h2>Add a laugh or a sigh</h2>
-      <p>Type “(” in a line to add a laugh, a sigh or a cough. Pick the right one from more than 300 fillers and make the acting more real.</p>
+      <h2>Add laughs and sighs</h2>
+      <p>Type “(” in a line to add a laugh, a sigh, a cough and more. Find the right one among over 300 fillers and make the acting feel real.</p>
     </div>
     <figure data-fig="filler"></figure>
   </section>
 
   <section>
     <div class="text">
-      <h2>Set the pauses on the timeline</h2>
-      <p>The voices you choose line up on the timeline in the order of the script. Drag them to set the pauses, which matter so much in acting.</p>
+      <h2>Get the pauses right on the timeline</h2>
+      <p>The takes you choose line up on the timeline in script order. Pauses are a big part of acting, and you adjust them just by dragging.</p>
     </div>
     <figure data-fig="timeline"></figure>
   </section>
 
   <section>
     <div class="text">
-      <h2>A script is just plain text</h2>
-      <p>A script is just a text file (.txt), and acting and fillers are written with simple marks, much like Markdown. Without touching the mouse, you can set everything in plain text, from the persona to the acting.</p>
+      <h2>Scripts are just plain text</h2>
+      <p>A script is just a text file (.txt), with acting and fillers written in a simple notation, much like Markdown. You can do it all in plain text without touching the mouse, from choosing the persona to directing the acting.</p>
     </div>
     <figure data-fig="text"></figure>
     <dl class="marks text">
       <dt><span lang="ja">@ニナ</span><b>(laughing through speech)</b> <span lang="ja">じゃあ、歩こっか。</span></dt><dd>Acting for the whole line</dd>
-      <dt><span lang="ja">うそでしょ。</span><b>[</b><span lang="ja">どうやって帰ろう</span><b>](tearful, trembling)</b></dt><dd>Acting only for what is inside [ ]</dd>
+      <dt><span lang="ja">うそでしょ。</span><b>[</b><span lang="ja">どうやって帰ろう</span><b>](tearful, trembling)</b></dt><dd>Acting for just the part in [ ]</dd>
       <dt><b>(long breathy sigh)</b><span lang="ja">うそでしょ。</span></dt><dd>A filler</dd>
     </dl>
   </section>
 
   <section>
     <div class="text">
-      <h2>Work on it with an AI agent</h2>
-      <p>321CUE also supports MCP. Have an AI agent write the script, listen and choose the best acting yourself, and have the agent rewrite whatever you don't like.</p>
-      <p>321CUE works as a UI for making a script together with AI, too.</p>
+      <h2>Work with an AI agent</h2>
+      <p>321CUE also supports MCP. Have an AI agent write the script, listen and pick the best take yourself, then have the agent rewrite any acting you don't like.</p>
+      <p>It's a UI for working together with AI, too.</p>
     </div>
     <figure data-fig="agent"></figure>
     <div class="text">
-      <p>To connect, keep 321CUE open and add <code>http://127.0.0.1:3210/mcp</code> to the agent's MCP settings.</p>
+      <p>To connect, keep 321CUE open and add <code>http://127.0.0.1:3210/mcp</code> to your agent's MCP settings.</p>
     </div>
   </section>
 
   <section class="text">
     <h2>Export</h2>
-    <p>The voices are exported as WAV: all the lines mixed into one file, or a file for each line.</p>
-    <p>With a file for each line, you also get subtitles (SRT) and a timeline (FCPXML and OTIO). Open it in a video editor that supports it, such as DaVinci Resolve, and the lines are where you put them in 321CUE, ready to edit.</p>
+    <p>Export your audio as WAV, with all the lines in one file or a separate file for each line.</p>
+    <p>Separate files come with subtitles (SRT) and a timeline (FCPXML and OTIO). Open the timeline in a video editor that supports it, such as DaVinci Resolve, and start editing with every line where you placed it in 321CUE.</p>
   </section>
 
   <section class="text">
-    <h2>How the voices are made</h2>
-    <p>321CUE is the UI for writing a script, listening to the voices, choosing them and lining them up. The voices are made by the built-in speech engine, <a href="https://github.com/nyosegawa/speech.cpp">speech.cpp</a>.</p>
-    <p>speech.cpp can run many speech synthesis models. For now, 321CUE supports only <a href="https://github.com/Aratako/Irodori-TTS">Irodori-TTS</a>, a model for Japanese.</p>
-    <p>A character's voice (a persona) is made by describing the voice you want in words. You can also make one from a recording (voice cloning).</p>
+    <h2>How voices are made</h2>
+    <p>321CUE is a UI for writing scripts, choosing takes by ear and arranging them. The voices themselves come from the built-in speech engine, <a href="https://github.com/nyosegawa/speech.cpp">speech.cpp</a>.</p>
+    <p>speech.cpp can run many text-to-speech models, but 321CUE currently supports only <a href="https://github.com/Aratako/Irodori-TTS">Irodori-TTS</a>, a Japanese model.</p>
+    <p>To create a character's voice (a persona), just describe the voice you want. You can also create one from a recording (voice cloning).</p>
   </section>
 
   <section class="text end" id="download">
     <h2>Get 321CUE</h2>
-    <p>No setup needed: install it and start.</p>
+    <p>No setup needed. Just install it and start.</p>
     <p class="note">* On a Mac, you need an M1 or later and macOS 15 or later.</p>
     <div class="get">
       <a class="btn main" href="https://github.com/nomadoor/321CUE/releases/latest/download/321CUE-windows.zip" aria-label="Download for Windows"><span class="mark" aria-hidden="true"><svg><use href="#i-win"/></svg><svg class="line"><use href="#i-get"/></svg></span>Windows</a>
@@ -150,19 +150,19 @@
         <h3>Mac</h3>
         <ol>
           <li>Unzip it and put <code>321CUE.app</code> in Applications</li>
-          <li>Double-click it, and if a warning says it can't be opened, close the warning</li>
+          <li>Double-click it. If a warning says it can't be opened, close the warning</li>
           <li>In System Settings, under Privacy &amp; Security, click “Open Anyway” for 321CUE</li>
         </ol>
       </div>
     </div>
     <ul class="fine">
-      <li>321CUE downloads about 500 MB when you first open it, and about 1.7 GB when you first make a voice.</li>
-      <li>It works without a GPU, but voices take longer to make.</li>
-      <li>The warnings appear because the app has no developer signature.</li>
+      <li>321CUE automatically downloads about 500 MB the first time you open it and about 1.7 GB the first time you make a voice.</li>
+      <li>It runs without a GPU, but making voices takes longer.</li>
+      <li>The warnings appear because the app isn't signed by its developer.</li>
     </ul>
   </section>
 </main>
 <div id="next"><button>Next: add acting<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div>
-<script src="../site.js?v=b387844e"></script>
+<script src="../site.js?v=40283021"></script>
 </body>
 </html>

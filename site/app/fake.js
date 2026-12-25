@@ -22,7 +22,7 @@ if (!location.hash) location.hash = "#/";
     text: `# ${NAME}\n@ニナ(慌てて) 待って、乗ります！\n@イチ(冷静に) もう出たよ。今のが最後。\n@ニナ (深いため息)うそでしょ。[どうやって帰ろう](泣きそうに)。\n@イチ(優しく) 歩く？　三駅だけど。\n@ニナ じゃあ、歩こっか。\n`,
     agent: `# ${NAME}\n@イチ(焦って) ごめん、鍵なくした。\n@ニナ(呆れて) また？　今月、三回目だよ。\n@イチ(申し訳なさそうに) ちゃんと、ポケットに入れたはずなんだけど。\n`,
   }[FIG]);
-  const NONE = L("このページの見本には、この声がありません。アプリでは、どのセリフも声になります", "This demo has no voice for this line. In the app, every line gets one");
+  const NONE = L("このページの見本には、この声がありません。アプリでは、どのセリフも声になります", "This demo has no voice for that line. In the app, every line gets one");
   // A space between the marks and the words changes nothing in the voice, nor does a 。 chosen with them.
   const bare = raw => raw.replace(/[\s　]+/g, "").replace(/。(\]\([^)]*\))/g, "$1。");
   const BY = Object.fromEntries(Object.entries(VOICES).map(([k, v]) => [bare(inNames(k)), v]));

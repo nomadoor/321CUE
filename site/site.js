@@ -63,7 +63,7 @@ function talk(frame) {
     clear() { said.textContent = ""; ask.textContent = ""; },
     type(c) { ask.textContent += c; },
     send() { add("you", ask.textContent); ask.textContent = ""; add("wait", L("考え中…", "Thinking…")); },
-    wrote(lines) { add("wrote", `${L("台本に書き込みました", "Wrote in the script")}\n${lines.join("\n")}`); add("wait", L("考え中…", "Thinking…")); },
+    wrote(lines) { add("wrote", `${L("台本に書き込みました", "Updated the script")}\n${lines.join("\n")}`); add("wait", L("考え中…", "Thinking…")); },
     reply(words) { add("it", words); },
   };
   return chat;
