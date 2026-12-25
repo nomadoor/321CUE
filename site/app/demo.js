@@ -64,6 +64,7 @@
   }
   function sound(yes) { stopAll(); audio.muted = MUTED || !yes; bufCache.clear(); actx = yes ? null : silent(); }
 
+  const SLOW = 40000; // a voice may still be on its way over a slow line, or the sound may start late
   function steps(me) {
     const alive = () => { if (me !== run) throw GONE; };
     const rest = async ms => { await wait(ms); alive(); };
@@ -93,7 +94,7 @@
     async function type(s) { for (const c of s) { document.execCommand("insertText", false, c); await rest(/[。、]/.test(c) ? 230 : 95); } }
     const key = k => fire(document.activeElement, KeyboardEvent, "keydown", { key: k });
     // The take is rested on until it has been said.
-    async function hear(n) { await glide(spot(n, .55, .8)); await until(() => current && !audio.paused, 3000).catch(e => { if (e === GONE) throw e; }); await until(() => audio.paused || audio.ended, 9000); await rest(250); }
+    async function hear(n) { await glide(spot(n, .55, .8)); await until(() => current && !audio.paused, 3000).catch(e => { if (e === GONE) throw e; }); await until(() => audio.paused || audio.ended, SLOW); await rest(250); }
     const cells = i => rows[i].el.querySelectorAll(".cell.ready");
     return { rest, until, spot, glide, down, up, press, type, key, hear, cells };
   }
@@ -237,11 +238,11 @@
       const clip = () => document.querySelectorAll("#tl-canvas .clip")[1];
       say(L("2つのセリフを聴いてみる", "Listen to two lines"));
       await press($("tl-play"));
-      await until(() => scene && scene.at, 8000);
+      await until(() => scene && scene.at, SLOW);
       // Stopped in the quiet at the end of the second, before a sound of the third.
       const end = scene.parts[1].end;
       await glide(spot($("tl-stop")));
-      await until(() => !scene || sceneTime() > end - .35, 15000);
+      await until(() => !scene || sceneTime() > end - .35, SLOW);
       await press($("tl-stop"));
       await rest(400);
       say(L("2つめを右へずらして、間を空ける", "Drag the second one right to add a pause"));
@@ -256,8 +257,8 @@
       await rest(600);
       say(L("もう一度聴くと、間が変わっている", "Listen again: the pause is longer"));
       await press($("tl-play"));
-      await until(() => scene && scene.at, 8000);
-      await until(() => !scene, 30000);
+      await until(() => scene && scene.at, SLOW);
+      await until(() => !scene, SLOW);
       await rest(300);
     },
   };
